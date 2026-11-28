@@ -9,6 +9,7 @@ config.json.tmp
 
 # Personal scratch notes
 notes.txt
+focus_log.json
 
 # HyperFrames caches
 video/.hyperframes/

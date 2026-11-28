@@ -12,6 +12,8 @@ FROZEN = getattr(sys, 'frozen', False)   # True in the installed (PyInstaller) b
 BASE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # where the code and ui/ are
 ENTRY_SCRIPT = BASE_DIR / 'island7.py'
 UI_DIR = BASE_DIR / 'ui'
+# For windows run from source; the installed build has it inside LumiIsland.exe, which Windows uses by itself
+ICON_PATH = BASE_DIR / 'installer' / 'lumi.ico'
 # Installed copies live in Program Files (read-only, replaced on update), so settings go to %APPDATA%.
 # Running from source keeps them beside the code, as before.
 DATA_DIR = Path(os.environ.get('APPDATA', Path.home())) / 'Lumi Island' if FROZEN else BASE_DIR
@@ -70,6 +72,16 @@ DEFAULT_CONFIG = {
     "voice_mode": "standard",          # "standard": record, then reply; "live": streaming conversation (Gemini Live)
     "live_model": "gemini-2.5-flash-native-audio-preview-09-2025",
     "agent_watch": False,              # follow Claude Code and Codex sessions running on this PC (reads their local logs); off until you turn it on
+    "ai_setup_offered": False,         # Lumi offers once to set up chatting
+    "play_offered": False,             # Lumi offers once to show how to play with it
+    "pet_name": "Lumi",                # what you call your Lumi
+    "personality": "playful",          # playful, calm or cheeky: how Lumi reacts and talks (bond.py, ui/lumi-bond.js)
+    "bond_points": 0,                  # your friendship with Lumi; only ever grows (bond.py)
+    "bond_today": {},                  # which moments have counted today
+    "accessory": "none",               # what Lumi wears: none, or one unlocked by the friendship
+    "react_to_pc": False,              # Lumi reacts to downloads and password boxes (pcwatch.py); off until you turn it on
+    "outfits": True,                   # headphones while music plays, a mug in the morning, an umbrella in rain
+    "weather_city": "",                # your town, for the umbrella (weather.py); empty means no weather check
     "island_priority": "focus",        # what the compact island shows while both run: "focus" (timer, with a small agent badge) or "agent"
     "agent_kind": "claude",            # the agent picked last in the Agents panel: claude or codex
     "agent_mode": "read",              # "edit": the agent may change files in its folder; "read": it may only look (the safe start)
@@ -94,6 +106,8 @@ EDITABLE = {
     'ai_provider': str, 'gemini_model': str, 'gemini_backup_model': str, 'claude_model': str, 'openai_model': str, 'custom_model': str, 'custom_url': str,
     'lumi_color': str, 'skin': str, 'seasonal_skins': bool, 'sounds': bool, 'sound_volume': int, 'celebrations': bool, 'weekly_summary': bool, 'lumi_idle': str,
     'agent_watch': bool, 'island_priority': str,
+    'pet_name': str, 'personality': str, 'accessory': str,
+    'react_to_pc': bool, 'outfits': bool, 'weather_city': str,
 }
 
 # Lumi's colour presets (soft, light tints so the dark eyes stay readable)

@@ -10,6 +10,7 @@ import speech_recognition as sr
 
 from . import providers, speech
 from .activity import Cancelled
+from . import bond
 from .credentials import get_api_key
 from .levels import QUIET, LevelMeter
 from .system import SystemHelpers
@@ -61,7 +62,8 @@ class ChatController:
     # --- asking ---
     def _session(self):
         if self._chat is None:
-            self._chat = self.provider.new_chat(SYSTEM_INSTRUCTION, self.tools.functions())
+            self._chat = self.provider.new_chat(SYSTEM_INSTRUCTION + bond.persona_instruction(self.ctrl.config),
+                                                self.tools.functions())
         return self._chat
 
     def ask(self, text, spoken=False, run=None):
@@ -71,12 +73,18 @@ class ChatController:
         if not text:
             return {'error': 'Type something to ask me.'}
         if run is not None:
-            return self._ask(run, text, spoken)
+            return self._counted(self._ask(run, text, spoken))
         with self.ctrl.activity.start('chat') as run:
             result = self._ask(run, text, spoken)
             if 'error' in result:
                 run.status = 'error'
-            return result
+            return self._counted(result)
+
+    def _counted(self, result):
+        """An answered question, typed or spoken, counts towards your friendship."""
+        if result.get('reply'):
+            self.ctrl.award('chat')
+        return result
 
     def _ask(self, run, text, spoken):
         if self.error:

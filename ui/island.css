@@ -128,7 +128,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #island.dashboard { width: 548px; height: 104px; border-radius: 30px; }
 #island.music { width: 360px; height: 150px; border-radius: 30px; }
 #island.notes { width: 320px; height: 180px; border-radius: 28px; }
-#island.menu { width: 324px; height: 64px; border-radius: 32px; }
+#island.menu { width: 468px; height: 64px; border-radius: 32px; }  /* room for four labelled buttons */
 #island.focus { width: 360px; height: 140px; border-radius: 30px; }
 #island.command { width: 520px; border-radius: 24px; } /* height is set from the number of results */
 #island.chat { width: 460px; border-radius: 24px; }    /* height is set from the conversation */
@@ -392,7 +392,8 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 
 /* --- MENU (right-click) --- */
 #menu-ui { gap: 6px; padding: 0 10px; box-sizing: border-box; }
-.menu-item { flex: 1; height: 44px; border-radius: 22px; background: var(--surface); box-shadow: var(--lift); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; transition: background 0.15s, transform 0.12s; }
+/* Each button is as wide as its label needs, with the spare room shared out; a label never wraps */
+.menu-item { flex: 1 0 auto; padding: 0 14px; height: 44px; border-radius: 22px; background: var(--surface); box-shadow: var(--lift); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; white-space: nowrap; transition: background 0.15s, transform 0.12s; }
 .menu-item:hover { background: var(--surface-hover); }
 .menu-item:active { transform: scale(0.96); }
 .menu-item svg.icon { width: 18px; height: 18px; color: var(--text-2); }
@@ -472,6 +473,38 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 #lumi-zzz span:nth-child(2) { animation-delay: 1.6s; font-size: 9px; }
 @keyframes float-z { 0% { transform: translate(0, 8px); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translate(10px, -10px); opacity: 0; } }
 #lumi-sparkles { position: absolute; inset: 0; pointer-events: none; }
+/* Outfits that come and go */
+#lumi-props { pointer-events: none; }
+#lumi-props .steam { animation: steam 2.2s ease-in-out infinite; }
+@keyframes steam { 0%, 100% { opacity: 0.25; transform: translateY(1px); } 50% { opacity: 1; transform: translateY(-1.5px); } }
+/* A password box has the keyboard: hands over its eyes */
+#lumi-hands { opacity: 0; transform: translateY(14px); transition: opacity 0.15s, transform 0.25s var(--spring); pointer-events: none; }
+#lumi-hands path { fill: var(--body); filter: brightness(0.86); stroke: #6C6C76; stroke-width: 1.3; stroke-linejoin: round; }
+.mood-shield #lumi-hands { opacity: 1; transform: none; }
+.mood-shield #lumi-glasses { opacity: 0; }
+/* Watching something arrive in Downloads: leaning in, eyes down and to the side */
+.mood-curious #lumi-eyes { animation: peek-down 2.6s ease-in-out infinite; }
+.mood-curious #lumi-face { transform: rotate(7deg); }
+.mood-curious .eye-g { transform: scale(1.1); }
+@keyframes peek-down { 0%, 100% { transform: translate(2.5px, 2.5px); } 50% { transform: translate(-2.5px, 2.5px); } }
+/* Moves the friendship unlocks, and the hearts that come with one of them */
+#lumi-accessory { pointer-events: none; }
+.mood-wink #eye-r .eye-open, .mood-wink #eye-r .eye-glint { opacity: 0; }
+.mood-wink #eye-r .eye-closed { opacity: 1; }
+.mood-wink #lumi-face { transform: rotate(6deg); }
+.mood-wink #lumi-cheeks ellipse { opacity: 0.6; }
+.mood-twirl #lumi-body { animation: spin-hop 1.1s var(--spring) 1; }
+.mood-twirl .eye-open, .mood-twirl .eye-glint, .mood-love .eye-open, .mood-love .eye-glint { opacity: 0; }
+.mood-twirl .eye-happy, .mood-love .eye-happy { opacity: 1; }
+.mood-love #lumi-cheeks ellipse { opacity: 0.75; }
+.mood-love #lumi-face { animation: purr 0.4s ease-in-out 4; }
+#lumi-hearts { position: absolute; inset: 0; pointer-events: none; }
+#lumi-hearts i { position: absolute; top: 20%; left: 50%; font-style: normal; font-size: 13px; color: #FF5C7A; opacity: 0; }
+#lumi-hearts i:nth-child(1) { margin-left: -34px; } #lumi-hearts i:nth-child(2) { margin-left: -6px; font-size: 16px; } #lumi-hearts i:nth-child(3) { margin-left: 24px; }
+.mood-love #lumi-hearts i { animation: heart-rise 1.5s ease-out 1 both; }
+.mood-love #lumi-hearts i:nth-child(2) { animation-delay: 0.2s; }
+.mood-love #lumi-hearts i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes heart-rise { 0% { opacity: 0; transform: translateY(8px) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px) scale(1.1); } }
 #lumi-sparkles i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--amber); opacity: 0; }
 #lumi-sparkles i:nth-child(even) { background: var(--violet); width: 4px; height: 4px; margin: -2px; }
 
@@ -516,6 +549,10 @@ button.tile span { font-size: 11px; color: var(--text-2); }
     font-size: 13px; line-height: 1.45; z-index: 86;
 }
 #card.visible { display: flex; }
+/* Closing: the card leaves the screen 0.25s late, after the click area painted behind it (window.py) has gone;
+   otherwise that paint shows for a moment as a black block. The delay isn't motion, so it stays with Animation off */
+#card:not(.visible) { transition: display 0.25s allow-discrete; }
+html.motion-reduced #card:not(.visible) { transition-duration: 0.25s !important; }
 #card kbd { font: 600 12px var(--font); background: #2A2A30; border-radius: 4px; padding: 1px 5px; }
 .card-foot { display: flex; align-items: center; gap: 8px; }
 .card-step { font-size: 11px; color: var(--text-2); flex: 1; }
@@ -757,6 +794,12 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 .mood-merry #lumi-sparkles i { animation: sparkle 0.9s ease-out 1; background: #E0453A; }
 .mood-merry #lumi-sparkles i:nth-child(even) { background: #3FAE5A; }
 
+/* Each of Lumi's bigger movements waits a moment, so the paint behind it (island.js, lumiCovered) has shrunk first */
+.mood-success #lumi-body, .mood-twirl #lumi-body, .mood-nod #lumi-body, .mood-surprised #lumi-body, .mood-sad #lumi-body,
+.mood-giggle #lumi-body, .mood-yawn #lumi-body, .mood-notice #lumi-body, .mood-jingle #lumi-body, .mood-merry #lumi-body,
+.celebrate #lumi-body { animation-delay: 0.1s; }
+#lumi-body.squish { transition-delay: 0.1s; }
+#lumi-body.boop { animation-delay: 0.1s !important; }
 /* A press on Lumi: a quick squash and spring back */
 @keyframes boop { 0% { transform: scale(1, 1); } 35% { transform: scale(1.08, 0.88); } 100% { transform: scale(1, 1); } }
 #lumi-body.boop { animation: boop 0.26s var(--spring) 1 !important; }

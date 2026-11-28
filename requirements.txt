@@ -7,6 +7,8 @@ SpeechRecognition==3.17.0
 sounddevice
 pyttsx3
 edge-tts
+# 1.4 warns on Python 3.15 that its COM enums may behave differently; 1.5.0 handles them
+comtypes>=1.5.0
 pycaw
 pywin32
 keyring

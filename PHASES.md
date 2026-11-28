@@ -1154,3 +1154,147 @@ Three items from a hands-on review of the running app.
 - Settings page in a browser with a stand-in bridge: the banner, tab dot and General pointer appear with no key; "Use a model on this PC" (server down) says nothing is running and offers Ollama; saving a key hides all three; "Get a key" asks Python to open the right page.
 
 **Not tested:** the real Settings window opening on the AI page, the first-run card on a fresh profile, a real Ollama server, the badge click, the "Agent first" priority in the running app, and finish alerts for sessions run outside the island.
+
+## Feedback round: play guide, personality and friendship (26 Nov 2026)
+
+Three items from a customer-style review of Lumi's animations.
+
+| Item | What changed | Files |
+|---|---|---|
+| Play with Lumi guide | New guide: petting, double-click, press and hold, shaking the island (Lumi shows each reaction as you read), then how the friendship works, ending in Settings on the Lumi page. Offered once on the island, a minute after start. | `ui/lumi-guides.js`, `ui/island.js`, `lumi/api.py` |
+| Name and personality | Settings, Lumi: a name (up to 20 letters, numbers, spaces, hyphens or apostrophes) and Playful, Calm or Cheeky. Personality changes the play reactions, what Lumi says, how soon it gets shy, how often it reacts to the PC, and the chat tone. The name and tone are added to the chat instructions; changing either starts a fresh chat. Stopping focus early no longer gets a sad sigh in any personality. | `lumi/bond.py`, `ui/lumi-bond.js`, `lumi/chat.py`, `lumi/live.py`, `ui/settings.*` |
+| Friendship that grows | Points for the first start of the day (3), each finished focus session (5, six a day), answered typed questions (1, five a day) and playing (1, five a day). Points never go down. Levels: Buddies at 20 (bow tie, wink), Good friends at 60 (flower, twirl), Best friends at 150 (crown, hearts). A new level is announced on the island; Settings shows progress, what's locked, what to wear, and plays unlocked moves. | `lumi/bond.py`, `lumi/window.py`, `lumi/focus.py`, `ui/island.*` |
+
+**Also fixed:** `ai_setup_offered` (from the previous round) wasn't in the config defaults, so it was dropped on restart and the AI setup card would have come back at every start.
+
+**Limits:** the name shows in chat, the getting-started guide and level-up lines; menus, labels and other guides still say Lumi. Voice questions don't earn chat points. During Christmas, playing still plays the jingle in place of the personality reactions.
+
+**Tested**
+- Python: daily caps, level-ups, accessory choice kept, no loss after time away, damaged config values, name rules, new keys surviving a save and reload, Settings validation, the one-time offer, chat points only for answers, locked moves refused, focus counted only when finished.
+- Island in a browser with a stand-in bridge: cheeky reactions and lines, unlocked moves coming out, the stopped-focus line, crown, flower and hearts drawn, the level-up bubble, every step of the new guide, the name in the intro guide.
+- Settings in the same way: level, progress, locked items, saving name and personality, playing a move.
+
+**Not tested:** the real app (not launched this round), the chat tone with a real AI, the play offer card on a real profile, the bow tie and accessories over the other skins and while peeking.
+
+### Real-app test (26 Nov 2026)
+
+The real app, run from source with a throwaway profile (settings, notes and focus log redirected; the auto-start registry step disabled) and driven through WebView2's debugging port, so clicks were page events, not a physical mouse. The real data files were unchanged (checked by hash). This covers this round and the one before.
+
+**Passed, with no page errors and nothing unexpected in the app log**
+- Visit points, level-up message, bow tie and wink on.
+- Play offer and every step of the Play with Lumi guide; Settings opens on the Lumi page.
+- Settings: name and personality saved and reached the island; a bad name and locked items refused.
+- Play points stop at five a day; calm reactions and the wink came out.
+- Focus beside a running agent: confirmation, timer with badge, the badge opens the Agents panel; "agent" priority shows the agent; calm line on stopping early.
+- A one-minute session finished: card shown, 5 points added.
+- Fresh profile with the stored key hidden: tour, then the AI offer (it waited for the tour), Settings on the AI page with banner, dot and pointers; the local-model button reports nothing running; an open Settings window switches to the AI page.
+- Restart: the AI and play offers didn't come back; the sound offer appeared.
+
+**Found, not fixed**
+- While Lumi peeks (the default), the crown and flower are completely hidden under the island.
+- The crown sits on top of the Santa hat, and the red bow tie is hard to see on the jumper skin.
+- Clicking Next straight after accepting the play offer can show a step's reaction late, because reactions queue.
+
+**Still not tested:** a physical mouse (hit areas, dragging to shake), the chat tone and chat points with a real AI, a running Ollama server, finish alerts for agent sessions run outside the island, Christmas dates.
+
+### Fixes from the real-app test (26 Nov 2026)
+
+| Problem | Fix | Files |
+|---|---|---|
+| The crown and flower were hidden while Lumi peeked | Lumi peeks as far as needed to show what's on its head (flower: 48px from the top instead of 27; crown: 57px, close to fully out). With nothing or the bow tie, peeking is unchanged. | `ui/island.js` |
+| The crown sat on top of hats; the bow tie was hard to see on red | On skins with headwear, ears or antlers on top, the crown is small and tilted at the side (there's no room above, under the island). The bow tie has a white edge. | `ui/lumi-bond.js`, `ui/island.js` |
+| A guide step's reaction could show a step late | A guide step's reaction replaces the one playing and clears the queue. | `ui/lumi-state.js`, `ui/island.js` |
+
+**Tested** in the real app with the throwaway profile: measured the flower and crown below the island on the classic, cat and Santa skins while peeking, and looked at pictures of nine skin and accessory pairs; the guide reactions appeared on the right step with quick Next clicks straight after another reaction. A Node check that the immediate reaction clears the queue and ordinary queuing still works. The other skins weren't looked at one by one.
+
+## Lumi's character: toss, reactions to the PC, outfits and a share card (26 Nov 2026)
+
+| Item | What changed | Files |
+|---|---|---|
+| Drag and toss | Dragging Lumi picks it up; letting go throws it, it bounces off the edges and springs back under the island. A hard throw makes it dizzy. The window grows while Lumi is out. A click, double-click and press-and-hold work as before. Dragging Lumi no longer moves the window: drag the island for that. With Animation off it snaps straight home. | `ui/lumi-extras.js` (new), `ui/island.*` |
+| Reactions to the PC | **Off until turned on** (Settings, Lumi, Around you). Lumi leans in while something arrives in Downloads, says when it lands (not during focus), and puts its paws over its eyes while a password box has the keyboard. It reads only file names and sizes in Downloads and Windows' yes/no for "is the focused control a password box"; nothing is stored or sent. | `lumi/pcwatch.py` (new), `lumi/window.py`, `ui/island.*` |
+| Outfits | Headphones while media plays, a mug from 6 to 11 am, an umbrella when it rains in the town you type. On by default; the weather check is off until a town is saved, and then sends the town name to open-meteo.com about every 30 minutes. | `lumi/weather.py` (new), `ui/lumi-extras.js`, `ui/settings.*` |
+| Share card | Settings, Lumi shows a 1200x630 card: your Lumi as dressed, name, friendship level, focus streak, this week, all time and sessions. Save picture writes it to Pictures\Lumi Island and shows it in Explorer; nothing is uploaded. The command bar has `card`. | `ui/lumi-card.js` (new), `ui/settings.*`, `lumi/api.py`, `lumi/focus.py` |
+
+**Limits:** password detection depends on the app telling Windows the box is a password box; while it's on, Windows accessibility is queried twice a second, which can make browsers switch on their accessibility support. "Downloaded" also fires for a file you copy into Downloads. The focus totals on the card cover the last 1000 log entries.
+
+**Tested**
+- Python: download detection for Chrome and Firefox naming, stale partials, cancels and re-downloads; the watcher on a real folder, silent when off; UI Automation loads; town names, rain codes, unknown town, offline retry and no request without a town; the card is saved only for a real PNG and never over an earlier one.
+- Real app, throwaway profile with Downloads and Pictures redirected into it: carrying, putting down and throwing Lumi with browser-level mouse input; click still opens chat; a download shown and announced; paws over its eyes with the Settings key box focused and gone when it isn't; a live weather lookup for London; the card previewed and saved; pictures of the outfits on several skins; motion off; peeking pauses while covering its eyes.
+
+**Not tested:** a physical mouse, a password box in another app or browser, a real browser download, headphones from actually playing media, rain actually falling, opening Explorer on the saved card, the packaged build (UI Automation there in particular), multiple displays and display scaling other than this PC's.
+
+## Fix: glitches when Lumi is tossed (27 Nov 2026)
+
+| Glitch | Cause | Fix | Files |
+|---|---|---|---|
+| Black copies of the island and Lumi stayed on screen, repeated down the window, for the whole toss | The click-area picture behind the page was set on every frame but not repainted: Windows paints only when nothing else is queued. The old picture was also tiled as the window grew. | Repaint at once (`form.Update()`), never tile (`ImageLayout.None`), resize after painting, and drop updates that arrive out of order. | `lumi/window.py`, `lumi/api.py`, `ui/island.js` |
+| A dark shadow would trail behind a moving Lumi | Lumi's and the mic's click areas followed a frame late | They aren't painted while Lumi is dragged or flying; the drag holds because the press captured the mouse. Lumi can no longer be caught mid-air. | `ui/island.js`, `ui/lumi-extras.js` |
+| The drag styling never applied: the position eased behind the pointer and the mic showed during a toss | The `tossing` and `held` classes were wiped, because every mood change replaces Lumi's class names | A `data-toss` attribute instead | `ui/lumi-extras.js`, `ui/island.css` |
+| Lumi was cut off for a moment at the start of a drag downwards | It could be moved below the window before the window had grown | Bounds follow the window's current height | `ui/island.js` |
+| Catching Lumi mid-air also squished it | The press-and-hold timer still started | Presses during a toss are ignored | `ui/island.js` |
+
+**Tested** in the real app with a throwaway profile. Tosses driven by in-app mouse input were recorded over a plain backdrop, counting click-area pixels visible below the island: before, 11 to 23 frames per toss (about 24,000 px); after, at most one frame per toss (about 5,000 px), at the start of the drag, and no light flashes. With the real Windows mouse, every drag where the pointer stayed where the test put it picked Lumi up, including with another window in front (8 of 8 in the last run).
+
+**Left:** that single frame at the start of a drag.
+
+## Removed: drag and toss (27 Nov 2026)
+
+Taken out again after the glitch fixes: it added little to using Lumi, and it depended on resizing the see-through window, moving the click areas and holding the mouse. Dragging Lumi moves the window again, as before. The guide step, the personality lines and the toss styles are gone too. The two sections above that describe tossing are kept as a record.
+
+**Kept from the toss fixes:** the click-area repaint fix in `lumi/window.py` (repaint at once, never tile, resize after painting, drop out-of-order updates), which is shared by everything that changes shape. Its effect was only measured during tosses.
+
+**Tested** in the real app with a throwaway profile, using in-app mouse input: click opens chat, double-click and press and hold react, Lumi's body is a window-drag area again, the island opens its panels and closes them with no click-area pixels left showing, every step of the play guide appears, and there were no page errors.
+
+**Seen, not fixed:** as a card (such as a guide step) closes, a dark block in its shape can show for a moment while it fades, then clears. The card's click area stays painted during the fade. Not compared with the code from before these changes.
+
+## Fix: black block left when a card closes (27 Nov 2026)
+
+| Cause | Fix | Files |
+|---|---|---|
+| **A backlog added by the toss fix above:** with `form.Update()` each repaint of the click areas takes 30 to 60 ms, and every update from the page was queued. The screen fell behind, in one logged close by over a second. | One repaint waits at a time and takes the newest update when it runs. | `lumi/window.py` |
+| A card left the page at once, but the paint behind it was only removed a repaint later. | A closing card stays on screen 0.25 s longer, after its paint has gone, and the window shrinks only then. | `ui/island.css`, `ui/island.js` |
+
+**Tested** in the real app with a throwaway profile, recorded over a plain backdrop: six closes of the play guide's card showed no block in any frame; the time from closing to the repaint that drops the card's area was 49 to 62 ms in three closes; the card catches clicks while open, with Animation on and off; clicks, panels and the guide still work.
+
+**Seen, not fixed:** for a single frame, a dark strip can show under the card when the guide moves to a shorter step, and a dark edge can show beside Lumi while it hops or spins.
+
+## Fix: dark flickers beside a moving Lumi and under a shortening card (27 Nov 2026)
+
+| Flicker | Cause | Fix | Files |
+|---|---|---|---|
+| A dark edge, sometimes a whole circle, beside Lumi as it hopped, wobbled, squished or spun | The click area painted behind Lumi stayed where Lumi had been | While Lumi moves, only what it covers in every pose is painted (nothing during a spin), and each bigger movement starts 0.1 s late so that smaller paint is up first. Three short reactions are 0.1 s longer so they aren't cut off. | `ui/island.js`, `ui/island.css`, `ui/lumi-state.js` |
+| A dark strip under the card when the guide moved to a shorter step | The card shrank before its paint did | The paint shrinks first; the card keeps its height for 0.25 s | `ui/island.js` |
+
+**Trade-off:** while Lumi moves, its click area is smaller (the middle of its body), including all the time it dances to music or reads while an agent works; a click during a spin passes through.
+
+**Tested** in the real app with a throwaway profile, recorded over a plain backdrop. Before: dark paint showed in 80 of 564 frames of reactions, 15 of 184 while pressing Lumi, and 4 of 209 changing guide steps. After: 0 of 445, 1 of 177, and 0 of 162; Lumi was drawn in every frame checked. Double-click, press and hold, a single click and the guide's buttons still work.
+
+**Seen, not fixed:** the one frame left was an opened panel (the chat) closing, where the island's own paint lags behind it as it shrinks. The star skin wasn't recorded.
+
+## Fix: cramped right-click menu (27 Nov 2026)
+
+The menu was 324px wide with four equal buttons of about 71px, so the labels ran to the buttons' edges and "Hide 1 hour" wrapped onto two lines. It's now 468px, each button is as wide as its label needs plus 14px each side, and labels don't wrap (`ui/island.css`).
+
+**Tested** in the real app with a throwaway profile: pictured and measured the menu before and after; all four labels now sit on one line inside their buttons. The dashboard was checked too and left as it was.
+
+## Small fixes 27 to 34 (27 Nov 2026)
+
+| # | Item | What changed | Files |
+|---|---|---|---|
+| 27 | Python icon on Settings | Run from source, windows use Lumi's icon and the app gets its own taskbar identity. The installed build already takes its icon from the exe. | `lumi/window.py`, `lumi/config.py` |
+| 28 | About said files were "next to the app" | About shows the real data folder; README says both cases. | `ui/settings.html`, `ui/settings.js`, `lumi/api.py`, `README.md` |
+| 29 | Colour swatches and scrollbar | Swatches on their own line with space around them; a wider, lighter scrollbar thumb. | `ui/settings.css` |
+| 30 | Sound defaults | Checked, no change: sounds are off by default, the volume slider is disabled until they're on, and every sound belongs to a Christmas moment, as Settings says. The earlier feedback that they were on by default was wrong. | none |
+| 31 | Python 3.15 warning | It comes from comtypes 1.4 about enum behaviour on 3.15. None of the COM modules generated on this PC define such enums. comtypes 1.5.0 adds 3.15 support, so `requirements.txt` asks for it. | `requirements.txt` |
+| 32 | `focus_log.json` | Added to `.gitignore`. | `.gitignore` |
+| 33 | Chosen name | The name replaces "Lumi" in the island's and Settings' labels, guides, command bar titles, the voice sample and error messages. "Lumi Island" keeps its name, and nothing you or the AI wrote is changed. | `lumi/bond.py`, `lumi/api.py`, `ui/lumi-bond.js`, `ui/island.js`, `ui/settings.js` |
+| 34 | Voice questions and friendship | Answered spoken questions count, in standard and Live voice, within the same daily limit as typed ones. | `lumi/chat.py`, `lumi/live.py`, `lumi/api.py` |
+
+**Tested**
+- Python: renaming (app name and your own words left alone), command bar titles, chat points counted once for typed and spoken answers and not for errors or cancels, sound default, ignore rule.
+- Real app, throwaway profile named "Momo": island labels, command bar, guides and Settings show the name with no "Lumi" left in them; renaming in Settings updates the page both ways; About shows the data folder; sounds off with the slider disabled; the colour row and scrollbar pictured; the Settings window reports Lumi's icon.
+
+**Not tested:** a real voice conversation; the installed build; the light theme.
+
+**comtypes 1.5.0 (installed later the same day):** no warning with warnings switched on, and the app's log was empty after a launch. Volume (also from a worker thread), the password-box query and the offline voice list still work.

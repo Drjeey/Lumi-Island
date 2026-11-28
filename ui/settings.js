@@ -1,5 +1,13 @@
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview && window.pywebview.api;
+// Your Lumi's name, used wherever the page speaks of it
+const nameFixedText = createNamer(document.body);  // made now, before anything is added to the page
+let petName = 'Lumi';
+const named = text => withName(text, petName);
+function useName(name) {
+    petName = name || 'Lumi';
+    nameFixedText(petName);
+}
 
 // --- NAVIGATION ---
 function showPage(name) {
@@ -17,7 +25,7 @@ if (location.hash) showPage(location.hash.slice(1));
 function save(key, value, messageEl) {
     return api().set(key, value).then(res => {
         if (messageEl) {
-            messageEl.textContent = res.ok ? 'Saved' : res.error;
+            messageEl.textContent = res.ok ? 'Saved' : named(res.error);
             messageEl.className = 'message ' + (res.ok ? 'ok' : 'error');
             if (res.ok) setTimeout(() => { if (messageEl.textContent === 'Saved') messageEl.textContent = ''; }, 2000);
         }
@@ -37,10 +45,18 @@ let values = {}, providers = {}, keyInfo = {};
 function load() {
     api().get().then(res => {
         ({ values, providers, keys: keyInfo } = res);
+        useName((res.friendship || {}).pet_name);
+        $('data-dir').textContent = res.data_dir || "the app's data folder";
+        renderGuides();
         const { monitors, hotkey_error, colors, skins } = res;
         for (const key of TOGGLES) $(key).checked = !!values[key];
         renderSwatches(colors, values.lumi_color);
         renderSkins(skins, colors);
+        renderFriendship(res.friendship);
+        cardLook = { skins, colors };
+        drawCard();
+        $('weather_city').value = values.weather_city || '';
+        showWeather();
         $('sound_volume').value = values.sound_volume ?? 60;
         syncSoundRow();
         document.querySelectorAll('input[name=anchor]').forEach(r => { r.checked = r.value === values.anchor; });
@@ -70,7 +86,7 @@ function load() {
     });
 }
 
-const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'agent_watch', 'seasonal_skins', 'sounds'];
+const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'agent_watch', 'seasonal_skins', 'sounds', 'react_to_pc', 'outfits'];
 const COLOR_NAMES = { cloud: 'Cloud', peach: 'Peach', mint: 'Mint', sky: 'Sky', lilac: 'Lilac', butter: 'Butter' };
 
 // Lumi's colour: a swatch per preset, with a small live preview of Lumi on the island's black
@@ -100,6 +116,7 @@ function renderSkins(skins, colors) {
         save('skin', r.value).then(res => {
             if (!res.ok) return;
             values.skin = r.value;
+            drawCard();
             syncColorRow();
             api().preview('happy');
         });
@@ -110,7 +127,7 @@ function renderSkins(skins, colors) {
 function syncColorRow() {
     const classic = values.skin === 'classic';
     $('row-color').classList.toggle('disabled', !classic);
-    $('color-help').textContent = classic ? "Lumi's body colour" : 'The Classic skin only. This skin has its own colours.';
+    $('color-help').textContent = classic ? named("Lumi's body colour") : 'The Classic skin only. This skin has its own colours.';
     document.querySelectorAll('input[name=lumi_color]').forEach(r => { r.disabled = !classic; });
 }
 
@@ -123,7 +140,7 @@ function syncProvider() {
     $('key-title').textContent = name === 'custom' ? 'API key (optional)' : p.label + ' API key';
     $('key-help').textContent = key.from_env ? `The ${key.env} environment variable is set and is used first.`
         : name === 'custom' ? 'Only if your server asks for one. Stored in Windows Credential Manager.'
-        : 'Needed for Lumi to answer. Stored in Windows Credential Manager, not in a file.';
+        : named('Needed for Lumi to answer. Stored in Windows Credential Manager, not in a file.');
     $('api_key').placeholder = key.set ? 'Saved (type to replace)' : 'Paste your key';
     $('remove-key').hidden = !key.set;
     $('chat_model').value = values[p.model_key] || '';
@@ -153,7 +170,7 @@ async function refreshAiStatus() {
     document.querySelector('.nav[data-page=ai]').classList.toggle('needs-setup', setup);
     if (!setup) return;
     const local = st.provider === 'custom';
-    $('banner-title').textContent = local ? "Lumi can't reach your model yet" : 'Lumi needs an AI to chat';
+    $('banner-title').textContent = named(local ? "Lumi can't reach your model yet" : 'Lumi needs an AI to chat');
     $('banner-text').textContent = local
         ? "Nothing is answering at your server address. Start Ollama (or your server), or paste a key to use an online model instead."
         : st.key_url
@@ -171,7 +188,7 @@ $('form-banner-key').addEventListener('submit', async e => {
     const value = $('banner_key').value.trim(), m = $('msg-banner');
     if (!value) return;
     const res = await api().set_api_key(value, (await api().ai_status()).provider);
-    m.textContent = res.ok ? 'Key saved. Lumi can chat now.' : res.error;
+    m.textContent = res.ok ? named('Key saved. Lumi can chat now.') : res.error;
     m.className = 'message ' + (res.ok ? 'ok' : 'error');
     if (res.ok) { $('banner_key').value = ''; load(); }
 });
@@ -179,7 +196,7 @@ $('banner-get-key').addEventListener('click', () => api().open_key_page($('banne
 $('banner-local').addEventListener('click', async () => {
     const res = await api().use_local_model(), m = $('msg-banner');
     m.textContent = !res.ok ? res.error
-        : res.server_running !== false ? 'Using your own model. Lumi can chat now.'
+        : res.server_running !== false ? named('Using your own model. Lumi can chat now.')
         : 'Switched to a model on this PC, but nothing is running there yet. Install Ollama, start it, and pull a model such as llama3.2.';
     m.className = 'message ' + (res.ok && res.server_running !== false ? 'ok' : 'error');
     load();
@@ -194,6 +211,84 @@ function saveKey(value) {
         if (res.ok) { $('api_key').value = ''; load(); }
     });
 }
+
+// Your friendship: the level, the way to the next one, and what it has unlocked so far
+function renderFriendship(f) {
+    if (!f) return;
+    useName(f.pet_name);
+    const { bond, levels, accessories, moves } = f, next = bond.next;
+    const percent = next ? Math.round(100 * (bond.points - bond.from) / (next.at - bond.from)) : 100;
+    $('bond-level').textContent = `Level ${bond.level} · ${bond.name}`;
+    const gift = next ? [accessories[next.accessory], moves[next.move] && `the “${moves[next.move]}” move`].filter(Boolean).join(' and ') : '';
+    $('bond-next').textContent = next ? `${next.at - bond.points} points to ${next.name}: unlocks ${gift}. Playing, chatting, focusing and starting your day together all count.`
+        : "You've unlocked everything. Thank you for being such good company.";
+    $('bond-bar').querySelector('i').style.width = percent + '%';
+    $('bond-bar').setAttribute('aria-valuenow', percent);
+    if (document.activeElement !== $('pet_name')) $('pet_name').value = f.pet_name;
+    $('personality').replaceChildren(...Object.entries(f.personalities).map(([id, label]) => new Option(label, id)));
+    $('personality').value = f.personality;
+    const unlocksAt = (kind, id) => (levels.find(l => l[kind] === id) || {}).name;
+    $('accessory').replaceChildren(new Option('Nothing', 'none'), ...Object.entries(accessories).map(([id, label]) => {
+        const have = bond.accessories.includes(id);
+        const option = new Option(have ? label : `${label} (${unlocksAt('accessory', id)})`, id);
+        option.disabled = !have;
+        return option;
+    }));
+    $('accessory').value = f.accessory;
+    $('bond-moves').replaceChildren(...Object.entries(moves).map(([id, label]) => {
+        const b = document.createElement('button'), have = bond.moves.includes(id);
+        b.type = 'button'; b.className = 'chip'; b.disabled = !have;
+        b.textContent = have ? label : `${label} (${unlocksAt('move', id)})`;
+        b.addEventListener('click', () => api().preview(id));
+        return b;
+    }));
+}
+const refreshFriendship = () => api().friendship().then(renderFriendship);
+$('form-name').addEventListener('submit', e => {
+    e.preventDefault();
+    save('pet_name', $('pet_name').value, $('msg-bond')).then(r => { if (r.ok) { $('pet_name').blur(); refreshFriendship().then(() => { drawCard(); renderGuides(); syncProvider(); syncColorRow(); }); } });
+});
+$('personality').addEventListener('change', () => save('personality', $('personality').value, $('msg-bond')).then(r => { if (r.ok) api().preview('greet'); }));
+$('accessory').addEventListener('change', () => save('accessory', $('accessory').value, $('msg-bond')).then(drawCard));
+
+// The share card: drawn here from your numbers and the skin being worn, saved by Python to your Pictures folder
+let cardLook = null, cardPng = null;
+async function drawCard() {
+    const data = await api().card_data();
+    if (!data || !cardLook) return;
+    const { skins, colors } = cardLook;
+    const color = (skins[data.skin] || {}).color || colors[$('swatches').querySelector('input:checked')?.value || values.lumi_color] || colors.cloud;
+    const cheeks = ['robot', 'pixel', 'hologram', 'star'].includes(data.skin) ? '' : SKIN_FACE.slice(SKIN_FACE.indexOf('<g class="tile-cheeks"'));
+    const face = SKIN_FACE.slice(0, SKIN_FACE.indexOf('<g class="tile-cheeks"')) + cheeks;
+    cardPng = await lumiCardPng(lumiCardSvg(data, { color, art: LUMI_SKIN_ART[data.skin] || '', face, accessory: lumiAccessoryArt(data.accessory, data.skin) }));
+    $('card-preview').src = cardPng;
+}
+$('save-card').addEventListener('click', async () => {
+    const m = $('msg-card');
+    try {
+        await drawCard();  // today's numbers
+        const res = await api().save_card(cardPng);
+        m.textContent = res.ok ? `Saved ${res.name}` : res.error;
+        m.className = 'message ' + (res.ok ? 'ok' : 'error');
+    } catch (e) {
+        console.error(e);
+        m.textContent = "The card couldn't be drawn.";
+        m.className = 'message error';
+    }
+});
+// What the weather check last found, once it has looked up the town you saved
+async function showWeather(tries = 0) {
+    const w = await api().weather_status();
+    const m = $('msg-weather');
+    if (!w || !w.town) { m.textContent = ''; return; }
+    if (w.checking && tries < 20) { m.textContent = 'Checking the weather…'; m.className = 'message'; setTimeout(() => showWeather(tries + 1), 700); return; }
+    m.textContent = w.error || (w.checking ? '' : `${w.place}: ${w.raining ? 'raining' : 'not raining'} right now.`);
+    m.className = 'message ' + (w.error ? 'error' : '');
+}
+$('form-town').addEventListener('submit', e => {
+    e.preventDefault();
+    save('weather_city', $('weather_city').value, $('msg-weather')).then(r => { if (r.ok) showWeather(); });
+});
 
 // Toggles and selects save as soon as they change
 for (const key of TOGGLES) {
@@ -254,9 +349,11 @@ $('test-voice').addEventListener('click', () => api().test_voice());
 $('voice_mode').addEventListener('change', () => { save('voice_mode', $('voice_mode').value, $('msg-voice')).then(syncVoiceRow); syncVoiceRow(); });
 $('form-live-model').addEventListener('submit', e => { e.preventDefault(); save('live_model', $('live_model').value.trim(), $('msg-voice')); });
 // Guides: one row each, built from lumi-guides.js; a tick for the ones you've finished
+let guideRender = 0;
 async function renderGuides() {
-    const box = $('guides-list');
+    const box = $('guides-list'), mine = ++guideRender;
     const seen = new Set(((await api().guides()) || []).filter(g => g.seen).map(g => g.id));
+    if (mine !== guideRender) return;
     box.querySelectorAll('.row').forEach(r => r.remove());
     for (const g of window.LUMI_GUIDES || []) {
         const row = document.createElement('div');
@@ -264,12 +361,12 @@ async function renderGuides() {
         const label = document.createElement('div');
         label.className = 'label';
         const b = document.createElement('b'), span = document.createElement('span');
-        b.textContent = g.title + (seen.has(g.id) ? '  ✓' : '');
-        span.textContent = g.blurb;
+        b.textContent = named(g.title) + (seen.has(g.id) ? '  ✓' : '');
+        span.textContent = named(g.blurb);
         label.append(b, span);
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Show me';
-        btn.setAttribute('aria-label', 'Show the guide: ' + g.title);
+        btn.setAttribute('aria-label', 'Show the guide: ' + named(g.title));
         btn.addEventListener('click', () => api().start_guide(g.id));
         row.append(label, btn);
         box.append(row);
@@ -280,4 +377,4 @@ document.querySelectorAll('[data-preview]').forEach(b => b.addEventListener('cli
 if (api() && api().get) { load(); renderGuides(); }
 else window.addEventListener('pywebviewready', () => { load(); renderGuides(); });
 // Back from a guide: the ticks may have changed
-window.addEventListener('focus', () => { if (api() && api().guides) renderGuides(); });
+window.addEventListener('focus', () => { if (api() && api().guides) { renderGuides(); refreshFriendship(); } });

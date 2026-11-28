@@ -1,3 +1,5 @@
+import base64
+import binascii
 import os
 import subprocess
 import threading
@@ -8,7 +10,9 @@ from pathlib import Path
 
 import webview
 
-from . import credentials, notes, providers
+from . import bond, credentials, notes, providers
+from .config import DATA_DIR
+from .pcwatch import PICTURES_ID, known_folder
 from .agents import AGENTS
 from .config import EDITABLE, LIVE_VOICE_NOTICE, LUMI_COLORS, NATURAL_VOICE_NOTICE, SKINS, VOICE_NOTICE
 from .providers import PROVIDERS
@@ -33,6 +37,7 @@ COMMANDS = [
     ('codex', 'Run Codex', 'agent'),
     ('agents', 'Show agent sessions', 'agent'),
     ('dashboard', 'Open the dashboard', 'settings'),
+    ('card', 'Share your Lumi card', 'lumi'),
     ('settings', 'Open Settings', 'settings'),
     ('quit', 'Quit Lumi Island', 'power'),
 ]
@@ -46,6 +51,7 @@ GUIDES = [
     ('notes', 'Your quick note', 'note notes notepad'),
     ('music', 'Music', 'music media song player volume'),
     ('agents', 'Coding agents', 'agents agent claude codex code coding'),
+    ('play', 'Play with Lumi', 'play pet petting giggle squish shake friend friendship bond name personality moves'),
     ('looks', "Lumi's looks and sounds", 'looks skin skins colour color christmas seasonal sound sounds'),
     ('menu', 'The menu', 'menu settings hide quit'),
 ]
@@ -65,6 +71,35 @@ QUESTION_WORDS = {'what', 'why', 'how', 'who', 'when', 'where', 'which', 'is', '
                   'would', 'do', 'does', 'tell', 'explain', 'write', 'help', 'give', 'summarise', 'summarize',
                   'translate', 'remind', 'set', 'start', 'add', 'turn', 'make'}
 
+
+
+CARD_MAX = 6 * 1024 * 1024  # the share card is a small picture; anything bigger isn't one
+PNG_PREFIX = 'data:image/png;base64,'
+
+
+def save_card_picture(data_url, folder, day=None):
+    """Writes the share card the Settings page drew into folder, never over an earlier one. Returns its path;
+    raises ValueError for anything that isn't a reasonably sized PNG. The page never chooses the name."""
+    if not isinstance(data_url, str) or not data_url.startswith(PNG_PREFIX) or len(data_url) > CARD_MAX:
+        raise ValueError('not a card')
+    try:
+        picture = base64.b64decode(data_url[len(PNG_PREFIX):], validate=True)
+    except binascii.Error as e:
+        raise ValueError('not a card') from e
+    if not picture.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise ValueError('not a card')
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = f'lumi-card-{(day or datetime.now()).strftime("%Y-%m-%d")}'
+    for number in range(1, 1000):
+        path = folder / (f'{stem}.png' if number == 1 else f'{stem}-{number}.png')
+        try:
+            with open(path, 'xb') as out:
+                out.write(picture)
+            return path
+        except FileExistsError:
+            continue
+    raise OSError('too many cards today')
 
 
 # Where to get a key for each provider (opened from Settings and never taken from the page), and Ollama's download
@@ -123,9 +158,24 @@ class IslandAPI:
     # --- startup ---
     def init(self):
         c = self._ctrl
-        return {'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(),
+        reached = bond.award(c.config, 'visit')  # counted before prefs, so a new unlock is already in them
+        return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(),
                 'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'offer_sounds': self._offer_sounds(),
-                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup()}
+                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup(),
+                'offer_play': self._offer_play()}
+
+    def _offer_play(self):
+        # Once: how to play with Lumi, and where to name it. Asking counts, answered or not
+        c = self._ctrl.config
+        if c.get('play_offered') or 'play' in (c.get('guides_seen') or []):
+            return False
+        c['play_offered'] = True
+        c.save()
+        return True
+
+    def played(self):
+        """You petted, tickled or squished Lumi (counted a few times a day at most)."""
+        self._ctrl.award('play')
 
     def _offer_ai_setup(self):
         # Lumi offers to help set up chatting once, when there's no AI behind it yet; asking counts, answered or not
@@ -180,8 +230,8 @@ class IslandAPI:
         self._ctrl.config.save()
 
     # --- window plumbing ---
-    def set_hit_areas(self, shapes, page_width, content_height=0):
-        return self._ctrl.update_hit_areas(shapes, page_width, content_height)
+    def set_hit_areas(self, shapes, page_width, content_height=0, seq=None):
+        return self._ctrl.update_hit_areas(shapes, page_width, content_height, seq)
     def track_pointer(self, on): self._ctrl.set_pointer_tracking(bool(on))
     def activity_snapshot(self): return self._ctrl.activity.snapshot()
     def cancel_run(self): return self._ctrl.cancel_run()
@@ -304,7 +354,7 @@ class IslandAPI:
             # "guide", "guide focus", "tour agents", "help": Lumi's guides (help with more words is a question)
             found = guide_results(rest)
             if found:
-                return {'pins': [], 'results': found}
+                return {'pins': [], 'results': [dict(r, title=bond.named(r['title'], self._ctrl.config)) for r in found]}
         for word, title, icon in COMMANDS:
             if not word.startswith(first.lower()) or (rest and first.lower() != word):
                 continue
@@ -329,12 +379,16 @@ class IslandAPI:
                     results.append({'kind': 'command', 'id': 'open_note', 'title': 'Open your note', 'glyph': icon})
             elif not rest:
                 results.append({'kind': 'command', 'id': word, 'title': title, 'glyph': icon})
+        for r in results:
+            if r['kind'] == 'command' and r['id'] in ('chat', 'talk', 'card'):  # fixed titles that name Lumi
+                r['title'] = bond.named(r['title'], self._ctrl.config)
         seen = set()
         results = [r for r in results if not (r['title'] in seen or seen.add(r['title']))]
         if not rest or not results:
             results += [{'kind': 'app', 'id': a['id'], 'title': a['name'], 'icon': a['icon']} for a in self._ctrl.apps.search(q)]
         # Asking Lumi is offered first for questions, otherwise just above the web search
-        ask = {'kind': 'ask', 'id': 'ask', 'arg': q, 'title': f'Ask Lumi "{q}"', 'glyph': 'lumi'}
+        asking = bond.named('Ask Lumi', self._ctrl.config)  # the question itself is left as typed
+        ask = {'kind': 'ask', 'id': 'ask', 'arg': q, 'title': f'{asking} "{q}"', 'glyph': 'lumi'}
         looks_like_question = q.endswith('?') or first.lower() in QUESTION_WORDS or (len(q.split()) >= 4 and not results)
         web = {'kind': 'web', 'id': 'web', 'arg': q, 'title': f'Search the web for "{q}"', 'glyph': 'globe'}
         if looks_like_question:
@@ -389,6 +443,7 @@ class IslandAPI:
                 threading.Timer(0.3, self.open_agents, kwargs=arg).start(); return None
             if ident == 'agents': threading.Timer(0.3, self.open_agents, kwargs=arg or {}).start(); return None
             if ident == 'settings': c.open_settings(); return None
+            if ident == 'card': c.open_settings('lumi'); return None
             if ident == 'quit': threading.Timer(0.2, c.quit).start(); return None
         except Exception as e:
             print(f"Command Error: {e}")
@@ -404,6 +459,9 @@ PREVIEWS = {
     'listening': 'Listening', 'thinking': 'Thinking', 'checking': 'Checking', 'working': 'Working', 'replying': 'Replying',
     'speaking': 'Speaking', 'waiting': 'Waiting',
     'dance': 'Dancing', 'music': 'Music', 'focus': 'Focus', 'break': 'Break', 'sleepy': 'Sleepy', 'coding': 'Coding',
+    'wink': 'Wink', 'twirl': 'Twirl', 'love': 'Hearts',
+    'shield': 'Covering its eyes', 'curious': 'Watching a download', 'umbrella': 'Umbrella', 'mug': 'Morning mug',
+    'headphones': 'Headphones',
     'snowfall': 'Snowfall', 'present': 'Present', 'jingle': 'Jingle', 'brrr': 'Brrr', 'merry': 'Merry Christmas',
 }
 
@@ -421,7 +479,8 @@ class SettingsAPI:
         keys = {name: {'set': credentials.has_stored_key(name), 'from_env': credentials.key_from_environment(name),
                        'env': credentials.ENVIRONMENT.get(name)} for name in PROVIDERS}
         return {'values': values, 'monitors': c.monitor_names(), 'hotkey_error': c.hotkey_error, 'colors': LUMI_COLORS,
-                'skins': SKINS, 'voices': VOICES, 'providers': PROVIDERS, 'keys': keys}
+                'skins': SKINS, 'voices': VOICES, 'providers': PROVIDERS, 'keys': keys, 'friendship': self.friendship(),
+                'data_dir': str(DATA_DIR)}
 
     def set(self, key, value):
         if key not in EDITABLE:
@@ -440,6 +499,42 @@ class SettingsAPI:
             value = value.strip()
         error = self._ctrl.apply_setting(key, value)
         return {'ok': error is None, 'error': error}
+
+    def friendship(self):
+        """Your bond with Lumi and everything Settings needs to show about it."""
+        c = self._ctrl.config
+        return {'bond': bond.state(c), 'levels': list(bond.LEVELS), 'accessories': bond.ACCESSORIES, 'moves': bond.MOVES,
+                'personalities': {k: v['label'] for k, v in bond.PERSONALITIES.items()},
+                'pet_name': bond.clean_name(c.get('pet_name')) or bond.DEFAULT_NAME,
+                'personality': bond.personality(c), 'accessory': bond.worn_accessory(c)}
+
+    def card_data(self):
+        """The numbers on the share card: your Lumi's name and friendship, and your focus streak and totals."""
+        c = self._ctrl
+        friendship = bond.state(c.config)
+        week = c.focus.week_summary(0)
+        return {'name': bond.clean_name(c.config.get('pet_name')) or bond.DEFAULT_NAME, 'level': friendship['level'],
+                'level_name': friendship['name'], 'streak': c.focus.streak(), 'week': week['minutes'],
+                'total': c.focus.totals()['minutes'], 'sessions': c.focus.totals()['sessions'],
+                'skin': c.active_skin(), 'accessory': bond.worn_accessory(c.config)}
+
+    def save_card(self, data_url):
+        """Saves the card to Pictures\\Lumi Island and shows it in File Explorer."""
+        try:
+            path = save_card_picture(data_url, known_folder(PICTURES_ID, 'Pictures') / 'Lumi Island')
+        except ValueError:
+            return {'ok': False, 'error': "That picture couldn't be saved."}
+        except OSError as e:
+            print(f"Card Save Error: {e}")
+            return {'ok': False, 'error': "Couldn't write to your Pictures folder."}
+        subprocess.Popen(['explorer', f'/select,{path}'])
+        return {'ok': True, 'name': path.name}
+
+    def weather_status(self):
+        w = self._ctrl.weather
+        town = self._ctrl.config.get('weather_city') or ''
+        return {'town': town, 'checking': town != (w.checked_town or ''), 'place': w.place,
+                'raining': w.raining, 'error': w.error}
 
     def ai_status(self):
         """Is there an AI behind Lumi yet? Drives the "Set up AI" banner; also says whether a local server is running."""
@@ -482,12 +577,15 @@ class SettingsAPI:
 
     def test_voice(self):
         """Says a line in the chosen voice, so you can hear it from Settings."""
-        threading.Thread(target=lambda: self._ctrl.chat().speak("Hi, I'm Lumi. This is how I sound."), daemon=True).start()
+        line = bond.named("Hi, I'm Lumi. This is how I sound.", self._ctrl.config)
+        threading.Thread(target=lambda: self._ctrl.chat().speak(line), daemon=True).start()
 
     def preview(self, name):
         """Plays a reaction, working state or mood on the real Lumi for a few seconds."""
         if name not in PREVIEWS:
             return {'ok': False, 'error': 'Unknown reaction.'}
+        if name in bond.MOVES and name not in bond.state(self._ctrl.config)['moves']:
+            return {'ok': False, 'error': "That move isn't unlocked yet."}
         self._ctrl.push('preview', {'name': name, 'label': PREVIEWS[name]})
         return {'ok': True}
     def close(self): self._ctrl.close_settings()

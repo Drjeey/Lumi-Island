@@ -3,6 +3,7 @@ import asyncio
 import threading
 import time
 
+from . import bond
 from .chat import SYSTEM_INSTRUCTION
 from .levels import INTERVAL, LevelMeter
 from .providers.base import checked_args, tool_schemas
@@ -103,7 +104,8 @@ class LiveVoice:
         declarations = [types.FunctionDeclaration.from_callable(client=client, callable=f) for f in self.chat.tools.functions()]
         return types.LiveConnectConfig(
             response_modalities=['AUDIO'],
-            system_instruction=SYSTEM_INSTRUCTION + ' You are speaking out loud, so keep answers short.',
+            system_instruction=(SYSTEM_INSTRUCTION + bond.persona_instruction(self.chat.ctrl.config)
+                                + ' You are speaking out loud, so keep answers short.'),
             tools=[types.Tool(function_declarations=declarations)],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),
@@ -181,6 +183,7 @@ class LiveVoice:
                     if content.turn_complete:
                         if state['heard'].strip(): self.chat._remember('user', state['heard'].strip())
                         if state['said'].strip(): self.chat._remember('lumi', state['said'].strip())
+                        if state['heard'].strip() and state['said'].strip(): self.ctrl.award('chat')  # you asked, it answered
                         state['heard'] = state['said'] = ''
                         state['tool_calls'] = 0
                         state['last_activity'] = time.time()

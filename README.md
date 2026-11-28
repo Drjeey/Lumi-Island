@@ -48,6 +48,11 @@ setx GEMINI_API_KEY "your-key-here"
 - **Scroll** on the island to change the volume; the level shows in the island.
 - **Hover** over Lumi and click the mic at its lower right to talk (or type `talk` in the command bar). Lumi answers in a natural online voice; choose another, or the offline Windows voice, in Settings. The first click explains where your voice is sent; click again to start. In Settings you can switch to **Live (preview)** voice, a flowing conversation you can interrupt (headphones recommended).
 - **Drag** the island to another display; it snaps to the top centre. Choose "Free" in Settings to leave it where you drop it.
+- **Make it yours:** in **Settings → Lumi**, give your Lumi a name and pick a personality (playful, calm or cheeky).
+- **Play:** rub the pointer over Lumi to pet it, double-click for a giggle, press and hold to squish it, or shake the island. The **Play with Lumi** guide shows each one.
+- **Around you** (Settings → Lumi): turn on reactions to downloads and password boxes (off by default), choose outfits, and type your town for an umbrella in the rain (the name is sent to open-meteo.com).
+- **Share:** Settings → Lumi saves a card of your Lumi and focus streak to your Pictures folder.
+- **Friendship:** playing, chatting, focusing and starting your day together build a bond that never goes down. It unlocks moves and things to wear.
 - **Dress Lumi up** in Settings → Lumi → Skin: cat, bunny, bear, robot, pixel, hologram, cloud, slime, sprout, pumpkin, party, or for Christmas a star, Santa hat, reindeer, snowman, gingerbread, elf or jumper. Turn on **Dress up for the season** to have Lumi change by itself for Halloween, Christmas (a different skin each day, plus snowfall, presents and a few other festive moments) and New Year.
 - **Sounds** are off until you say yes (Lumi asks once). Turn them on or set the volume in Settings → Lumi. Lumi stays quiet while it's listening or speaking, and while a full-screen app is in front.
 - Panels close when the mouse leaves them, or with **Esc**. Use **Tab** to move between buttons.
@@ -77,7 +82,7 @@ The microphone uses `sounddevice`, which installs on any Python version. If `PyA
 
 ## config.json
 
-Created next to `island7.py`. Everything here can also be changed in Settings. Focus history is kept in `focus_log.json` and your note in `notes.txt`; the Gemini key is not stored in any file.
+Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Island` for an installed copy. Everything here can also be changed in Settings. Focus history is kept in `focus_log.json` and your note in `notes.txt`; the Gemini key is not stored in any file.
 
 | Key | Meaning |
 |---|---|
@@ -93,6 +98,10 @@ Created next to `island7.py`. Everything here can also be changed in Settings. F
 | `gemini_model` | Chat model, default `gemini-2.5-flash` |
 | `voice_mode` | `standard` (listen, then reply) or `live` (Gemini Live, preview) |
 | `live_model` | Gemini Live model used in live mode |
+| `pet_name`, `personality` | What your Lumi is called, and `playful`, `calm` or `cheeky` |
+| `bond_points`, `bond_today`, `accessory` | Your friendship with Lumi, today's counted moments, and what Lumi wears |
+| `react_to_pc` | `true` to react to downloads and password boxes (off by default) |
+| `outfits`, `weather_city` | Outfits on or off, and your town for the umbrella (empty: no weather check) |
 | `island_priority` | `focus` (the timer stays on the island, with a small agent badge) or `agent` (the agent's steps) while both run |
 | `agent_watch` | `true` to show Claude Code and Codex sessions you run yourself (off by default; it reads their local logs) |
 | `agent_kind`, `agent_mode`, `agent_cwd` | The agent, permission (`edit` or `read`) and folder used last in the Agents panel |

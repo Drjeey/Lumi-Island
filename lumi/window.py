@@ -12,7 +12,7 @@ from pathlib import Path
 
 import webview
 
-from . import bridge, providers
+from . import bond, bridge, providers, weather
 from .api import IslandAPI, SettingsAPI
 from .activity import ActivityBus
 from .agents import AgentManager
@@ -21,10 +21,11 @@ from .speech import VOICES
 from .apps import AppIndex
 from .credentials import migrate_from_config
 from .focus import FocusManager
-from .config import (AUTO_START_NAME, ENTRY_SCRIPT, FROZEN, HIT_COLOR, MIN_HEIGHT, STORAGE_PATH, TRANSPARENT_KEY,
+from .config import (AUTO_START_NAME, ENTRY_SCRIPT, FROZEN, HIT_COLOR, ICON_PATH, MIN_HEIGHT, STORAGE_PATH, TRANSPARENT_KEY,
                      LUMI_COLORS, SKINS, WINDOW_TITLE, WINDOW_WIDTH, Config, is_christmas, seasonal_skin)
 from .hotkey import GlobalHotkey
 from .media import MediaWatcher
+from .pcwatch import PcWatcher
 from .system import MONITORINFO, SystemHelpers, Volume, list_monitors
 
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
@@ -61,6 +62,9 @@ class IslandController:
         self._keyed_out = False  # the see-through background is set up (see _key_out_background)
         self._backdrop_guard = None
         self._scale = None  # physical pixels per CSS pixel, learned from the page
+        self._hit_seq = 0  # number of the newest click-area update from the page
+        self._pending_paint = None  # the newest click areas still to be painted
+        self._paint_queued = False
         self._pointer_tracking = threading.Event()  # set while a panel is open
         self._stats_watching = threading.Event()  # set while the dashboard is open
         self._hidden_until = 0
@@ -74,9 +78,12 @@ class IslandController:
         self.media = MediaWatcher(lambda state: self.push('media', state))
         self.hotkey = GlobalHotkey(self.open_command_bar)
         self.focus = FocusManager(self.push)
+        self.pc = PcWatcher(self.config, self.push)
+        self.weather = weather.Weather(self.config, lambda: self.push('prefs', self.prefs()))
         self.activity = ActivityBus(self.push)  # what Lumi is doing, as events for the page
         self.agents = AgentManager(self)  # Claude Code and Codex sessions, run here or followed
         self.focus.milestone_allowed = self._milestone_allowed
+        self.focus.on_completed = lambda: self.award('focus')
         self._chat = None
         self._live = None
         self._chat_lock = threading.RLock()  # live() calls chat() while holding it
@@ -122,7 +129,10 @@ class IslandController:
             self.window.evaluate_js(f"window.updateState && window.updateState({safe_json})")
 
     PREF_KEYS = ('motion', 'lumi_visible', 'lumi_idle', 'scroll_volume', 'hotkey', 'lumi_color', 'celebrations',
-                 'skin', 'seasonal_skins', 'sounds', 'sound_volume', 'island_priority')
+                 'skin', 'seasonal_skins', 'sounds', 'sound_volume', 'island_priority',
+                 'outfits')
+    # Who your Lumi is: changing one sends the page its new prefs
+    BOND_KEYS = ('pet_name', 'personality', 'accessory')
 
     def active_skin(self):
         """The skin Lumi wears today: a festive one when that's on and it's the season, otherwise the chosen one."""
@@ -138,7 +148,20 @@ class IslandController:
         values = {k: self.config.get(k) for k in self.PREF_KEYS}
         self._season_sent = values['skin'], values['christmas'] = self.season()
         values['lumi_hex'] = SKINS[values['skin']]['color'] or LUMI_COLORS.get(values['lumi_color'], LUMI_COLORS['cloud'])
+        values['pet_name'] = bond.clean_name(self.config.get('pet_name')) or bond.DEFAULT_NAME
+        values['personality'] = bond.personality(self.config)
+        values['accessory'] = bond.worn_accessory(self.config)
+        values['bond_moves'] = bond.state(self.config)['moves']
+        values['raining'] = self.weather.raining
         return values
+
+    # --- your friendship with Lumi ---
+    def award(self, kind):
+        """Counts a moment together; a new level is shown on the island at once."""
+        reached = bond.award(self.config, kind)
+        if reached:
+            self.push('prefs', self.prefs())
+            self.push('bond_up', reached)
 
     # --- milestones and the weekly summary ---
     def _milestone_allowed(self, key):
@@ -185,13 +208,25 @@ class IslandController:
         if key in AI_KEYS and key.endswith('_model') and key != 'gemini_backup_model' and not value.strip():
             return 'Enter a model name.'
         if key == 'custom_url' and (problem := providers.check_custom_url(value)): return problem
+        if key == 'weather_city':
+            value = weather.clean_town(value)
+            if value is None:
+                return 'Enter a town name, up to 60 characters.'
+        if key == 'personality' and value not in bond.PERSONALITIES: return 'Unknown personality.'
+        if key == 'accessory' and value != 'none' and value not in bond.state(self.config)['accessories']:
+            return "That isn't unlocked yet."
+        if key == 'pet_name':
+            value = bond.clean_name(value)
+            if value is None:
+                return f'Use up to {bond.NAME_MAX} letters, numbers, spaces, hyphens or apostrophes.'
         self.config[key] = value
         self.config.save()
         if key == 'auto_start': self._apply_auto_start()
         if key in ('anchor', 'monitor'): self._snap()
-        if key in AI_KEYS: self.reset_chat()
+        if key in AI_KEYS or key in ('pet_name', 'personality'): self.reset_chat()  # the chat is told who it is
         if key == 'agent_watch' and not value: self.agents.forget_watched()
-        if key in self.PREF_KEYS: self.push('prefs', self.prefs())
+        if key == 'weather_city': self.weather.refresh()
+        if key in self.PREF_KEYS or key in self.BOND_KEYS: self.push('prefs', self.prefs())
         return None
 
     def open_settings(self, page=None):
@@ -479,26 +514,42 @@ class IslandController:
         self._snap()
         for watcher in (self._watch_visibility, self._watch_pointer, self._watch_stats):
             threading.Thread(target=watcher, daemon=True).start()
+        self.pc.start()
+        self.weather.start()
         recap = threading.Timer(25, self.offer_weekly_summary)  # once the island has settled
         recap.daemon = True
         recap.start()
 
-    def update_hit_areas(self, shapes, page_width, content_height=0):
+    def update_hit_areas(self, shapes, page_width, content_height=0, seq=None):
         # Keyed-out pixels let the mouse through, so paint the form behind the page in HIT_COLOR
         # wherever the page has a solid shape; returns False if the window isn't ready yet
         form = self.window.native if self.window else None
         if form is None or not page_width or not self._hwnd:
             return False
+        # Each call from the page runs on its own thread, so an older one can arrive last. The page numbers them
+        # (starting again at 1 when it reloads); anything older than the newest seen is dropped
+        if seq is not None:
+            if seq != 1 and seq < self._hit_seq:
+                return True
+            self._hit_seq = seq
         from System import Action
         from System.Drawing import Bitmap, Graphics, SolidBrush, ColorTranslator, Rectangle
         from System.Drawing.Drawing2D import GraphicsPath
         from System.Drawing.Imaging import PixelFormat
+        from System.Windows.Forms import ImageLayout
 
         self._scale = form.ClientSize.Width / page_width  # CSS pixels -> physical pixels
-        if content_height:
-            self._fit_height(content_height)
 
         def paint():
+            self._paint_queued = False
+            shapes, page_width, content_height = self._pending_paint  # the newest, whichever call queued this
+            picture(shapes, page_width)
+            # Resized only after the new picture is on screen: growing the window takes a moment, and the old
+            # picture would stay up all that time
+            if content_height:
+                self._fit_height(content_height)
+
+        def picture(shapes, page_width):
             w, h = form.ClientSize.Width, form.ClientSize.Height
             if w <= 0 or h <= 0:
                 return
@@ -532,13 +583,26 @@ class IslandController:
             brush.Dispose()
             g.Dispose()
             old = form.BackgroundImage
+            # Drawn once, never tiled: while the window is growing, an older, shorter picture would otherwise repeat
+            form.BackgroundImageLayout = getattr(ImageLayout, 'None')
             form.BackgroundImage = bmp
+            # Repaint now. Windows paints only when nothing else is queued, so while something moves every frame the
+            # screen kept an old picture: dark copies of the island and Lumi left behind
+            form.Update()
             if old is not None:
                 old.Dispose()
 
+        # One paint waits at a time, and it takes whatever is newest when it runs. A paint takes tens of
+        # milliseconds and the page can send one every frame; queued one each, the screen fell further and further
+        # behind, leaving the paint under things that had already closed or moved
+        self._pending_paint = (shapes, page_width, content_height)
+        if self._paint_queued:
+            return True
+        self._paint_queued = True
         try:
             form.BeginInvoke(Action(paint))
         except Exception as e:
+            self._paint_queued = False
             print(f"Hit Area Error: {e}")
             return False
         return True
@@ -573,7 +637,11 @@ class IslandController:
         self.window.events.before_show += self._key_out_background
         self.window.events.moved += self._on_moved
         self.window.events.shown += self._on_shown
-        webview.start(debug=False, http_server=True, storage_path=str(STORAGE_PATH))
+        if not FROZEN:
+            # Or the taskbar files Lumi's windows under Python, with Python's icon
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('LumiIsland.FromSource')
+        webview.start(debug=False, http_server=True, storage_path=str(STORAGE_PATH),
+                      icon=str(ICON_PATH) if ICON_PATH.is_file() else None)
         self.hotkey.unregister()
 
 

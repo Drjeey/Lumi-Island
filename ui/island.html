@@ -67,12 +67,17 @@
                 <ellipse id="lumi-mouth" cx="30" cy="34" rx="3.2" ry="2.4"/>
                 <g id="lumi-cheeks"><ellipse cx="13" cy="30" rx="3.2" ry="1.9"/><ellipse cx="47" cy="30" rx="3.2" ry="1.9"/></g>
                 <!-- Reading glasses, worn while Claude Code or Codex is working -->
+                <g id="lumi-accessory"></g><!-- unlocked by the friendship: lumi-bond.js -->
                 <g id="lumi-glasses"><path class="temple" d="M13.6 19.5 6.5 16.5M46.4 19.5 53.5 16.5"/><path class="bridge" d="M28.4 20.6q1.6-1.6 3.2 0"/><circle class="lens" cx="21" cy="21" r="7.4"/><circle class="lens" cx="39" cy="21" r="7.4"/><path class="shine" d="M16.6 18.2q1.4-2.4 4-2.8M34.6 18.2q1.4-2.4 4-2.8"/></g>
+                <g id="lumi-props"></g><!-- headphones, umbrella, mug: lumi-extras.js -->
+                <!-- Hands over its eyes while a password box has the keyboard -->
+                <g id="lumi-hands"><path d="M9 31c-2-4-2-12 1-15 2-2 4-1 4 1 0-5 6-6 6-1 1-5 7-4 7 1 2-3 5-2 5 1v7c0 6-5 9-11 9s-10-0.5-12-3z"/><path d="M9 31c-2-4-2-12 1-15 2-2 4-1 4 1 0-5 6-6 6-1 1-5 7-4 7 1 2-3 5-2 5 1v7c0 6-5 9-11 9s-10-0.5-12-3z" transform="translate(60 0) scale(-1 1)"/></g>
                 <g id="lumi-mark"><path d="M54 -4v6.5"/><circle cx="54" cy="7" r="1.1"/></g>
             </svg>
             <div id="lumi-zzz"><span>z</span><span>z</span></div>
             <div id="lumi-thought"><i></i><i></i><i></i></div>
         </div>
+        <div id="lumi-hearts" aria-hidden="true"><i>&#9829;</i><i>&#9829;</i><i>&#9829;</i></div>
         <div id="lumi-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <!-- Christmas moments (see "CHRISTMAS" in island.css) -->
         <div id="lumi-snow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -210,6 +215,8 @@
 
     <script src="lumi-state.js"></script>
     <script src="lumi-skins.js"></script>
+    <script src="lumi-bond.js"></script>
+    <script src="lumi-extras.js"></script>
     <script src="lumi-sounds.js"></script>
     <script src="lumi-guides.js"></script>
     <script src="lumi-markdown.js"></script>

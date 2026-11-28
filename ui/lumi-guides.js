@@ -6,7 +6,7 @@ window.LUMI_GUIDES = [
     {
         id: 'start', title: 'Getting started', blurb: 'The island, Lumi and your shortcut, in four steps',
         steps: [
-            { panel: 'idle', body: 'highlight-island', text: "Hi, I'm Lumi. Click the island any time to see your PC at a glance." },
+            { panel: 'idle', body: 'highlight-island', text: "Hi, I'm {name}. Click the island any time to see your PC at a glance." },
             { panel: 'idle', body: 'show-mic', text: 'Hover over me and press the mic to talk to me, or click me to type.' },
             { panel: 'idle', text: 'Press [[{hotkey}]] anywhere to open apps, start focus, or ask me something.' },
             { panel: 'idle', text: "Right-click the island for Settings. Forgot something? Every guide is under Guides in that menu, or type \"guide\" after [[{hotkey}]]." }
@@ -70,6 +70,17 @@ window.LUMI_GUIDES = [
             { panel: 'agents', spot: '#ag-nodes', text: 'Each step it takes appears here. Click an answer to read all of it.' },
             { panel: 'agents', spot: '#ag-input', text: 'When it finishes, type to reply in the same chat, or press "New chat" to start fresh. "Show where it\'s saved" finds the chat on your PC.' },
             { panel: 'agents', text: 'Sessions you run yourself in Claude Code or the Codex app show up here too, so you can follow them from the island.' }
+        ]
+    },
+    {
+        id: 'play', title: 'Play with Lumi', blurb: 'Petting, giggles and squishes, your friendship, and naming your Lumi',
+        steps: [
+            { panel: 'idle', react: 'happy', text: 'I like to play! Rub your pointer back and forth over me to pet me.' },
+            { panel: 'idle', react: 'giggle', text: 'Double-click me for a giggle. A single click opens our chat.' },
+            { panel: 'idle', react: 'success', text: 'Press and hold to squish me, then let go and watch.' },
+            { panel: 'idle', react: 'dizzy', text: 'Drag the island quickly from side to side... and I get dizzy.' },
+            { panel: 'idle', react: 'celebrate', text: 'Playing, chatting and focusing together makes us closer, and I learn new moves and get things to wear. Being away never costs you anything.' },
+            { panel: 'idle', settings: 'lumi', text: 'I\'ve opened Settings: give me a name, pick my personality and see how close we are.' }
         ]
     },
     {
