@@ -1676,7 +1676,7 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 
 **Not tested:** the hint sequence timing over a full session, Interact near each target, every drawer opened from the tray at 390 px, 44 px target sizes on all controls (Advent doors not changed), keyboard-only use, real phone.
 
-## M1: Music (proposed phase, no code yet)
+## M1: Music
 
 **Why:** the world has short synthesised sound cues (A9) but no music, so it feels silent next to the tour voice and the Music Grove idea in the world brief.
 
@@ -1684,4 +1684,8 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 
 **Open choice:** original tracks made locally (generated or synthesised, saved as small OGG/MP3 files, about 6 loops of 60 to 90 s) versus pure Web Audio synthesis (no files, smaller, simpler sound). Recommended: synthesised loops first, files later if wanted. Licensed or borrowed music is not used.
 
-**Not done:** nothing built or tested; waiting for a go-ahead and the choice above.
+**What was built:** `design/prototype/js/music.js` (original music synthesised live with Web Audio, no files). 13 themes: home, Frozen Village, Santa's Workshop, Focus, Book World library plus one per genre (fantasy, action, mystery, sci-fi, romance, adventure), the Frost King and Corrupted Santa. Each is a chord loop with a soft pad, bass, an arpeggio and (fights, action, sci-fi, adventure, workshop) a quiet drum tick, and they cross-fade over about two seconds when Lumi travels, starts a focus session, opens the Workshop or enters a fight. Menu got "Music: off/on" and a volume slider under Sound; volume is saved in `SV.music`, Music always starts off (browsers need a tap before sound). It ducks to 30 percent while a tour voice line plays or a novel is read, and suspends when the tab is hidden. Menu Help text mentions music.
+
+**How tested:** fresh load, no new console errors. Music button turns on the audio context (running) and starts the home theme; all 13 themes start without errors; setting the Book World with the action zone switches to the action theme and back to home on return; master gain follows volume (0.25 at 50 percent); ducking drops to 0.3 with a novel open and returns to 1; turning Music off stops the theme.
+
+**Not tested:** how it actually sounds (I cannot hear; levels, tempo and tunes are untuned guesses), the Frost King, Santa and Workshop themes in real play, the tour voice ducking with real audio, phone browsers (iOS needs the tap and may suspend on lock), battery and CPU use, the Music Grove tour stop tie-in (not built), and the slider at 44 px size.

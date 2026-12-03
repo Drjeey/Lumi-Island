@@ -28,7 +28,7 @@ uxHelp.innerHTML='<div class="p" role="dialog" aria-label="Help and controls"><h
 $('#menu').parentElement.append(uxEl,uxHint);document.body.appendChild(uxHelp);
 const UXT=COARSE;
 $('#uxHL').innerHTML=(UXT?['<li><b>Move Lumi:</b> tap the ground.</li><li><b>Look around:</b> drag the ground; pinch to zoom.</li><li><b>Pet Lumi:</b> touch and drag her gently.</li>']:['<li><b>Move Lumi:</b> click the ground, or use the arrow keys.</li><li><b>Look around:</b> drag the ground; scroll to zoom; Shift-drag to orbit.</li><li><b>Pet Lumi:</b> drag her gently.</li>'])
- .concat(['<li><b>Interact:</b> a button appears when something is near'+(UXT?'':' (or press E)')+'.</li><li><b>Collection:</b> quests, the Advent calendar, wardrobe, journal and the Spark Stand.</li><li><b>Menu:</b> wave, nap, sound and view.</li>'+(UXT?'':'<li><b>Keys:</b> Space waves, E interacts, Esc opens the menu.</li>')]).join('');
+ .concat(['<li><b>Interact:</b> a button appears when something is near'+(UXT?'':' (or press E)')+'.</li><li><b>Collection:</b> quests, the Advent calendar, wardrobe, journal and the Spark Stand.</li><li><b>Menu:</b> wave, nap, sound, music and view.</li>'+(UXT?'':'<li><b>Keys:</b> Space waves, E interacts, Esc opens the menu.</li>')]).join('');
 function uxHelpOpen(){uxHelp.hidden=false;$('#uxhClose').focus()}
 $('#uxhClose').onclick=()=>{uxHelp.hidden=true;cv.focus({preventScroll:true})};
 $('#uxhTour').onclick=()=>{uxHelp.hidden=true;tourOpen()};
