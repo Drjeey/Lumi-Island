@@ -75,7 +75,11 @@ function stopHold(){HOLD.c=null;HOLD.t=0;HOLD.acc=0;bubble.visible=false}
 function settle(c){if(c.state!=='active')return;c.state='settling';c.st0=T;if(HOLD.c===c)stopHold();award(c.row.drop.stardust);const j=SV.jr[c.row.id]||(SV.jr[c.row.id]={met:1,n:0});j.met=1;j.n++;save();renderJournal();tag('Settled: '+c.row.name+' (+'+c.row.drop.stardust+' stardust)');sfx.bell();COMBAT.emit('settled',{c})}
 function addFriend(id,x,z){const row=CREATURES[id];if(!row)return;if(FR.length>=6){const o=FR.shift();scene.remove(o.g)}const E=ELEM[row.element],g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:E.eye,emissive:E.eye,emissiveIntensity:.9,roughness:.4}),b=new THREE.Mesh(GSPH,m);b.scale.set(.14,.16,.14);const hd=new THREE.Mesh(new THREE.TorusGeometry(.05,.013,8,14),m);hd.position.y=.19;const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:T_('glow'),color:E.eye,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.55}));gl.scale.set(.9,.9,1);g.add(b,hd,gl);scene.add(g);FR.push({id,g,x,z,ph:Math.random()*6});syncSave()}
 const syncSave=()=>{SV.cf=FR.map(f=>f.id);save()};
-function removeCreature(c){const i=CRS.indexOf(c);if(i>=0)CRS.splice(i,1);scene.remove(c.g,c.ring);c.bm.dispose();c.eyeMat.dispose();c.arc.geometry.dispose()}
+const SHARED_GEO=new Set([GSPH,GBOX,GCONE,GOCT,GPILL,GMOON]);
+function removeCreature(c){const i=CRS.indexOf(c);if(i>=0)CRS.splice(i,1);scene.remove(c.g,c.ring);c.bm.dispose();c.eyeMat.dispose();c.arc.geometry.dispose();
+ /* free what mkCreature built per creature: the ring track and arc, the shadow plane, rim materials (shared geometries and the shared shadow material are left alone) */
+ c.ring.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});
+ c.g.traverse(o=>{if(o.isMesh&&o.geometry&&!SHARED_GEO.has(o.geometry))o.geometry.dispose()});if(c.rim&&c.rim.items&&c.rim.items[0])c.rim.items[0].mm.material.dispose()}
 /* journal */
 function jrMet(id){const j=SV.jr[id]||(SV.jr[id]={met:0,n:0});if(!j.met){j.met=1;save();renderJournal()}}
 function renderJournal(){$('#jList').innerHTML=Object.values(CREATURES).map(r=>{const j=SV.jr[r.id];if(!j||!j.met)return '<div class="je"><div class="pt sil"></div><div><b>???</b><small>Not met yet</small></div></div>';

@@ -42,7 +42,7 @@ function projStep(dt){
   else{
    CH.t+=dt;const A=ABILITIES.orb,ct=A.chargeTimes;
    const nl=CH.t>=ct[1]?2:CH.t>=ct[0]?1:0;
-   if(nl>CH.lvl){CH.lvl=nl;sfx.plink();kick(-.25);spawnBurst('star',new THREE.Vector3(S.x,.2+.55*S.sc,S.z),PCOL[nl],{n:8,size:.22});flash('happy',.5)}
+   if(nl>CH.lvl){CH.lvl=nl;sfx.charge(nl);kick(-.25);spawnBurst('star',new THREE.Vector3(S.x,.2+.55*S.sc,S.z),PCOL[nl],{n:8,size:.22});flash('happy',.5)}
    S.windUntil=T+.12;S.noNapUntil=T+60;
    const g=clamp(CH.t/A.maxCharge,0,1),pulse=RM?1:1+Math.sin(T*14)*.08*(1+CH.lvl),o=orbOrigin();
    chS.position.set(o[0],o[1]+.1*S.sc,o[2]);chS.scale.setScalar((.3+g*1.1)*pulse*Math.max(.7,S.sc*(S.lbst||1)));chS.material.opacity=.55+.4*g;chS.material.color.setHex(PCOL[Math.min(2,CH.lvl)]);

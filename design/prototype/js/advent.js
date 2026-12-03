@@ -54,7 +54,7 @@ function advStep(){if(T<advT)return;advT=T+.5;const s=advSnap();for(const k in s
 if(ADV.seen!==ADV.key()){ADV.seen=ADV.key();advRender()}}
 /* open a door */
 function advOpen(i){if(!ADV.isDec()||i+1>ADV.day()||SV.adv[i])return false;SV.adv[i]=1;const r=ADV_REWARD(i+1);award(r);
-setPose('cheerUp',1.3);flash('happy',1.6);kick(.5);hopSmall();spawnBurst('star',new THREE.Vector3(S.x,.9,S.z),0xFFD36A,{n:14,size:.3});sfx.star();
+setPose('cheerUp',1.3);flash('happy',1.6);kick(.5);hopSmall();spawnBurst('star',new THREE.Vector3(S.x,.9,S.z),0xFFD36A,{n:14,size:.3});sfx.door();
 tag('Door '+(i+1)+' opened: +'+r+' stardust'+((i+1)%6===0?' (special day!)':''));save();advRender();return true}
 /* UI */
 function advRender(){advRoll();const dec=ADV.isDec(),day=ADV.day(),el=$('#advBody');if(!el)return;

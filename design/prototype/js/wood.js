@@ -81,10 +81,10 @@ function woodStep(dt){if(S.loc!=='home')return;const near=Math.hypot(S.x-WOODC.x
 WOOD_DEF.forEach(d=>{const u=WOOD.f[d.i]?Math.min(1,(T-d.t0)/(d.k==='log'?1.2:.7)):0;if(WOOD.f[d.i]&&u<1&&d.t0>0)woodApply(d,u);else if(WOOD.f[d.i]&&d.t0<0&&!d.set){d.set=1;woodApply(d,1)}
 const ud=d.o.userData;
 if(!WOOD.f[d.i]){if(d.k==='log')ud.sp.material.opacity=.3+.3*Math.sin(T*2.2)}
-else if(d.k==='bell'){ud.sw.rotation.z=Math.sin(T*2.4)*.18*(near?1:.3)}
-else if(d.k==='owl'&&near){const tw=Math.sin(T*.7);d.o.rotation.y=tw>.9?.5*(tw-.9)*10:0}
-else if(d.k==='fox'){ud.fx.rotation.y=-.5+Math.sin(T*1.1)*.12}
-else if(d.k==='snow'){ud.sm.rotation.z=Math.sin(T*1.3)*.04}});
+else if(d.k==='bell'){ud.sw.rotation.z=RM?0:Math.sin(T*2.4)*.18*(near?1:.3)}
+else if(d.k==='owl'&&near&&!RM){const tw=Math.sin(T*.7);d.o.rotation.y=tw>.9?.5*(tw-.9)*10:0}
+else if(d.k==='fox'){ud.fx.rotation.y=-.5+(RM?0:Math.sin(T*1.1)*.12)}
+else if(d.k==='snow'){ud.sm.rotation.z=RM?0:Math.sin(T*1.3)*.04}});
 if(WOOD.gate.visible){const gu=WOOD.gate.userData;gu.sp.material.opacity=.5+.3*Math.sin(T*2);gu.gl.material.emissiveIntensity=.8+.3*Math.sin(T*2)}
 if(near&&T>WOOD.snowT){WOOD.snowT=T+(RM?.8:.3);const a=Math.random()*PI*2,r=Math.sqrt(Math.random())*2.6;spawn('glow',WOODC.x+Math.cos(a)*r,2.4,WOODC.z+Math.sin(a)*r,{vy:-.5,life:3.5,size:.1,a:.8,color:0xFFFFFF,top:false})}}
 /* journal line */

@@ -29,7 +29,7 @@ const _fTw=fTargets;fTargets=function(){const o=_fTw();const p=new THREE.Vector3
 function wsDoor(){return[VX+WSP.x+wsF.x*1.35,WSP.z+wsF.z*1.35]}
 function wsGo(){const[x,z]=wsDoor();goFor('village',x,z,wsOpen)}
 let wsSmoke=0;
-function wsStep(dt){const s=wsB.userData.star;s.rotation.y+=dt*1.2;s.position.y=1.2+.03*Math.sin(T*2);
+function wsStep(dt){const s=wsB.userData.star;if(!RM){s.rotation.y+=dt*1.2;s.position.y=1.2+.03*Math.sin(T*2)}
 if(S.loc==='village'&&T>wsSmoke){wsSmoke=T+(RM?1.6:.7);spawn('glow',VX+WSP.x+(.3*Math.cos(wsRot)+(-.12)*Math.sin(wsRot)),1.2,WSP.z+(-.3*Math.sin(wsRot)+(-.12)*Math.cos(wsRot)),{life:1.6,size:.28,grow:.3,a:.55,color:0xFFFFFF,vy:.3,top:false})}}
 /* ----- daily allowance ----- */
 function wsDay(){const k=ADV.key();if(SV.ws.k!==k){SV.ws.k=k;SV.ws.n=0}return SV.ws}

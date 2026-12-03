@@ -24,7 +24,9 @@ const br=new THREE.Mesh(new THREE.TorusGeometry(.52*S0,.1*S0,8,24),m(0xD8D0E0,.9
 const pom=new THREE.Mesh(GSPH,m(0xD8D0E0,.95));pom.scale.setScalar(.14*S0);pom.position.set(.4*S0,2.42*S0,0);
 const beard=new THREE.Group();[[0,.55,.82,.42],[-.34,.62,.74,.28],[.34,.62,.74,.28],[0,.32,.78,.3]].forEach(a=>{const b=new THREE.Mesh(GSPH,m(0xD8D0E0,.95));b.scale.setScalar(a[3]*S0);b.position.set(a[0]*S0,a[1]*S0,a[2]*S0);beard.add(b)});
 const belt=new THREE.Mesh(new THREE.TorusGeometry(.93*S0,.07*S0,8,28),m(0x2A2630,.6));belt.rotation.x=PI/2;belt.position.y=.6*S0;
-c.body.add(hat,br,pom,beard,belt)}
+c.body.add(hat,br,pom,beard,belt);c.dress=[hat,br,pom,belt,...beard.children]}
+/* free the extra meshes when Santa is removed (the generic removeCreature only knows the blob) */
+const _removeCreatureS=removeCreature;removeCreature=function(c){if(c.dress){c.dress.forEach(m=>{if(m.geometry!==GSPH)m.geometry.dispose();m.material.dispose()});c.dress=null}return _removeCreatureS(c)};
 /* start / finish */
 function santaGate(){if(!WOOD.heart)return;if(SAN.active)return;if(S.sit||FS.mode==='focus'||FS.mode==='break'){tag('Lumi is focusing right now');return}
 if(KING.active||KING.cine){tag('Finish the Frost King first');return}
