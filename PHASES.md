@@ -1691,3 +1691,11 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **Not tested:** how it actually sounds (I cannot hear; levels, tempo and tunes are untuned guesses), the Frost King, Santa and Workshop themes in real play, the tour voice ducking with real audio, phone browsers (iOS needs the tap and may suspend on lock), battery and CPU use, the Music Grove tour stop tie-in (not built), and the slider at 44 px size.
 
 **M1 retune (after listening: "its sad music"):** the first version was slow, minor and low. Now home, village, library, workshop, focus and the genre shelves use major or Lydian chords (I-V-vi-IV style), tempos 66 to 132 bpm (home 100, village 92, library 88, fantasy 104, action 132), higher registers, busier arpeggios, a quieter pad with a shorter attack and a brighter filter. Only the Frost King, Corrupted Santa and Mystery stay minor. Checked that all 13 themes still start; not re-listened by me (cannot hear).
+
+## T4: tour landmarks and music cue
+
+**What changed:** the three tour stops that had no real place now have one (in `js/tour.js`). Dashboard: a stone table with three slowly turning rings (memory, battery, network) at the Dashboard stop. Quick note: a wooden notice board with three pinned notes. Guides: a three-arrow signpost in the Frozen Village. The Music stop: three small floating music notes bobbing over the pond (home island only). All four are permanent parts of the world, small obstacles keep Lumi from walking through the table, board and signpost, and the motion stops in reduced motion. The Music stop also shows a one-line hint that the Menu has a Music button.
+
+**How tested:** the page loads with no new errors; for the Dashboard, Quick note and Guides stops the tour glides there and the new prop sits in the middle of the free area above the panel with nothing in front of it (ray check from the camera). The preview window was hidden, so I drove the frame loop by hand and could not look at a live screenshot.
+
+**Not tested:** how the props look (no screenshot of them was possible), the music notes, the hint line, phone size, Lumi walking around the new obstacles, and whether the table and board collide with nearby rocks or trees.

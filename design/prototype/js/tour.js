@@ -63,6 +63,7 @@ if(S.loc==='bridge'){TOUR.want=i;return}TOUR.want=null;TOUR.tok++;const tok=TOUR
 const go=()=>tourArrive(tok);if(S.loc===TOUR.stop.loc)go();else travel(TOUR.stop.loc,go)}
 const tuTarget=st=>{if(st.lumi)return{x:S.x,z:S.z};if(st.wsx)return{x:VX+WSP.x,z:WSP.z};return{x:st.x,z:st.z}};
 function tourArrive(tok){if(tok!==TOUR.tok||!TOUR.on)return;const st=TOUR.stop,tg=tuTarget(st);
+if(st.id==='music'&&typeof MU!=='undefined')tag(MU.on?'This island has its own music, set in the Menu':'This island has its own music: Menu, then Music');
 if(!st.lumi){const cx=S.loc==='village'?VX:0,dx=cx-tg.x,dz=-tg.z,l=Math.hypot(dx,dz)||1,off=st.wsx?2.2:1.7;hopTo(tg.x+dx/l*off,tg.z+dz/l*off,{})}
 const rm=RM;TOUR.tw={t:0,d:rm?.05:2.4,fx:camT.x,fy:camT.y,fz:camT.z,fz2:CAM.tZ,faz:CAM.az,zoom:st.zoom,az:rm?0:(st.az||0),y:st.y||.5};TOUR.ph='glide';GL.until=T+1e6;GL.x=camT.x;GL.y=camT.y;GL.z=camT.z;GL.zoom=Math.min(CAM.tZ,st.zoom);tuRender()}
 function tuAct(st,tok){const q=(d,fn)=>FEST.q.push({t:T+d,fn:()=>{if(tok===TOUR.tok&&TOUR.on)fn()}});
@@ -90,3 +91,29 @@ $('#bTour').onclick=()=>{if(TOUR.on){tourExit(false)}else tourOpen()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&TOUR.on)tourExit(false)});
 /* the Journal shows how many stops were seen */
 if(typeof renderJournal==='function'){const _rjT=renderJournal;renderJournal=function(){_rjT();const el=$('#jList');if(el&&!el.querySelector('.tourLn')){const d=document.createElement('div');d.className='tourLn note';d.textContent='Tour '+SV.tour.seen.length+'/'+TOUR_STOPS.length+' stops seen';el.appendChild(d)}}}
+
+/* ---------- landmarks for the stops that had none (T4): the Dashboard table, the notice board, the guide signpost, floating music notes ---------- */
+const TOUR_PROPS={g:[],rings:[],notes:[]};
+(function(){
+ const stoneM=mat(0xE6E4EE),woodM=mat(0xFFE2C9),darkM=mat(0x8B6F5A);
+ const place=(g,P,x,z,r)=>{g.position.set(x,0,z);P.add(g);TOUR_PROPS.g.push(g);if(r)obst.push({x:P===vil?VX+x:x,z,r,loc:P===vil?'village':'home'})};
+ /* Dashboard: a stone table with three rings (memory, battery, network) */
+ const tb=new THREE.Group(),top=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.08,20),stoneM),leg=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,.4,12),stoneM);
+ top.position.y=.44;leg.position.y=.2;tb.add(top,leg);
+ [0xC9F0DA,0xFFD9C4,0xCFE2FF].forEach((c,i)=>{const r=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,8,24),new THREE.MeshStandardMaterial({color:c,roughness:.4,emissive:c,emissiveIntensity:.25}));r.position.set((i-1)*.32,.78,0);tb.add(r);TOUR_PROPS.rings.push(r)});
+ const tg=spk(0xFFF0B8,1.4);tg.position.y=.8;tb.add(tg);place(tb,island,-2.5,-3.5,.55);
+ /* Quick note: a notice board with pinned notes */
+ const nb=new THREE.Group();[-.5,.5].forEach(s=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.9,8),woodM);p.position.set(s,.45,0);nb.add(p)});
+ const bd=new THREE.Mesh(GBOX,woodM);bd.scale.set(1.3,.7,.06);bd.position.set(0,.8,0);nb.add(bd);
+ [[-.35,.88,0xFFF0B8],[.05,.78,0xFFB7C9],[.38,.9,0xC9F0DA]].forEach(a=>{const n=new THREE.Mesh(GBOX,new THREE.MeshStandardMaterial({color:a[2],roughness:.8}));n.scale.set(.28,.3,.02);n.position.set(a[0],a[1],.05);n.rotation.z=(a[0]>0?-.08:.07);nb.add(n)});
+ place(nb,island,1.5,5.5,.6);
+ /* Guides: a signpost with three arrows */
+ const sp=new THREE.Group(),po=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,1.4,8),woodM);po.position.y=.7;sp.add(po);
+ [[0xFFB7C9,1.15,.35],[0xC9F0DA,.95,-.1],[0xCFE2FF,.75,-.55]].forEach((a,i)=>{const ar=new THREE.Mesh(GBOX,mat(a[0],.7));ar.scale.set(.7,.17,.05);ar.position.set(.28*(i%2?-1:1),a[1],0);ar.rotation.y=a[2];sp.add(ar)});
+ place(sp,vil,0,.8,.4);
+ /* Music: three floating notes over the pond */
+ for(let i=0;i<3;i++){const n=new THREE.Group(),hd=new THREE.Mesh(GSPH,new THREE.MeshStandardMaterial({color:[0xFFB7C9,0xE2D6FF,0xC9F0DA][i],roughness:.4,emissive:[0xFFB7C9,0xE2D6FF,0xC9F0DA][i],emissiveIntensity:.3})),st=new THREE.Mesh(GBOX,darkM),fl=new THREE.Mesh(GBOX,darkM);
+  hd.scale.set(.12,.09,.09);st.scale.set(.025,.3,.025);st.position.set(.1,.16,0);fl.scale.set(.1,.03,.025);fl.position.set(.15,.3,0);n.add(hd,st,fl);n.position.set(4.86+(i-1)*.55,1.4,2.34);n.userData.p=i;island.add(n);TOUR_PROPS.notes.push(n)}
+})();
+const _tourPropS=santaStep;santaStep=function(dt){_tourPropS(dt);if(S.loc!=='home'&&S.loc!=='village')return;TOUR_PROPS.rings.forEach((r,i)=>{r.rotation.y+=RM?0:dt*(.8+i*.3);r.rotation.x=RM?0:Math.sin(T*1.2+i)*.25});
+ TOUR_PROPS.notes.forEach((n,i)=>{n.visible=S.loc==='home';if(!RM){n.position.y=1.4+Math.sin(T*1.6+i*1.7)*.18;n.rotation.y=Math.sin(T*.8+i)*.5}})};
