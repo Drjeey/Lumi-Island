@@ -99,7 +99,7 @@ function bkLeave(cb){if(!BK.in||BK.busy)return;BK.busy=true;bkFadeDo(()=>{BK.bus
 function bkExit(){BK.in=false;BK.zone=null;BK.reading=null;bkUndress();S.hop=null;S.path=[];S.loc='home';S.x=BK_GATE.x+1.2;S.z=BK_GATE.z+1.4;document.body.classList.remove('books');GL.until=0;CAM.tAz=0;CAM.tZ=.62;camT.set(S.x,.2,S.z);CR.next=T+8;bkEl.hidden=true;$('#bkRead').hidden=true;festUI();reframe();flash('happy',1.4)}
 const _travelB=travel;travel=function(to,cb){if(S.loc==='books'){bkLeave(()=>_travelB(to,cb));return}return _travelB(to,cb)};
 const _festUIB=festUI;festUI=function(){_festUIB();if(S.loc==='books'){$('#verbs').hidden=true;$('#top h1').textContent='Book World'}};
-const _blockedB=blocked;blocked=function(x,z){if(S.loc!=='books')return _blockedB(x,z);for(const o of obst){if(o.loc!=='books')continue;const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz),m=o.r+.8*S.sc;if(d<m){const k=d>1e-3?m/d:1;x=o.x+(d>1e-3?dx*k:m);z=o.z+(d>1e-3?dz*k:0)}}const ddx=x-BX,rr=Math.hypot(ddx,z),R=LBR-.7;if(rr>R){x=BX+ddx*R/rr;z*=R/rr}return[x,z]};
+const _blockedB=blocked;blocked=function(x,z){if(S.loc!=='books')return _blockedB(x,z);for(const o of obst){if(o.loc!=='books')continue;const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz),m=o.r+.8*S.sc;if(d<m){const k=d>1e-3?m/d:1;x=o.x+(d>1e-3?dx*k:m);z=o.z+(d>1e-3?dz*k:0)}}const ddx=x-BX,rr=Math.hypot(ddx,z),R=Math.abs(Math.abs(Math.atan2(z,ddx))-PI)<.95?4.9:LBR-.7;if(rr>R){x=BX+ddx*R/rr;z*=R/rr}return[x,z]};
 $('#bkLeave').onclick=()=>bkLeave();
 /* reading a novel */
 function bkStart(id){const gi=BK_DEF.find(g=>id.startsWith(g.id)),ni=+id.slice(gi.id.length),nv=gi.novels[ni];BK.reading={id,gi,nv,i:-1,tm:0,need:0};$('#bkList').hidden=true;$('#bkRead').hidden=false;bkBeat(0)}
