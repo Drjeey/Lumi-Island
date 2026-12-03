@@ -1559,3 +1559,13 @@ Run after commit `97e5d07` was pushed to the branch behind pull request 4.
 **How tested:** reloaded, no new console errors (one name clash, `WD` already existed in festival.js, was found and renamed to `WDR`). From the console: trying, buying and equipping all nine items; purchase refused when stardust ran out (spent 90 of 135); one item per slot; tint applied and reverted; saved state round-trips; one screenshot showed the Santa Hat and Winter Scarf sitting on Lumi.
 
 **Not tested:** how every item looks up close (only Santa Hat and scarf seen), real taps, the drawer at 390 px, interaction with the share card and sleep poses, reduced motion (nothing animated).
+
+## X3: Santa's Workshop (Christmas plan, step 3)
+
+**What changed:** new `design/prototype/js/workshop.js`. A lit red-roofed cottage (glowing windows, spinning star, chimney smoke, a few wrapped presents by the door) in the Frozen Village at local (-0.9, 2.9), with an obstacle so Lumi walks around it. Tap it, or press Interact nearby, and Lumi walks to the door and a "Santa's Workshop" dialog opens: wrap a batch of 5 presents by tapping Wrap when a sliding bow is over the green zone (wider and slower in reduced motion). Missing is never a failure (still wrapped, plain bow). Reward per batch 3 stardust plus 1 per perfect bow (3 to 8), three paid batches a day, then it is play-for-fun ("the elves are resting"). Saved in `SV.ws`. Each wrap counts as a `wrap` event: a new daily quest "Wrap 5 presents in the Workshop" joined the Advent pool, and a `wrapped` COMBAT event fires at the end of a batch. The dialog does not pause the game and Escape or Close dismisses it.
+
+**Differences from the plan:** it is a mini-game dialog attached to one building, not a separate Workshop island or interior; no elves, no toy-making chain, no Christmas-specific unlocks yet.
+
+**How tested:** reloaded, no new console errors. From the console: the tap target exists, Lumi travelled to the village and walked to the door, the dialog opened; a scripted batch (3 perfect, 2 missed) paid 6 stardust, the next two batches paid 8, the fourth paid 0 and showed the resting message; the dialog closed. One screenshot showed the cottage in the village.
+
+**Not tested:** real taps and timing feel of the bow, balance of rewards, the dialog at 390 px, keyboard use, and the cottage's look and framing: in the screenshot it sits at the front edge of the village where the dock and drawer buttons partly cover it, so it may need moving or the village framing adjusted.

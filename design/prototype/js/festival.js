@@ -172,6 +172,6 @@ else if(o.state==='landed'){if(o.chased){o.exp+=dt;if(T-o.ct>10||(o.gid!==undefi
 else{o.k+=dt/.5;const k=sm(clamp(o.k,0,1));_w.copy(tslot(o.slot,12,0));_w.x+=VX;o.s.position.lerpVectors(o.p0,_w,k);o.g.position.copy(o.s.position);o.s.scale.setScalar(.45*(1-.6*k));if(o.k>=1){orns.splice(i,1);rmOrn(o);SV.q.orn++;spawnBurst('sparkle',_w.clone(),0xFFD36A,{n:10,size:.2});sfx.plink();payOnce('o'+SV.q.orn,1);tag('Ornament hung '+SV.q.orn+'/12');questCheck()}}}
 /* bridge */
 bridge.forEach((b,i)=>{const p=.5+.5*Math.sin(T*2-i*.7);b.g.scale.setScalar(1+.05*p);b.gl.material.opacity=.3+.25*p});
-fxStep(dt);feelStep(dt);projStep(dt);moveStep(dt);creatures(dt);elemStep(dt);kingStep(dt);powerStep(dt);advStep(dt);kingUpdate(dt);p1Update(dt);
+fxStep(dt);feelStep(dt);projStep(dt);moveStep(dt);creatures(dt);elemStep(dt);kingStep(dt);powerStep(dt);advStep(dt);wsStep(dt);kingUpdate(dt);p1Update(dt);
 if(T>FEST.svT){FEST.svT=T+6;if(SV.q.pond>0&&SV.q.pond<5)save()}}
 refreshWorld();setState(SV.festivalProgress,{instant:true});wisps.forEach((w,i)=>{if(w.friend){w.x=S.x+WO[i][0];w.z=S.z+WO[i][1]}});festUI();
