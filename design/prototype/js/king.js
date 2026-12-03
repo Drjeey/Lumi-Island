@@ -40,7 +40,7 @@ function resolveBreath(){
  else{kingWarmth(A);camNudge(-.08);if(kind==='clash'){ringFx((mx+S.x)/2,(mz+S.z)/2,0xFFE9A8,2,.5);spawnBurst('star',new THREE.Vector3((mx+S.x)/2,.9,(mz+S.z)/2),0xFFD36A,{n:14,size:.3});sfx.star()}else sfx.note();COMBAT.emit('breath',{kind})}
 }
 function kingStep(dt){
- if(!KING.active&&!KING.cine)removeHelpers();
+ if(!KING.active&&!KING.cine&&!SAN.active)removeHelpers();
  const ok=kingLive()&&KING.phase===3&&!KING.winning&&!KING.advancing;
  if(!ok){if(KB.st!=='idle')endBreath();KB.next=T+6;return}
  const mx=VX+KV.x,mz=KV.z;

@@ -12,7 +12,7 @@ const WOOD_DEF=[
  {k:'owl',n:'Sleepy owl',dx:2.0,dz:.2,msg:'The owl opened one eye and hooted softly'},
  {k:'bell',n:'Silver bell',dx:-.2,dz:-1.8,msg:'The silver bell rang a quiet note'}];
 const WOOD={f:[0,0,0,0,0,0],heart:0,o:[],snowT:0,gateGl:null};
-(function(){let raw={};try{raw=JSON.parse(localStorage.getItem('lumiIsland')||'{}')||{}}catch(e){}const w=raw.wood||{};
+(function(){const raw=RAW_SAVE;const w=raw.wood||{};
 WOOD.f=WOOD_DEF.map((_,i)=>w.f&&w.f[i]?1:0);WOOD.heart=w.heart?1:0;SV.wood={f:WOOD.f,heart:WOOD.heart}})();
 const woodSave=()=>{SV.wood={f:WOOD.f,heart:WOOD.heart};save()};
 const wdM2=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r}),wdB=(c)=>new THREE.MeshBasicMaterial({color:c});

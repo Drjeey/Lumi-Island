@@ -27,7 +27,7 @@ const ADV_WEEK={ev:'settled',n:10,t:'Settle 10 creatures this week',reward:15};
 function advHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function advPick(key){let h=advHash(key);const ids=[];while(ids.length<3){h=(Math.imul(h,1664525)+1013904223)>>>0;const i=(h>>>8)%DAILY_POOL.length;if(!ids.includes(i))ids.push(i)}return ids}
 /* state, restored from the raw save (loadDB only keeps the keys it knows) */
-(function(){let raw={};try{raw=JSON.parse(localStorage.getItem('lumiIsland')||'{}')||{}}catch(e){}
+(function(){const raw=RAW_SAVE;
 SV.adv=Array.from({length:24},(_,i)=>raw.adv&&raw.adv[i]?1:0);
 const d=raw.daily||{},w=raw.weekly||{};
 SV.daily={k:typeof d.k==='string'?d.k:'',p:[0,1,2].map(i=>Math.max(0,Math.floor(+(d.p&&d.p[i])||0))),done:[0,1,2].map(i=>d.done&&d.done[i]?1:0),bonus:d.bonus?1:0};

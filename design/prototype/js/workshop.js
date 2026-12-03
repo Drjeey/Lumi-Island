@@ -33,7 +33,7 @@ function wsStep(dt){const s=wsB.userData.star;s.rotation.y+=dt*1.2;s.position.y=
 if(S.loc==='village'&&T>wsSmoke){wsSmoke=T+(RM?1.6:.7);spawn('glow',VX+WSP.x+(.3*Math.cos(wsRot)+(-.12)*Math.sin(wsRot)),1.2,WSP.z+(-.3*Math.sin(wsRot)+(-.12)*Math.cos(wsRot)),{life:1.6,size:.28,grow:.3,a:.55,color:0xFFFFFF,vy:.3,top:false})}}
 /* ----- daily allowance ----- */
 function wsDay(){const k=ADV.key();if(SV.ws.k!==k){SV.ws.k=k;SV.ws.n=0}return SV.ws}
-(function(){let raw={};try{raw=JSON.parse(localStorage.getItem('lumiIsland')||'{}')||{}}catch(e){}const w=raw.ws||{};SV.ws={k:typeof w.k==='string'?w.k:'',n:Math.max(0,Math.floor(+w.n||0)),tot:Math.max(0,Math.floor(+w.tot||0))}})();
+(function(){const raw=RAW_SAVE;const w=raw.ws||{};SV.ws={k:typeof w.k==='string'?w.k:'',n:Math.max(0,Math.floor(+w.n||0)),tot:Math.max(0,Math.floor(+w.tot||0))}})();
 const WS_PAID=3;
 /* ----- the mini-game ----- */
 const wsEl=$('#wsh'),wsBar=$('#wsMk'),wsZone=$('#wsZn');

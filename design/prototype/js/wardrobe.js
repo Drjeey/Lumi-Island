@@ -6,9 +6,9 @@ const WDR_ITEMS=[
 {id:'santa',slot:'head',n:'Santa Hat',c:10},{id:'elf',slot:'head',n:'Elf Hat',c:12},{id:'antlers',slot:'head',n:'Reindeer Antlers',c:15},
 {id:'star',slot:'head',n:'Star Topper',c:18},{id:'wreath',slot:'head',n:'Holly Wreath',c:15},{id:'fox',slot:'head',n:'Fox Ears',c:0,secret:1},
 {id:'scarf',slot:'neck',n:'Winter Scarf',c:8},{id:'candy',slot:'neck',n:'Candy Scarf',c:12},
-{id:'ginger',slot:'body',n:'Gingerbread',c:25,tint:0xD9A066},{id:'frosty',slot:'body',n:'Frosty',c:20,tint:0xE3F0FF}];
+{id:'coat',slot:'body',n:'Santa Coat',c:0,secret:1,tint:0xD94B4B},{id:'ginger',slot:'body',n:'Gingerbread',c:25,tint:0xD9A066},{id:'frosty',slot:'body',n:'Frosty',c:20,tint:0xE3F0FF}];
 const WDR={own:[],eq:{head:'',neck:'',body:''},tryId:'',nodes:{}};
-(function(){let raw={};try{raw=JSON.parse(localStorage.getItem('lumiIsland')||'{}')||{}}catch(e){}
+(function(){const raw=RAW_SAVE;
 const w=raw.wd||{},ok=id=>WDR_ITEMS.some(i=>i.id===id);
 WDR.own=Array.isArray(w.own)?w.own.filter(ok).filter((v,i,a)=>a.indexOf(v)===i):[];
 ['head','neck','body'].forEach(s=>{const id=w.eq&&w.eq[s];const it=WDR_ITEMS.find(i=>i.id===id);WDR.eq[s]=it&&it.slot===s&&WDR.own.includes(id)?id:''});
@@ -25,6 +25,7 @@ scarf(){const g=new THREE.Group(),r=wdM(0xD94B4B,.9);const t=wdMesh(new THREE.To
 candy(){const g=new THREE.Group(),r=wdM(0xF2F2F2,.6),re=wdM(0xE04848,.6);const t=wdMesh(new THREE.TorusGeometry(1,.1,10,36),r);t.rotation.x=PI/2;g.add(t);for(let i=0;i<10;i++){const a=i/10*PI*2,s=wdMesh(new THREE.SphereGeometry(.11,10,8),re,Math.cos(a),0,Math.sin(a));s.scale.set(1,.9,1);g.add(s)}g.scale.set(1.08,1,.84);g.position.y=-.42;return g},
 ginger(){const g=new THREE.Group(),w=wdM(0xFFFFFF,.9);[[0,-.12],[0,-.4],[0,-.68]].forEach(([x,y])=>{const o=wdMesh(new THREE.SphereGeometry(.07,10,8),w);place(o,x,y,.02);g.add(o)});return g},
 fox(){const g=new THREE.Group(),o=wdM(0xE8863A),w=wdM(0xFFFFFF,.9);[-1,1].forEach(s=>{const e=wdMesh(new THREE.ConeGeometry(.15,.42,12),o,s*.42,.22,0);e.rotation.z=-s*.25;const i=wdMesh(new THREE.ConeGeometry(.08,.3,10),w,s*.42,.2,.07);i.rotation.z=-s*.25;g.add(e,i)});g.position.set(0,.92,.05);return g},
+coat(){const g=new THREE.Group(),w=wdM(0xFFFFFF,.95),k=wdM(0x2A2630,.6);const b=wdMesh(new THREE.TorusGeometry(1,.09,10,36),k);b.rotation.x=PI/2;const gr=new THREE.Group();gr.add(b);gr.scale.set(1.06,1,.82);gr.position.y=-.5;g.add(gr);const bk=wdMesh(new THREE.BoxGeometry(.16,.13,.05),wdM(0xFFD36A,.35),0,-.5,.8);g.add(bk);[-.25,-.55,-.85].forEach(y=>{const o=wdMesh(new THREE.SphereGeometry(.05,10,8),w);place(o,0,y+.28,.02);g.add(o)});return g},
 frosty(){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xFFFFFF});[[-.55,-.2],[.5,-.35],[-.15,-.62]].forEach(([x,y])=>{const o=wdMesh(new THREE.CircleGeometry(.07,10),m);place(o,x,y,.02);g.add(o)});return g}};
 function wdShown(){const s={...WDR.eq};if(WDR.tryId){const it=WDR_ITEMS.find(i=>i.id===WDR.tryId);if(it)s[it.slot]=it.id}return s}
 function wdApply(){const sh=wdShown();WDR_ITEMS.forEach(it=>{let n=WDR.nodes[it.id];const on=sh[it.slot]===it.id;if(on&&!n){n=WDR.nodes[it.id]=WDR_BUILD[it.id]();tiltG.add(n)}if(n)n.visible=on});

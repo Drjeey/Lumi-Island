@@ -1,6 +1,8 @@
 /* ================= STAGE 2: Star Pond + Focus Meadow ================= */
 TD.star=x=>{x.fillStyle='#FFC83D';x.strokeStyle='#FFC83D';x.lineJoin='round';x.lineWidth=14;x.beginPath();for(let i=0;i<10;i++){const r=i%2?24:52,a=-PI/2+i*PI/5;x[i?'lineTo':'moveTo'](64+Math.cos(a)*r,68+Math.sin(a)*r)}x.closePath();x.stroke();x.fill()};
 const PEACH=new THREE.Color(0xFFD9C4),AMBER=new THREE.Color(0xF5B83D),GREEN=new THREE.Color(0x34C77B),moodC=new THREE.Color(0xFFD9C4);let moodW=0;
+/* snapshot of the stored save, taken before any module can call save(): later modules (advent, wardrobe, workshop, wood, santa) read their own keys from it */
+let RAW_SAVE={};try{RAW_SAVE=JSON.parse(localStorage.getItem('lumiIsland')||'{}')||{}}catch(e){}
 function loadDB(){const d={v:2,dust:0,flowers:0,caught:0,festivalProgress:0,q:{windows:[0,0,0,0,0],gifts:[0,0,0,0,0,0,0,0],orn:0,pond:0,wisps:[0,0,0],done:[0,0,0,0,0]},pd:{},cf:[],jr:{},poi:[0,0,0,0,0,0,0,0,0,0,0,0],kingWarmed:0,crownUnlocked:0,auroraTrailUnlocked:0,kingReplays:0,crownOn:0,trailOn:0};try{let j=JSON.parse(localStorage.getItem('lumiIsland')||'null');if(!j){j=JSON.parse(localStorage.getItem('lumiIsland.s2')||'null')}if(j){d.dust=Math.max(0,+j.dust||0);d.flowers=Math.max(0,+j.flowers||0);d.caught=Math.max(0,+j.caught||0);d.festivalProgress=clamp(Math.floor(+j.festivalProgress||0),0,3);d.kingWarmed=j.kingWarmed?1:0;d.crownUnlocked=j.crownUnlocked?1:0;d.auroraTrailUnlocked=j.auroraTrailUnlocked?1:0;d.kingReplays=Math.max(0,Math.floor(+j.kingReplays||0));d.crownOn=j.crownOn?1:0;d.trailOn=j.trailOn?1:0;if(Array.isArray(j.poi))d.poi=d.poi.map((_,i)=>j.poi[i]?1:0);const q=j.q;if(q){const arr=(a,n)=>Array.from({length:n},(_,i)=>a&&a[i]?1:0);d.q.windows=arr(q.windows,5);d.q.gifts=arr(q.gifts,8);d.q.wisps=arr(q.wisps,3);d.q.done=arr(q.done,5);d.q.orn=clamp(Math.floor(+q.orn||0),0,12);d.q.pond=clamp(+q.pond||0,0,5)}
 if(j.pd&&typeof j.pd==='object'){for(const k in j.pd)if(j.pd[k]&&/^[a-z]{1,2}[0-9]{1,2}$/.test(k))d.pd[k]=1}else{d.q.done.forEach((v,i)=>{if(v)d.pd['b'+i]=1});d.q.windows.forEach((v,i)=>{if(v)d.pd['w'+i]=1});d.q.gifts.forEach((v,i)=>{if(v)d.pd['g'+i]=1});for(let i=1;i<=d.q.orn;i++)d.pd['o'+i]=1;d.q.wisps.forEach((v,i)=>{if(v)d.pd['wi'+i]=1})}
 if(Array.isArray(j.cf))d.cf=j.cf.filter(s=>typeof s==='string'&&/^[a-z]{1,12}$/.test(s)).slice(0,6);
@@ -8,7 +10,8 @@ if(j.jr&&typeof j.jr==='object'){for(const k in j.jr){const e=j.jr[k];if(/^[a-z]
 }}catch(e){}return d}
 const SV=loadDB();
 
-const save=()=>{try{localStorage.setItem('lumiIsland',JSON.stringify(SV))}catch(e){}};
+/* merged with the snapshot so a save made before a later module has registered its keys can never drop them */
+const save=()=>{try{localStorage.setItem('lumiIsland',JSON.stringify(Object.assign({},RAW_SAVE,SV)))}catch(e){}};
 const stat=()=>{$('#stStars').textContent='Stars: '+SV.caught;$('#stDust').textContent='Stardust: '+SV.dust;$('#stFl').textContent='Flowers: '+SV.flowers};
 const _v=new THREE.Vector3(),easeBack=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)};
 /* pond ripples */

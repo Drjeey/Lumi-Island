@@ -7,7 +7,7 @@ const CREATURES={
 ember:{id:'ember',name:'Ember Wisp',body:'blob',element:'fire',behaviour:'rush',size:.36,calm:4,weakness:'cool',rarity:'common',eyes:'pill',colors:{body:0x7A2B2B},drop:{stardust:3},hint:'Cooled by a splash from the pond.'},
 frost:{id:'frost',name:'Frost Wisp',body:'blob',element:'ice',behaviour:'slide',size:.38,calm:5,weakness:'warm',rarity:'common',eyes:'moon',colors:{body:0xBFDFFA,eye:0x2E4A7A},drop:{stardust:3},hint:'Warm hands thaw it.'},
 mimic:{id:'mimic',name:'Gift Mimic',body:'box',element:'gift',behaviour:'wait',size:.34,calm:6,weakness:'clap',rarity:'uncommon',eyes:'pill',colors:{body:0xFFB7C9},drop:{stardust:3},hint:'A cheerful clap delights it.'}};
-const RAR={common:1,uncommon:.6,rare:.3},PINEP=[[1.9,-1.1],[-.9,-2.05],[-1.2,1.75],[2.05,.2],[.3,2.15]];
+const RAR={common:1,uncommon:.6,rare:.3,boss:0},PINEP=[[1.9,-1.1],[-.9,-2.05],[-1.2,1.75],[2.05,.2],[.3,2.15]];
 const GSPH=new THREE.SphereGeometry(1,20,14),GBOX=new THREE.BoxGeometry(1,1,1),GCONE=new THREE.ConeGeometry(1,1,8),GOCT=new THREE.OctahedronGeometry(1),GPILL=new THREE.SphereGeometry(1,12,9),GMOON=new THREE.CircleGeometry(1,14,PI,PI);
 Object.assign(HP,{scoop:(t,s)=>({x:s*.5,y:-.62+.55*Math.min(1,t*1.6),z:1.05,rz:-s*.3,s:1.2}),rub:(t,s)=>({x:s*(.12+.05*Math.sin(t*18)),y:-.3,z:1.05,rz:-s*.15,s:1.2}),cradle:(t,s)=>({x:s*.62,y:-.4,z:1.05,rz:-s*.3,s:1.2})});
 EXPR.oops={wide:.95,open:.75,mouth:.3,blush:.85,low:.02};
@@ -46,7 +46,7 @@ const BEHAVIOURS={
 rush:{init(c){c.b={ph:'pause',t:T+.8+Math.random(),dx:0,dz:0,tr:0}},update(c,dt){const b=c.b,calm=T<CR.calmUntil;
 if(b.ph==='pause'){c.sqT=0;if(T>b.t&&!calm){b.ph='wind';b.t=T+ABILITIES.rushWind;b.dodged=false;const dx=S.x-c.x,dz=S.z-c.z,l=Math.hypot(dx,dz)||1;b.dx=dx/l;b.dz=dz/l}}
 else if(b.ph==='wind'){c.sqT=-.25;if(T>b.t){b.ph='dash';b.t=T+.4;c.q.v+=2.2}}
-else{c.sqT=.12;const sp=3-.2*c.calm;c.x+=b.dx*sp*dt;c.z+=b.dz*sp*dt;c.hy=Math.sin(clamp(1-(b.t-T)/.4,0,1)*PI)*.14;b.tr-=dt;if(b.tr<=0){b.tr=RM?.2:.07;spawn('glow',c.x,.14,c.z,{life:.5,size:.24,grow:-.4,a:.7,color:0xFFB35A,vy:.15})}tryBump(c,b);if(T>b.t){b.ph='pause';b.t=T+.9+Math.random()*.9;c.hy=0;c.sqT=0}}}},
+else{c.sqT=.12;const sp=c.row.rushSp||(3-.2*c.calm);c.x+=b.dx*sp*dt;c.z+=b.dz*sp*dt;c.hy=Math.sin(clamp(1-(b.t-T)/.4,0,1)*PI)*.14;b.tr-=dt;if(b.tr<=0){b.tr=RM?.2:.07;spawn('glow',c.x,.14,c.z,{life:.5,size:.24,grow:-.4,a:.7,color:0xFFB35A,vy:.15})}tryBump(c,b);if(T>b.t){b.ph='pause';b.t=T+(.9+Math.random()*.9)*(c.row.rushPause||1);c.hy=0;c.sqT=0}}}},
 slide:{init(c){c.b={a:Math.random()*6.28,t:0,tr:0}},update(c,dt){const b=c.b,sp=T<CR.calmUntil?.22:.55-.04*c.calm;b.t+=dt;b.a+=Math.sin(b.t*.6+c.ph)*dt*1.3;const rx=c.x-VX,rz=c.z;if(Math.hypot(rx,rz)>1.6*VS){let da=Math.atan2(-rz,-rx)-b.a;da=Math.atan2(Math.sin(da),Math.cos(da));b.a+=clamp(da,-1,1)*dt*1.8}c.x+=Math.cos(b.a)*sp*dt;c.z+=Math.sin(b.a)*sp*dt;c.sqT=0;b.tr-=dt;if(b.tr<=0){b.tr=.5;frostPatch(c.x,c.z)}}},
 wait:{init(c){c.b={ph:'hid',t:0}},update(c,dt){const b=c.b,d=Math.hypot(S.x-c.x,S.z-c.z);if(b.ph==='hid'){if(d<1.9&&T>b.t){b.ph='up';b.t=T+3.2}}else if(T>b.t&&!(HOLD.c===c)){b.ph='hid';b.t=T+1.8}c.open+=((b.ph==='up'?1:0)-c.open)*Math.min(1,dt*9);c.sqT=0}}};
 /* spawn */
