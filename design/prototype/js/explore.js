@@ -1,6 +1,6 @@
 /* ================= P1: exploration, discoveries, minimap, occluder fade ================= */
 const POIDEF=[{k:'lookout',n:'Lookout rock'},{k:'ring',n:'Mushroom ring'},{k:'bridge',n:'Footbridge'},{k:'gift',n:'Hidden gift'},{k:'chime',n:'Wind chime'},{k:'lantern',n:'Lantern path'}];
-const POIPOS={home:[[-5.2,-6.4],[-6.8,1.0],[3.0,-4.6],[6.45,6.3],[3.4,8.0],[-3.8,4.6]],village:[[-3.0,-2.4],[0.45,-1.5],[1.0,3.0],[-1.6,2.5],[2.4,2.9],[3.2,-1.2]]};
+const POIPOS={home:[[-5.2,-6.4],[-6.8,1.0],[1.4,-5.4],[6.45,6.3],[3.4,8.0],[-3.8,4.6]],village:[[-3.0,-2.4],[0.45,-1.5],[1.0,3.0],[-1.6,2.5],[2.4,2.9],[3.2,-1.2]]};
 const POIS=[],rockPM=mat(0xE6E4EE),woodPM=mat(0xFFE2C9);
 const spk=(c,s)=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({map:T_('glow'),color:c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.6}));q.scale.set(s,s,1);return q};
 function poiMake(k,P,x,z,icy){const g=new THREE.Group();g.position.set(x,0,z);P.add(g);const o={g,k,tick:null,r:2,cd:0,bt:-9};

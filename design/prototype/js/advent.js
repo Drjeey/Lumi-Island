@@ -21,6 +21,7 @@ const DAILY_POOL=[
 {id:'gift',ev:'gift',n:1,t:'Find a present',h:'Look for faint sparkles'},
 {id:'orn',ev:'orn',n:3,t:'Hang 3 ornaments',h:'Tap falling ornaments by the tree'},
 {id:'wrap',ev:'wrap',n:5,t:'Wrap 5 presents in the Workshop',h:'Tap the cottage in the village'},
+{id:'wood',ev:'wood',n:2,t:'Find 2 Winter Wood secrets',h:'The snowy grove on the east of the home island'},
 {id:'window',ev:'window',n:1,t:'Relight a window',h:'Tap a dim window in the village'}];
 const ADV_WEEK={ev:'settled',n:10,t:'Settle 10 creatures this week',reward:15};
 function advHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}

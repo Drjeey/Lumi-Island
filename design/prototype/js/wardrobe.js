@@ -4,7 +4,7 @@
    so they squash, lean and bob with her. */
 const WDR_ITEMS=[
 {id:'santa',slot:'head',n:'Santa Hat',c:10},{id:'elf',slot:'head',n:'Elf Hat',c:12},{id:'antlers',slot:'head',n:'Reindeer Antlers',c:15},
-{id:'star',slot:'head',n:'Star Topper',c:18},{id:'wreath',slot:'head',n:'Holly Wreath',c:15},
+{id:'star',slot:'head',n:'Star Topper',c:18},{id:'wreath',slot:'head',n:'Holly Wreath',c:15},{id:'fox',slot:'head',n:'Fox Ears',c:0,secret:1},
 {id:'scarf',slot:'neck',n:'Winter Scarf',c:8},{id:'candy',slot:'neck',n:'Candy Scarf',c:12},
 {id:'ginger',slot:'body',n:'Gingerbread',c:25,tint:0xD9A066},{id:'frosty',slot:'body',n:'Frosty',c:20,tint:0xE3F0FF}];
 const WDR={own:[],eq:{head:'',neck:'',body:''},tryId:'',nodes:{}};
@@ -24,6 +24,7 @@ wreath(){const g=new THREE.Group(),gr=wdM(0x3E8E55);const t=wdMesh(new THREE.Tor
 scarf(){const g=new THREE.Group(),r=wdM(0xD94B4B,.9);const t=wdMesh(new THREE.TorusGeometry(1,.1,10,36),r);t.rotation.x=PI/2;g.add(t);const w=wdM(0xFFFFFF,.9);for(let i=0;i<6;i++){const a=i/6*PI*2+.3,s=wdMesh(new THREE.BoxGeometry(.2,.21,.07),w,Math.cos(a),0,Math.sin(a));s.rotation.y=-a;g.add(s)}g.scale.set(1.08,1,.84);g.position.y=-.42;return g},
 candy(){const g=new THREE.Group(),r=wdM(0xF2F2F2,.6),re=wdM(0xE04848,.6);const t=wdMesh(new THREE.TorusGeometry(1,.1,10,36),r);t.rotation.x=PI/2;g.add(t);for(let i=0;i<10;i++){const a=i/10*PI*2,s=wdMesh(new THREE.SphereGeometry(.11,10,8),re,Math.cos(a),0,Math.sin(a));s.scale.set(1,.9,1);g.add(s)}g.scale.set(1.08,1,.84);g.position.y=-.42;return g},
 ginger(){const g=new THREE.Group(),w=wdM(0xFFFFFF,.9);[[0,-.12],[0,-.4],[0,-.68]].forEach(([x,y])=>{const o=wdMesh(new THREE.SphereGeometry(.07,10,8),w);place(o,x,y,.02);g.add(o)});return g},
+fox(){const g=new THREE.Group(),o=wdM(0xE8863A),w=wdM(0xFFFFFF,.9);[-1,1].forEach(s=>{const e=wdMesh(new THREE.ConeGeometry(.15,.42,12),o,s*.42,.22,0);e.rotation.z=-s*.25;const i=wdMesh(new THREE.ConeGeometry(.08,.3,10),w,s*.42,.2,.07);i.rotation.z=-s*.25;g.add(e,i)});g.position.set(0,.92,.05);return g},
 frosty(){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xFFFFFF});[[-.55,-.2],[.5,-.35],[-.15,-.62]].forEach(([x,y])=>{const o=wdMesh(new THREE.CircleGeometry(.07,10),m);place(o,x,y,.02);g.add(o)});return g}};
 function wdShown(){const s={...WDR.eq};if(WDR.tryId){const it=WDR_ITEMS.find(i=>i.id===WDR.tryId);if(it)s[it.slot]=it.id}return s}
 function wdApply(){const sh=wdShown();WDR_ITEMS.forEach(it=>{let n=WDR.nodes[it.id];const on=sh[it.slot]===it.id;if(on&&!n){n=WDR.nodes[it.id]=WDR_BUILD[it.id]();tiltG.add(n)}if(n)n.visible=on});
@@ -32,7 +33,7 @@ if(sh.head)lcrown.visible=false;else if(typeof crownUI==='function')crownUI()}
 const _crownUI=crownUI;crownUI=function(){_crownUI();if(wdShown().head)lcrown.visible=false};
 function wdRender(){const el=$('#wdBody');if(!el)return;const it=WDR_ITEMS.find(i=>i.id===WDR.tryId);let h='<div class="advHd">Dress-up · Stardust '+SV.dust+'</div>';
 if(it)h+='<div class="wdTry"><span>Trying <b>'+it.n+'</b></span><span><button type="button" class="b" id="wdBuy"'+(SV.dust<it.c?' aria-disabled="true"':'')+'>Buy '+it.c+'</button> <button type="button" class="b" id="wdNo">Cancel</button></span></div>';
-[['head','Head'],['neck','Neck'],['body','Body']].forEach(([s,l])=>{h+='<h3>'+l+'</h3><div class="wdGrid">'+WDR_ITEMS.filter(i=>i.slot===s).map(i=>{const own=WDR.own.includes(i.id),on=WDR.eq[s]===i.id;return '<button type="button" class="b wdI" data-i="'+i.id+'" aria-pressed="'+(on?'true':'false')+'">'+i.n+'<small>'+(on?'Wearing':own?'Owned':i.c+' stardust')+'</small></button>'}).join('')+'</div>'});
+[['head','Head'],['neck','Neck'],['body','Body']].forEach(([s,l])=>{h+='<h3>'+l+'</h3><div class="wdGrid">'+WDR_ITEMS.filter(i=>i.slot===s&&(!i.secret||WDR.own.includes(i.id))).map(i=>{const own=WDR.own.includes(i.id),on=WDR.eq[s]===i.id;return '<button type="button" class="b wdI" data-i="'+i.id+'" aria-pressed="'+(on?'true':'false')+'">'+i.n+'<small>'+(on?'Wearing':own?'Owned':i.c+' stardust')+'</small></button>'}).join('')+'</div>'});
 h+='<div class="g"><button type="button" class="b" id="wdOff">Take everything off</button></div><div class="note">Tap an item to try it on. Buy it to keep it. A hat replaces the Frost Crown while worn.</div>';
 el.innerHTML=h;
 el.querySelectorAll('.wdI').forEach(b=>b.onclick=()=>wdTap(b.dataset.i));
