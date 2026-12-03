@@ -1667,3 +1667,11 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **Research (sources in the reply):** Apple's game onboarding guidance (teach in small pieces at the moment they matter, let the player act early, hold non-essentials back, always allow skip, keep a reference); contextual tutorials that wait for the player to engage (Roblox docs); Fortnite and Unity mobile HUD guidance (contextual actions instead of more buttons, HUDs that expand and collapse, primary actions in the bottom thumb zone, less clutter); Nielsen Norman Group (fully hidden menus are used less and found less, so keep a few key items visible and group the rest); WCAG 2.2 (24 px minimum targets, 44 px recommended).
 
 **Not done:** no changes; the plan below is awaiting a decision.
+
+## U1/U2: first-time guidance and a calmer screen
+
+**What changed:** new `design/prototype/js/guide.js` plus edits to `Lumi-Island.html` and `js/tour.js`. A skippable welcome card on the first visit ("Show me around" starts the tour, "I'll explore" dismisses it). Then one small hint at a time, each shown once at the moment it matters (move, pet, pond, Focus meadow, storybook gate, Frozen Village, Collection, Menu), never during the tour, a panel, a fight or the Book World. A Help and controls dialog in the Menu (touch or keyboard wording) with Replay hints. Fewer buttons: the dock is now Tour, Collection, Menu, plus Frozen Village once found and a contextual Interact that appears only near something; Wave, Nap and Sound moved into the Menu; all seven drawers sit behind the Collection button; the Debug drawer is hidden unless the address has ?debug. The dock tour button reads "Tour" on narrow screens.
+
+**How tested:** fresh first run (cleared save) at 800 px: welcome card shows after ~2 s, only 3 dock buttons visible, Debug hidden, Interact hidden away from things, Collection opens and closes the tray, Help opens and closes, "I'll explore" saves the flag. At 390 px the dock fit but "Show me around" was truncated, so it is shortened to "Tour".
+
+**Not tested:** the hint sequence timing over a full session, Interact near each target, every drawer opened from the tray at 390 px, 44 px target sizes on all controls (Advent doors not changed), keyboard-only use, real phone.

@@ -59,7 +59,7 @@ function tourBegin(voice){TOUR.voice=!!voice&&TOUR.canVoice;TOUR.paused=false;CR
 function tourExit(done){if(!TOUR.on)return;TOUR.tok++;tuStopAudio();TOUR.on=false;$('#tuMedia').dataset.k='';$('#tuMedia').classList.remove('big');TOUR.ph='off';TOUR.stop=null;TOUR.want=null;TOUR.tw=null;GL.until=0;CAM.tAz=0;CAM.tZ=.62;CR.next=T+8;tourEl.hidden=true;if(typeof shift==='function')shift();document.body.classList.remove('touring');
 if(done){card('Tour complete',RM?1.2:2.4);tag('You have seen all of Lumi. Tap anything to explore.')}else tag('Tour closed. Reopen it from the Tour button')}
 function tourGo(i){const N=TOUR_STOPS.length;if(i<0)i=0;if(i>=N){tourExit(true);return}
-if(S.loc==='bridge'){TOUR.want=i;return}TOUR.want=null;TOUR.tok++;const tok=TOUR.tok;document.querySelectorAll('#side details[open]').forEach(d=>{d.open=false});tuStopAudio();TOUR.i=i;TOUR.stop=TOUR_STOPS[i];TOUR.ph='travel';TOUR.tw=null;TOUR.paused=false;GL.until=0;tuRender();
+if(S.loc==='bridge'){TOUR.want=i;return}TOUR.want=null;TOUR.tok++;const tok=TOUR.tok;document.querySelectorAll('#side details[open]').forEach(d=>{d.open=false});$('#side').classList.remove('show');tuStopAudio();TOUR.i=i;TOUR.stop=TOUR_STOPS[i];TOUR.ph='travel';TOUR.tw=null;TOUR.paused=false;GL.until=0;tuRender();
 const go=()=>tourArrive(tok);if(S.loc===TOUR.stop.loc)go();else travel(TOUR.stop.loc,go)}
 const tuTarget=st=>{if(st.lumi)return{x:S.x,z:S.z};if(st.wsx)return{x:VX+WSP.x,z:WSP.z};return{x:st.x,z:st.z}};
 function tourArrive(tok){if(tok!==TOUR.tok||!TOUR.on)return;const st=TOUR.stop,tg=tuTarget(st);
