@@ -1569,3 +1569,7 @@ Run after commit `97e5d07` was pushed to the branch behind pull request 4.
 **How tested:** reloaded, no new console errors. From the console: the tap target exists, Lumi travelled to the village and walked to the door, the dialog opened; a scripted batch (3 perfect, 2 missed) paid 6 stardust, the next two batches paid 8, the fourth paid 0 and showed the resting message; the dialog closed. One screenshot showed the cottage in the village.
 
 **Not tested:** real taps and timing feel of the bow, balance of rewards, the dialog at 390 px, keyboard use, and the cottage's look and framing: in the screenshot it sits at the front edge of the village where the dock and drawer buttons partly cover it, so it may need moving or the village framing adjusted.
+
+### X3 follow-up: cottage placement
+
+The cottage sat at the front edge of the village (local 2.9 on z), which is where drawers and the dock cover the island. First tried moving it inward (z 2.4) and measured on screen: with a drawer open the whole front of the island below z 2 is under the drawer, so that still failed. Moved it to the right side at local (2.75, 1.05), scale 0.9, door distance 1.35. Measured projected position with the drawers closed and with Quests open: building at y 238..273 (drawers top 369) and 171..206 (drawers top 236), x 525 against the verb column starting at 619, so it is clear of drawers and the verb buttons in both states. Lumi still walks to the door and the dialog opens; a screenshot shows the cottage beside the pond. Not checked at 390 px width.

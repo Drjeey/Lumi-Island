@@ -3,7 +3,7 @@
    then helps wrap a batch of 5 presents: tap Wrap when the sliding bow is over the green zone.
    Missing is never a failure: the present is still wrapped, just with a plain bow.
    Reward per batch: 3 stardust plus 1 per perfect bow. Three paid batches a day; more is just for fun. */
-const WSP={x:-.9,z:2.9},WS={open:false,n:0,perfect:0,wrapped:0,t0:0,raf:0,until:0};
+const WSP={x:2.75,z:1.05},WS={open:false,n:0,perfect:0,wrapped:0,t0:0,raf:0,until:0};
 const wsRot=Math.atan2(-WSP.x,-WSP.z),wsF={x:Math.sin(wsRot),z:Math.cos(wsRot)};
 const WS_TOYS=['Teddy bear','Toy train','Drum','Spinning top','Little robot','Rocking horse','Music box','Jack in the box'];
 /* ----- the building ----- */
@@ -23,10 +23,10 @@ wsB.add(wall,roof,sn,ch,door,knob,sign,star,gl);
 /* a little stack of wrapped presents by the door */
 [[.62,.09,.5,0xC9514C,.18],[.82,.07,.46,0x4CAF6E,.14],[.7,.2,.5,0xFFD36A,.12]].forEach(a=>{const b=new THREE.Mesh(new THREE.BoxGeometry(a[4],a[4],a[4]),mat(a[3]));b.position.set(a[0],a[1]+(a[2]>.49?0:0),a[2]);b.rotation.y=a[0]*3;wsB.add(b)});
 wsB.userData.star=star;wsB.userData.gl=gl}
-vil.add(wsB);obst.push({x:VX+WSP.x,z:WSP.z,r:.72,loc:'village'});
+wsB.scale.setScalar(.9);vil.add(wsB);obst.push({x:VX+WSP.x,z:WSP.z,r:.66,loc:'village'});
 /* tap target and smoke */
 const _fTw=fTargets;fTargets=function(){const o=_fTw();const p=new THREE.Vector3(VX+WSP.x,.5,WSP.z);o.push({p,loc:'village',sz:1.1,fn:wsGo});return o};
-function wsDoor(){return[VX+WSP.x+wsF.x*1.45,WSP.z+wsF.z*1.45]}
+function wsDoor(){return[VX+WSP.x+wsF.x*1.35,WSP.z+wsF.z*1.35]}
 function wsGo(){const[x,z]=wsDoor();goFor('village',x,z,wsOpen)}
 let wsSmoke=0;
 function wsStep(dt){const s=wsB.userData.star;s.rotation.y+=dt*1.2;s.position.y=1.2+.03*Math.sin(T*2);
