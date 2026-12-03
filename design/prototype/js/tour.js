@@ -52,7 +52,7 @@ function tuStopAudio(){if(TOUR.aud){TOUR.aud.onended=TOUR.aud.onerror=null;try{T
 function tuSpeak(tok){TOUR.need=Math.max(3.2,TOUR.stop.line.split(/\s+/).length/2.6+.8);TOUR.tm=0;
 if(!TOUR.voice||!TOUR.canVoice)return;try{const a=new Audio(tuFile(TOUR.i));a.volume=.9;a.onended=()=>{if(tok===TOUR.tok)TOUR.tm=TOUR.need};a.onerror=()=>{if(tok===TOUR.tok){TOUR.aud=null;TOUR.need=Math.max(3.2,TOUR.stop.line.split(/\s+/).length/2.6+.8)}};TOUR.aud=a;TOUR.need=Math.max(TOUR.need,45);a.play().catch(()=>{TOUR.aud=null;TOUR.need=Math.max(3.2,TOUR.stop.line.split(/\s+/).length/2.6+.8)})}catch(e){TOUR.aud=null}}
 /* start, stop, navigate */
-function tourGate(){if(KING.active||KING.cine){tag('Finish the Frost King first');return false}if(SAN.active){tag('Leave the Santa fight first');return false}if(S.sit||FS.mode==='focus'||FS.mode==='break'){tag('Lumi is focusing right now');return false}return true}
+function tourGate(){if(typeof BK!=='undefined'&&BK.in){tag('Leave the Book World first');return false}if(KING.active||KING.cine){tag('Finish the Frost King first');return false}if(SAN.active){tag('Leave the Santa fight first');return false}if(S.sit||FS.mode==='focus'||FS.mode==='break'){tag('Lumi is focusing right now');return false}return true}
 function tourOpen(){if(TOUR.on||!tourGate())return;S.menu&&$('#mResume').click();TOUR.on=true;TOUR.ph='intro';tuShow('intro');tourEl.hidden=false;document.body.classList.add('touring');
 fetch(tuFile(0),{method:'HEAD'}).then(r=>{TOUR.canVoice=!!r.ok&&TOUR.on;$('#tuVoice').hidden=!TOUR.canVoice}).catch(()=>{TOUR.canVoice=false});$('#tuQuiet').focus()}
 function tourBegin(voice){TOUR.voice=!!voice&&TOUR.canVoice;TOUR.paused=false;CRS.slice().forEach(removeCreature);stopHold();wake();tuShow('run');tourGo(0)}
