@@ -1613,3 +1613,11 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **Measured, not fixed:** idle village is about 11 draw calls and 20k triangles. A Santa fight is 277 to 335 calls and 70 to 81k triangles. Hiding Santa removed only about 19 calls, so most of the extra calls come from the other creatures, rims, decals, embers and particles. Aurora burst costs about 17 ms per simulated step in the hidden software-rendered pane. Real device frame rate is unknown.
 
 **Not tested:** the sounds by ear, real taps and keys, 390 px layout, balance (prices, Santa speeds, Spark gain), frame rate on a phone. The Spark Stand drawer still repeats its title three times.
+
+## T1: Tour stop map and script (draft)
+
+**What changed:** only a document, `design/prototype/TOUR.md`. It maps all features from `video/showcase/FEATURES.md` to 20 stops in the world, with a spoken-style line for each (narrator Kokoro `af_heart`, same as the films). No game code, voice or video was made yet.
+
+**How tested:** not applicable (text only). Feature facts were taken from the existing feature inventory, not re-checked against the app.
+
+**Not done:** the stops have no code, camera moves, audio, captions or rendered video; several places (marked with a question mark) need a spot chosen in the world; the line wording is unreviewed.
