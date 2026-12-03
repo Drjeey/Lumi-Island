@@ -1699,3 +1699,11 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **How tested:** the page loads with no new errors; for the Dashboard, Quick note and Guides stops the tour glides there and the new prop sits in the middle of the free area above the panel with nothing in front of it (ray check from the camera). The preview window was hidden, so I drove the frame loop by hand and could not look at a live screenshot.
 
 **Not tested:** how the props look (no screenshot of them was possible), the music notes, the hint line, phone size, Lumi walking around the new obstacles, and whether the table and board collide with nearby rocks or trees.
+
+## B1 fix: Lumi walked through the bookshelf wall
+
+**Problem (your screenshot):** in the Book World Lumi could cross the bookshelf wall at the back and stand among the shelves.
+
+**Fix:** the five wall shelves are now obstacles (`js/books.js`), and the walkable ground behind the wall is closed: where the wall stands (the west side, about 54 degrees either side of due west) Lumi can only walk to 4.9 from the centre, elsewhere still to 6.3 (`groundOK` in `js/festival.js`).
+
+**How tested:** `groundOK` returns true at 4.6 and false at 5.2 and 6.2 along the wall's whole arc, and true everywhere on the open side; shelf obstacles are present. Not tested: walking and tapping near the wall by hand, and a tap behind the wall (Lumi should stop in front of it).
