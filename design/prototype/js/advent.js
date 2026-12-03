@@ -15,8 +15,8 @@ const DAILY_POOL=[
 {id:'calm',ev:'calm',n:8,t:'Calm creatures 8 times',h:'Any verb counts'},
 {id:'dodge',ev:'dodge',n:2,t:'Dodge 2 rushes',h:'Dash or roll as a rush lands'},
 {id:'counter',ev:'counter',n:1,t:'Counter 1 rush',h:'Hold Brace as it arrives'},
-{id:'boing',ev:'boing',n:2,t:'Land 2 Boing waves',h:'Clap right after a dash'},
-{id:'chain',ev:'chain',n:1,t:'Spark Chain 1 group',h:'Fire a small orb with 2+ creatures near'},
+{id:'boing',ev:'boing',need:'boing',n:2,t:'Land 2 Boing waves',h:'Clap right after a dash'},
+{id:'chain',ev:'chain',need:'chain',n:1,t:'Spark Chain 1 group',h:'Fire a small orb with 2+ creatures near'},
 {id:'star',ev:'star',n:3,t:'Catch 3 falling stars',h:'Tap stars over the pond'},
 {id:'gift',ev:'gift',n:1,t:'Find a present',h:'Look for faint sparkles'},
 {id:'orn',ev:'orn',n:3,t:'Hang 3 ornaments',h:'Tap falling ornaments by the tree'},
@@ -25,18 +25,19 @@ const DAILY_POOL=[
 {id:'window',ev:'window',n:1,t:'Relight a window',h:'Tap a dim window in the village'}];
 const ADV_WEEK={ev:'settled',n:10,t:'Settle 10 creatures this week',reward:15};
 function advHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function advPick(key){let h=advHash(key);const ids=[];while(ids.length<3){h=(Math.imul(h,1664525)+1013904223)>>>0;const i=(h>>>8)%DAILY_POOL.length;if(!ids.includes(i))ids.push(i)}return ids}
+function advPick(key){const allow=DAILY_POOL.map((q,i)=>i).filter(i=>!DAILY_POOL[i].need||standHas(DAILY_POOL[i].need));let h=advHash(key);const ids=[];while(ids.length<3){h=(Math.imul(h,1664525)+1013904223)>>>0;const i=allow[(h>>>8)%allow.length];if(!ids.includes(i))ids.push(i)}return ids}
 /* state, restored from the raw save (loadDB only keeps the keys it knows) */
 (function(){const raw=RAW_SAVE;
 SV.adv=Array.from({length:24},(_,i)=>raw.adv&&raw.adv[i]?1:0);
 const d=raw.daily||{},w=raw.weekly||{};
-SV.daily={k:typeof d.k==='string'?d.k:'',p:[0,1,2].map(i=>Math.max(0,Math.floor(+(d.p&&d.p[i])||0))),done:[0,1,2].map(i=>d.done&&d.done[i]?1:0),bonus:d.bonus?1:0};
+SV.daily={ids:Array.isArray(d.ids)&&d.ids.length===3&&d.ids.every(i=>Number.isInteger(i)&&i>=0&&i<DAILY_POOL.length)?d.ids:null,k:typeof d.k==='string'?d.k:'',p:[0,1,2].map(i=>Math.max(0,Math.floor(+(d.p&&d.p[i])||0))),done:[0,1,2].map(i=>d.done&&d.done[i]?1:0),bonus:d.bonus?1:0};
 SV.weekly={k:typeof w.k==='string'?w.k:'',n:Math.max(0,Math.floor(+w.n||0)),done:w.done?1:0}})();
 function advRoll(){const k=ADV.key(),wk=ADV.wkey();let ch=false;
-if(SV.daily.k!==k){SV.daily={k,p:[0,0,0],done:[0,0,0],bonus:0};ch=true}
+if(SV.daily.k!==k){SV.daily={k,ids:advPick(k),p:[0,0,0],done:[0,0,0],bonus:0};ch=true}
+if(!SV.daily.ids){SV.daily.ids=advPick(k);ch=true}
 if(SV.weekly.k!==wk){SV.weekly={k:wk,n:0,done:0};ch=true}
 if(ch)save()}
-const advToday=()=>advPick(SV.daily.k).map(i=>DAILY_POOL[i]);
+const advToday=()=>(SV.daily.ids||advPick(SV.daily.k)).map(i=>DAILY_POOL[i]);
 /* count something that happened */
 function advBump(ev,n=1){advRoll();let ch=false;
 advToday().forEach((q,i)=>{if(q.ev!==ev||SV.daily.done[i])return;SV.daily.p[i]=Math.min(q.n,SV.daily.p[i]+n);ch=true;
@@ -71,5 +72,5 @@ el.innerHTML=h;
 el.querySelectorAll('.advD').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;if(!advOpen(i))tag(i+1>day?'Door '+(i+1)+' opens on December '+(i+1):'Already opened')})}
 $('#dAdv').onclick=()=>{ADV.force=ADV.force?0:1;$('#dAdv').setAttribute('aria-pressed',String(!!ADV.force));tag('Debug: December '+(ADV.force?'forced on':'off'));advRender()};
 $('#dAdvN').onclick=()=>{ADV.off++;tag('Debug: day +'+ADV.off);advRender()};
-$('#dAdvR').onclick=()=>{SV.adv=SV.adv.map(()=>0);SV.daily={k:'',p:[0,0,0],done:[0,0,0],bonus:0};SV.weekly={k:'',n:0,done:0};ADV.off=0;save();advRender()};
+$('#dAdvR').onclick=()=>{SV.adv=SV.adv.map(()=>0);SV.daily={k:'',ids:null,p:[0,0,0],done:[0,0,0],bonus:0};SV.weekly={k:'',n:0,done:0};ADV.off=0;save();advRender()};
 advRender();
