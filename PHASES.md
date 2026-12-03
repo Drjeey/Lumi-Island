@@ -1639,3 +1639,13 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **How tested:** reloaded; the voice button appeared; with voice on, stops 1, 3, 6, 13, 15 and 18 each loaded their picture (clips decoded at 880 x 300, stills at their full size) and started their audio (9 to 10 s clips, playhead moving). Screenshots at 315 px wide and at 800 x 537 show the picture beside or above the caption; the first layout hid the world, so the wide layout was added; a label that covered the clip was moved below it.
 
 **Not tested:** how the voice sounds against the camera moves (by ear), audio on real devices and browsers that block autoplay, how the pictures read at phone size (the tall stills are small until tapped), the Pause button pausing the audio mid-line, and the stops without pictures. The island clips are small inside their frame. Voice generation failed once at clip 13 (the tool exited with an error) and succeeded on a rerun.
+
+### T3 follow-up: Lumi hidden behind the panel, clips starting on an empty frame
+
+**Feedback (from the phone, with a screenshot):** Lumi was hidden behind the tour panel, on the phone and on the PC, and the Dashboard clip began on a black frame with only the closed island.
+
+**What changed:** the tour now shifts the 3D view (the existing view offset `CAM.voT`) so the scene's centre sits in the free space between the top bar and the panel, re-measured four times a second as the panel's height changes, and released on exit. On narrow screens the picture is shorter (15 percent of the screen height), the caption text is slightly smaller and no space is reserved for it. Clips no longer begin on the closed island: each starts and loops from the moment the panel opens (dashboard 2.0 s, notes 2.7 s, focus 2.4 s, agents 3.0 s, chat 2.0 s, music 1.4 s, menu 1.3 s, guide 1.0 s; the start times are estimates from a fraction of each clip, not checked frame by frame).
+
+**How tested:** at 390 x 780 in the preview, Lumi's screen position was 156 to 225 px from the top for the stops sampled, between the 78 px top bar and a panel top of 274 to 339 px; a screenshot shows Lumi above the panel and the Dashboard clip showing the memory, battery, network, Note, Focus and Agents tiles. Landscape was checked earlier.
+
+**Not tested:** other stops and clips after the start-time change (only Dashboard was seen), other phone sizes and the PC's window sizes, tall stills at small size.

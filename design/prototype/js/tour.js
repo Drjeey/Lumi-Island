@@ -27,6 +27,7 @@ const TOUR_STOPS=[
 
 /* What each stop is about, shown from the real Lumi app (recordings and screenshots made for the films, copied to assets/tour/media). */
 const TOUR_MEDIA={island:['idle.mp4','Lumi under the island'],dash:['dashboard.mp4','Memory, battery, network and quick buttons'],note:['notes.mp4','The quick note saves as you type'],focus:['focus.mp4','Focus sessions on the island'],command:['command.mp4','The command bar (Win + Alt + Space)'],agents:['agents.mp4','The Agents panel'],chat:['chat.mp4','Chat with Lumi'],voice:['crop_voicecard.png','Voice settings'],music:['music.mp4','Music controls on the island'],menu:['menu.mp4','The right-click menu'],guides:['guide_start.mp4','A guide on the island'],moods:['crop_tryout.png','Try a reaction in Settings'],skins:['crop_skinrow.png','All 19 skins (tap to enlarge)'],season:['crop_seasonal.png','Dress up for the season'],celebrate:['crop_color.png','Colour and celebrations in Settings'],settings:['set_general.png','The Settings window (tap to enlarge)'],privacy:['crop_aicard.png','AI model and key storage']};
+const TOUR_START={'dashboard.mp4':2.0,'notes.mp4':2.7,'focus.mp4':2.4,'agents.mp4':3.0,'chat.mp4':2.0,'music.mp4':1.4,'menu.mp4':1.3,'guide_start.mp4':1.0};
 const TOUR={on:false,i:-1,ph:'off',tok:0,voice:false,canVoice:false,paused:false,aud:null,tm:0,need:0,want:null,tw:null,stop:null,from:null};
 (function(){const s=(RAW_SAVE.tour&&Array.isArray(RAW_SAVE.tour.seen))?RAW_SAVE.tour.seen:[];SV.tour={seen:s.filter(id=>TOUR_STOPS.some(t=>t.id===id)).filter((v,i,a)=>a.indexOf(v)===i)}})();
 /* UI */
@@ -41,7 +42,7 @@ $('#tuTry').hidden=!st.open;$('#tuSnd').hidden=!TOUR.canVoice;$('#tuSnd').textCo
 /* the picture of the real app for this stop */
 function tuMedia(st){const el=$('#tuMedia'),m=TOUR_MEDIA[st.id];if(el.dataset.k===st.id)return;el.dataset.k=st.id;el.classList.remove('big');el.innerHTML='';
 $('#tuRun').classList.toggle('hasM',!!m);if(!m){el.hidden=true;return}const f='assets/tour/media/'+m[0];let node;
-if(/[.]mp4$/.test(m[0])){node=document.createElement('video');node.src=f;node.muted=true;node.loop=true;node.playsInline=true;node.preload='auto';node.setAttribute('aria-label',m[1]);if(!RM)node.autoplay=true;node.addEventListener('loadeddata',()=>{if(!RM)node.play().catch(()=>{})})}
+if(/[.]mp4$/.test(m[0])){node=document.createElement('video');node.src=f;node.muted=true;node.loop=true;node.playsInline=true;node.preload='auto';node.setAttribute('aria-label',m[1]);if(!RM)node.autoplay=true;const t0=TOUR_START[m[0]]||0;node.addEventListener('loadeddata',()=>{node.currentTime=t0;if(!RM)node.play().catch(()=>{})});node.addEventListener('timeupdate',()=>{if(node.currentTime<t0-.05)node.currentTime=t0});node.addEventListener('ended',()=>{node.currentTime=t0;if(!RM)node.play().catch(()=>{})});node.loop=false}
 else{node=document.createElement('img');node.src=f;node.alt=m[1]}
 const tg=document.createElement('span');tg.className='tuTag';tg.textContent='On your PC: '+m[1];el.append(node,tg);el.hidden=false}
 $('#tuMedia').onclick=()=>$('#tuMedia').classList.toggle('big');
@@ -55,7 +56,7 @@ function tourGate(){if(KING.active||KING.cine){tag('Finish the Frost King first'
 function tourOpen(){if(TOUR.on||!tourGate())return;S.menu&&$('#mResume').click();TOUR.on=true;TOUR.ph='intro';tuShow('intro');tourEl.hidden=false;document.body.classList.add('touring');
 fetch(tuFile(0),{method:'HEAD'}).then(r=>{TOUR.canVoice=!!r.ok&&TOUR.on;$('#tuVoice').hidden=!TOUR.canVoice}).catch(()=>{TOUR.canVoice=false});$('#tuQuiet').focus()}
 function tourBegin(voice){TOUR.voice=!!voice&&TOUR.canVoice;TOUR.paused=false;CRS.slice().forEach(removeCreature);stopHold();wake();tuShow('run');tourGo(0)}
-function tourExit(done){if(!TOUR.on)return;TOUR.tok++;tuStopAudio();TOUR.on=false;$('#tuMedia').dataset.k='';$('#tuMedia').classList.remove('big');TOUR.ph='off';TOUR.stop=null;TOUR.want=null;TOUR.tw=null;GL.until=0;CAM.tAz=0;CAM.tZ=.62;CR.next=T+8;tourEl.hidden=true;document.body.classList.remove('touring');
+function tourExit(done){if(!TOUR.on)return;TOUR.tok++;tuStopAudio();TOUR.on=false;$('#tuMedia').dataset.k='';$('#tuMedia').classList.remove('big');TOUR.ph='off';TOUR.stop=null;TOUR.want=null;TOUR.tw=null;GL.until=0;CAM.tAz=0;CAM.tZ=.62;CR.next=T+8;tourEl.hidden=true;if(typeof shift==='function')shift();document.body.classList.remove('touring');
 if(done){card('Tour complete',RM?1.2:2.4);tag('You have seen all of Lumi. Tap anything to explore.')}else tag('Tour closed. Reopen it from the Tour button')}
 function tourGo(i){const N=TOUR_STOPS.length;if(i<0)i=0;if(i>=N){tourExit(true);return}
 if(S.loc==='bridge'){TOUR.want=i;return}TOUR.want=null;TOUR.tok++;const tok=TOUR.tok;document.querySelectorAll('#side details[open]').forEach(d=>{d.open=false});tuStopAudio();TOUR.i=i;TOUR.stop=TOUR_STOPS[i];TOUR.ph='travel';TOUR.tw=null;TOUR.paused=false;GL.until=0;tuRender();
@@ -68,9 +69,11 @@ function tuAct(st,tok){const q=(d,fn)=>FEST.q.push({t:T+d,fn:()=>{if(tok===TOUR.
 switch(st.act){case'wave':wave();break;case'cheer':setPose('cheerUp',1.4);flash('happy',1.6);kick(.5);hopSmall();break;case'surprised':flash('surprised',1.6);kick(.3);break;case'pet':flash('happy',2.4);S.petUntil=T+1.6;break;
 case'moods':flash('happy',1.3);q(1.6,()=>flash('surprised',1.3));q(3.2,()=>flash('shy',1.5));q(4.8,()=>{flash('happy',1.4);setPose('cheerUp',1.2)});break;default:flash('happy',1.8);kick(.4)}}
 function tuSeen(st){if(!SV.tour.seen.includes(st.id)){SV.tour.seen.push(st.id);save()}}
+/* keep the scene's centre in the free space above the panel (the panel and the top bar take the rest) */
+function tuFrame(){const sr=stage.getBoundingClientRect(),pr=tourEl.getBoundingClientRect(),top=78,panelTop=pr.top-sr.top;if(tourEl.hidden)return;CAM.voT=Math.max(0,(sr.height-top-panelTop)/2)}
 /* per-frame */
 const _tourSan=santaStep;santaStep=function(dt){_tourSan(dt);tourStep(dt)};
-function tourStep(dt){if(!TOUR.on)return;CR.next=Math.max(CR.next,T+5);if(TOUR.want!=null&&S.loc!=='bridge'){tourGo(TOUR.want);return}
+function tourStep(dt){if(!TOUR.on)return;if(T>(TOUR.voT||0)){TOUR.voT=T+.25;tuFrame()}CR.next=Math.max(CR.next,T+5);if(TOUR.want!=null&&S.loc!=='bridge'){tourGo(TOUR.want);return}
 const w=TOUR.tw;if(TOUR.ph==='glide'&&w){const tg=tuTarget(TOUR.stop);w.t+=TOUR.paused?0:dt;const u=clamp(w.t/w.d,0,1),e=u*u*(3-2*u);GL.x=lerp(w.fx,tg.x,e);GL.z=lerp(w.fz,tg.z,e);GL.y=lerp(w.fy,w.y,e);const z=lerp(w.fz2,w.zoom,e);CAM.tZ=z;GL.zoom=z;CAM.tAz=lerp(w.faz,w.az,e);
 if(u>=1){TOUR.ph='say';const tok=TOUR.tok;tuSeen(TOUR.stop);tuAct(TOUR.stop,tok);tuSpeak(tok);tuRender()}return}
 if(TOUR.ph==='glide')return;
