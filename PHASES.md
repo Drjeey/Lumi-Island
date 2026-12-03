@@ -1675,3 +1675,13 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **How tested:** fresh first run (cleared save) at 800 px: welcome card shows after ~2 s, only 3 dock buttons visible, Debug hidden, Interact hidden away from things, Collection opens and closes the tray, Help opens and closes, "I'll explore" saves the flag. At 390 px the dock fit but "Show me around" was truncated, so it is shortened to "Tour".
 
 **Not tested:** the hint sequence timing over a full session, Interact near each target, every drawer opened from the tray at 390 px, 44 px target sizes on all controls (Advent doors not changed), keyboard-only use, real phone.
+
+## M1: Music (proposed phase, no code yet)
+
+**Why:** the world has short synthesised sound cues (A9) but no music, so it feels silent next to the tour voice and the Music Grove idea in the world brief.
+
+**Proposed scope:** (1) a quiet looping ambient track per place (home island, Frozen Village, Winter Wood, Book World, Santa's Workshop), cross-fading when Lumi travels; (2) a calm theme during Focus sessions and a gentle lift in fights, with the Frost King and Corrupted Santa each getting their own short piece; (3) the Book World shifting tone with each genre shelf; (4) music ducks under the tour voice and Book World reading; (5) a separate Music toggle and volume in the Menu next to Sound, off by default, remembered in the save, silent in reduced-motion-style "quiet" settings, and paused when the tab is hidden; (6) tour stops 10 (Music) tie in by showing the Music Grove cue.
+
+**Open choice:** original tracks made locally (generated or synthesised, saved as small OGG/MP3 files, about 6 loops of 60 to 90 s) versus pure Web Audio synthesis (no files, smaller, simpler sound). Recommended: synthesised loops first, files later if wanted. Licensed or borrowed music is not used.
+
+**Not done:** nothing built or tested; waiting for a go-ahead and the choice above.
