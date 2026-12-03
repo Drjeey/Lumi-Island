@@ -1549,3 +1549,13 @@ Run after commit `97e5d07` was pushed to the branch behind pull request 4.
 **How it was tested:** reloaded, no new console errors. From the console: doors open once only, future door refused, rewards paid; completing the three dailies paid 3+3+3+3 bonus; weekly paid at 10; moving the date forward rolled the daily list and kept the weekly count; saved state round-trips; watched-total polling and COMBAT events both advanced progress.
 
 **Not tested:** how the drawer looks on screen and at 390 px, real play-through, a real new-day rollover at midnight with the page open (rolls on the next event/poll), timezone edge cases.
+
+## X2: Wardrobe (Christmas plan, step 2)
+
+**What changed:** new `design/prototype/js/wardrobe.js` and a "Wardrobe" drawer. Nine Christmas items in three slots, bought with stardust and saved in `SV.wd`: head (Santa Hat 10, Elf Hat 12, Reindeer Antlers 15, Star Topper 18, Holly Wreath 15), neck (Winter Scarf 8, Candy Scarf 12), body tint (Gingerbread 25, Frosty 20). Tap an item to try it on before buying (Buy and Cancel appear; the preview is dropped when the drawer closes); owned items toggle on and off; one item per slot; "Take everything off". Items are plain primitives parented to Lumi's body group so they squash and lean with her; body tints reuse the existing `PEACH` colour. A worn hat hides the Frost Crown. Cost, not unlock quests, gates items for now.
+
+**Differences from the plan:** 9 items instead of 18, and a drawer instead of a cottage building on the island (a building needs pathing and framing work, so it is deferred).
+
+**How tested:** reloaded, no new console errors (one name clash, `WD` already existed in festival.js, was found and renamed to `WDR`). From the console: trying, buying and equipping all nine items; purchase refused when stardust ran out (spent 90 of 135); one item per slot; tint applied and reverted; saved state round-trips; one screenshot showed the Santa Hat and Winter Scarf sitting on Lumi.
+
+**Not tested:** how every item looks up close (only Santa Hat and scarf seen), real taps, the drawer at 390 px, interaction with the share card and sleep poses, reduced motion (nothing animated).

@@ -56,6 +56,7 @@ input[type=range]{width:100%;min-height:44px;accent-color:#B9A6F0}
 #bFest{background:#DCE6F7}#bFest:hover{background:#CBD9F0}
 .bar{height:8px;border-radius:99px;background:#E9E2EE;overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:#B9A6F0;transition:width .4s}
 .advHd{font-weight:700;font-size:12px;margin-bottom:6px}.advGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:6px}.advD{min-height:44px;border:0;border-radius:12px;font:700 13px inherit;font-family:inherit;cursor:pointer;background:#E9E2EE;color:#8a7f98}.advD.ready{background:#FFE9A8;color:#6b4b00}.advD.today{background:#FFC83D;color:#4a3300;box-shadow:0 0 0 3px #fff3c9;animation:advP 1.6s ease-in-out infinite}.advD.open{background:#C9EBD8;color:#2f7a52}.advD:focus-visible{outline:3px solid #B9A6F0}@keyframes advP{50%{transform:scale(1.07)}}@media (prefers-reduced-motion:reduce){.advD.today{animation:none}}
+.wdGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.wdI{display:grid;gap:2px;text-align:left;line-height:1.15}.wdI small{font-size:10px;font-weight:500;color:#6b5f59}.wdI[aria-pressed=true]{background:#C9EBD8}.wdTry{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#FFF3C9;border-radius:12px;padding:6px 10px;margin-bottom:4px;font-size:12px}
 .q{display:grid;gap:4px}.qh{display:flex;justify-content:space-between;gap:8px;font-weight:600}.q small{color:#6b5f59;font-size:11px}
 #qOver{font-weight:700}
 @media(max-width:560px){#dock{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -98,6 +99,7 @@ body.boss #top{display:none}
 <div class="note">Demo-safe timer: no real notifications.</div></div></details>
 <details id="qst"><summary>Quests</summary><div class="in"><h3>Festival quests</h3><div id="qOver"></div><div class="bar"><i id="qBar" style="width:0"></i></div><div id="qList" class="in" style="padding:0"></div><div class="note">Gentle quests: no timers, nothing to fail.</div></div></details>
 <details id="adv"><summary>Advent<i id="advDot" hidden style="width:8px;height:8px;border-radius:50%;background:#E8604C;margin-left:6px;display:inline-block"></i></summary><div class="in"><h3>Advent and daily quests</h3><div id="advBody"></div></div></details>
+<details id="wdr"><summary>Wardrobe</summary><div class="in"><h3>Wardrobe</h3><div id="wdBody"></div></div></details>
 <details id="jrn"><summary>Journal</summary><div class="in"><h3>Field journal</h3><div id="jList" class="in" style="padding:0"></div></div></details>
 <details id="dbg"><summary>Debug</summary><div class="in">
 <h3>Time of day</h3>
@@ -125,6 +127,7 @@ body.boss #top{display:none}
 <script src="js/power.js"></script>
 <script src="js/advent.js"></script>
 <script src="js/boss.js"></script>
+<script src="js/wardrobe.js"></script>
 <script src="js/explore.js"></script>
 <script src="js/frame.js"></script>
 </body></html>
