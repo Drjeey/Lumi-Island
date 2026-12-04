@@ -1819,3 +1819,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** built with and without `--url`: the tag becomes `https://example.netlify.app/assets/og.jpg` when given, and is removed when not; the image is in the build.
 
 **Not tested:** the real preview on LinkedIn (it only works after the site is live; LinkedIn caches previews, so use its Post Inspector to refresh if you change the picture). The picture shows the on-screen song title of whichever song was playing.
+
+## R1: Instagram Reel (30 s, 1080 x 1920)
+
+**What was made:** `design/launch/lumi-island-reel.mp4` (20 MB, silent, 30 fps, H.264) plus a draft caption in `design/launch/instagram-caption.md`. The video is real footage from the game, captured frame by frame at 540 x 960 CSS pixels (rendered at 2x) by stepping the game clock by hand, so it is smooth and not a screen recording. Shots: home island (5 s), the bridge crossing to the Frozen Village (5 s, sped up), Music World (15 s: wide, low stage view, orbit, DJ close-up, Lumi dancing, the dance circle from above, a crowd-level shot, fireworks), then an end card (5 s): "Play it on your phone, Link in bio", the honest line about the experiment, and a tip to turn Music on. Captions fade in and out over the shots.
+
+**Audio:** none, on purpose. Add a track from Instagram's own music library when you post (that avoids copyright flags on the Reel); the shots are cut to roughly 124 bpm.
+
+**Not done:** Book World and the tour clips are not in it; the video file is git-ignored (not in the repo); the Reel has not been watched on a phone.
