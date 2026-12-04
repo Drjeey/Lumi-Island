@@ -1904,3 +1904,12 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - Explore checklist gains **Try 5 feelings** and **Watch Lumi wander** (now 16 main lines; people who had 14/14 see 14/16 and a new reason to come back).
 **How tested:** phone size: the panel lists 20 feelings; wink shows one eye closed (checked on a close-up), giggle shows happy arcs with hands on cheeks, sad shows drooped small eyes; all five angles set the right camera; Wander moved Lumi and stayed on the island; the two new checklist lines tick (16/16 main). Bug found on the way: a name clash with an existing constant (renamed), and the browser had cached the old `frame.js` (added a version number so visitors get the new one). Build rebuilt.
 **Not tested:** dizzy and nervous faces by eye, real phone, Wander in the village for long runs. Re-upload the folder to Netlify to publish.
+
+## F2: Feelings in Music World
+
+**What changed:** `Lumi-Island.html` (CSS), `js/musicworld.js` (v16), `js/feelings.js` (v2).
+- The **Feelings** button now shows inside Music World (top right, under Explore), and the panel opens over the concert. Faces work there (wink checked).
+- The "Try this" prompts in Music World gained a ninth step: **Feelings** (the button gets the yellow pulse).
+- Look angles and Wander are not available inside Music World (it has its own View button); the panel says so.
+**How tested:** phone size: button visible in the concert, panel opened, Wink applied while dancing floor was live, closed cleanly; prompt count now /9. Build rebuilt.
+**Not tested:** real phone; re-upload to Netlify to publish.
