@@ -370,4 +370,18 @@ const mwHideB=document.createElement('button');mwHideB.type='button';mwHideB.cla
 mwHideB.onclick=()=>{const m=mwEl.classList.toggle('min');mwHideB.textContent=m?'Show':'Hide';mwHideB.setAttribute('aria-expanded',m?'false':'true');mwPadPos()};
 function mwPadPos(){if(!MW.in){mwPad.hidden=true;return}mwPad.hidden=!!(MJ.on||(typeof mwPh!=='undefined'&&!mwPh.hidden)||MW.busy);const r=mwEl.getBoundingClientRect();mwPad.style.bottom=Math.max(8,innerHeight-r.top+8)+'px'}
 setInterval(mwPadPos,350);addEventListener('resize',mwPadPos);
+/* V4: "Try this" nudge: points at the next Music World feature the player has not used yet */
+const MTRY=[{id:'mwCheer',t:'Cheer',h:'Tap Cheer and the whole crowd cheers with fireworks'},{id:'mwDance',t:'Dance',h:'Tap Dance to see Lumi bust a move'},{id:'mwCirc',t:'Circle',h:'Tap Circle and the crowd forms a dance circle around Lumi'},{id:'mwPhoto',t:'Photo',h:'Tap Photo to take a picture with a friend'},{id:'mwJam',t:'Jam',h:'Tap Jam and tap on the beat. You cannot lose'},{id:'mwCam',t:'View',h:'Tap View to see the concert from new angles'},{id:'mwSnd',t:'Music',h:'Tap Music, or pick a song below, to hear a real track'},{id:'friend',t:'Friends',h:'Tap a friend on the dance floor to say hi'}];
+const mwTried={};
+const mwTryEl=document.createElement('button');mwTryEl.type='button';mwTryEl.id='mwTry';mwTryEl.hidden=true;$('#mwTools').before(mwTryEl);
+MTRY.forEach(m=>{const b=document.getElementById(m.id);if(b)b.addEventListener('click',()=>{mwTried[m.id]=1;mwTry()})});
+$('#mwSongs').addEventListener('click',e=>{if(e.target.closest('button')){mwTried.mwSnd=1;mwTry()}});
+let mwTryDone=0;
+function mwTry(){if(!MW.in){mwTryEl.hidden=true;return}if(MW.met&&MW.met.length)mwTried.friend=1;
+ const nx=MTRY.find(m=>!mwTried[m.id]);document.querySelectorAll('#mwTools .tryP').forEach(b=>b.classList.remove('tryP'));
+ if(!nx||MJ.on||!mwPh.hidden||mwEl.classList.contains('min')){if(!nx&&!mwTryDone){mwTryDone=1;mwTryEl.hidden=false;mwTryEl.textContent='You have tried everything here. Have fun!';mwTryEl.dataset.id='';setTimeout(()=>{mwTryEl.hidden=true},5000)}else if(nx)mwTryEl.hidden=true;return}
+ mwTryEl.hidden=false;mwTryEl.dataset.id=nx.id;mwTryEl.textContent='Try this: '+nx.h+' ('+(MTRY.filter(m=>mwTried[m.id]).length)+'/'+MTRY.length+')';
+ const b=document.getElementById(nx.id);if(b)b.classList.add('tryP')}
+mwTryEl.onclick=()=>{const id=mwTryEl.dataset.id;if(!id)return;if(id==='friend'){tag('Tap a friend on the dance floor');return}const b=document.getElementById(id);if(b){b.scrollIntoView({block:'nearest',inline:'center'});b.click()}};
+setInterval(mwTry,1500);
 window.mwDebug={enter:()=>{S.loc==='home'?mwEnter():tag('Go home first')},leave:()=>mwLeave(),song:i=>mwSong(i,true),meet:i=>mwMeet(MW.dancers[i]),launch:()=>mwLaunch(),state:()=>({songs:MW.songs.length,real:!!MW.real,on:MW.realOn,bass:+MW.bass.toFixed(2),calls:renderer.info.render.calls})};

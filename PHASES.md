@@ -1883,3 +1883,14 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - A **Hide / Show** button in the panel header collapses the panel to its title bar so the whole floor can be seen and tapped.
 **How tested:** phone size: pad shows above the panel; holding down moved Lumi to the front edge (z 8.2 to 9, the limit), holding up walked her back across the floor (z 9 to 4); Hide shrank the panel to 64 px and the pad moved down with it. Build rebuilt.
 **Not tested:** real touch on a phone; the user needs to re-upload the folder to Netlify to get this.
+
+## V4: "Try this" prompts in Music World
+
+**Problem (from the user):** people should be prompted to try the different features in Music World.
+**What changed:** `js/musicworld.js` (v15), `Lumi-Island.html` CSS.
+- A yellow **"Try this"** line at the top of the panel names the next feature not yet used and how to use it, with a count (for example 3/8). Order: Cheer, Dance, Circle, Photo, Jam, View, Music, meet a friend.
+- The matching tool button **pulses** with a yellow outline (still, with reduced motion).
+- **Tapping the line does it** (it presses that tool for you; for friends it points at the dance floor).
+- It ticks off as each feature is used, hides during Jam, the photo booth and when the panel is hidden, and ends with "You have tried everything here" for a few seconds. It restarts on each visit.
+**How tested:** phone size: first prompt appeared; using Cheer moved it to Dance; tapping the line turned Dance on and moved on to Circle; the button highlight followed. Build rebuilt.
+**Not tested:** a full run to 8/8; real phone. Re-upload the folder to Netlify to publish.
