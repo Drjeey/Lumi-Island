@@ -46,7 +46,7 @@ const bu=(T-S.blinkT)/.16,bl=bu>=0&&bu<1?1-Math.sin(bu*PI)*.95:1;
 if(T-look.t>3){look.tx=0;look.ty=0}
 look.x+=(look.tx-look.x)*(1-Math.exp(-dt*8));look.y+=(look.ty-look.y)*(1-Math.exp(-dt*8));
 const aw=clamp(P.away,0,1),lx=lerp(look.x,P.lx,aw),ly=lerp(look.y,P.ly,aw),pv=1-clamp(P.aw,0,1);
-eyes.forEach(E=>{place(E.h,E.s*.31+lx*.07,.1+ly*.06+P.low,0);E.pill.scale.set(P.wide*pv+1e-4,P.wide*P.open*bl*pv+1e-4,1);E.arc.scale.setScalar(P.aw+1e-4);E.arc.rotation.z=PI*P.sr;E.arc.position.y=lerp(-.06,.08,P.sr)});
+eyes.forEach(E=>{const wk=E.s>0?clamp(P.wk||0,0,1):0,pe=pv*(1-wk);place(E.h,E.s*.31+lx*.07,.1+ly*.06+P.low,0);E.pill.scale.set(P.wide*pe+1e-4,P.wide*P.open*bl*pe+1e-4,1);E.arc.scale.setScalar(Math.max(P.aw,wk)+1e-4);E.arc.rotation.z=PI*(wk>P.aw?0:P.sr);E.arc.position.y=lerp(-.06,.08,wk>P.aw?0:P.sr)});
 blush.forEach(B=>{place(B.h,B.s*.62+lx*.03,-.2,.03);B.m.material.opacity=clamp(P.blush,0,1)});
 place(mouthH,lx*.04,-.3+P.low,.01);mouth.scale.set(.02+.05*Math.min(1,P.mouth*1.1),.012+.095*P.mouth,.03);mouth.visible=P.mouth>.03;
 /* hands */

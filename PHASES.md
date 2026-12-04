@@ -1894,3 +1894,13 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - It ticks off as each feature is used, hides during Jam, the photo booth and when the panel is hidden, and ends with "You have tried everything here" for a few seconds. It restarts on each visit.
 **How tested:** phone size: first prompt appeared; using Cheer moved it to Dance; tapping the line turned Dance on and moved on to Circle; the button highlight followed. Build rebuilt.
 **Not tested:** a full run to 8/8; real phone. Re-upload the folder to Netlify to publish.
+
+## F1: More expressions (from the desktop app) and new ways to explore
+
+**What changed:** new `design/prototype/js/feelings.js`; edits to `js/frame.js` (v2, per-eye wink), `js/discover.js` (v5), `Lumi-Island.html`.
+- **Feelings chip** (top right, under Explore) opens a panel with **20 faces**: Happy, Wink, Giggle, Love, Excited, Proud, Wow, Surprised, Curious, Thinking, Sly, Shy, Nervous, Spooked, Sad, Touched, Grumpy, Dizzy, Sleepy, Determined (a tick shows the ones tried). Many match the desktop app's moods. Eleven already existed in the web version or in the stories; new this phase: Wink (one eye closes), Giggle (shaking mouth), Sad, Dizzy (eyes circle), Proud, Grumpy, Nervous (eyes dart), Sleepy. Some faces add a hand pose and a bounce.
+- **Look around**: Wide, Close-up, From above, Left side, Right side camera angles (islands only; Music World keeps its own View button).
+- **Wander**: Lumi strolls the island by herself with the odd happy face while you watch; she pauses when you tap or press a key.
+- Explore checklist gains **Try 5 feelings** and **Watch Lumi wander** (now 16 main lines; people who had 14/14 see 14/16 and a new reason to come back).
+**How tested:** phone size: the panel lists 20 feelings; wink shows one eye closed (checked on a close-up), giggle shows happy arcs with hands on cheeks, sad shows drooped small eyes; all five angles set the right camera; Wander moved Lumi and stayed on the island; the two new checklist lines tick (16/16 main). Bug found on the way: a name clash with an existing constant (renamed), and the browser had cached the old `frame.js` (added a version number so visitors get the new one). Build rebuilt.
+**Not tested:** dizzy and nervous faces by eye, real phone, Wander in the village for long runs. Re-upload the folder to Netlify to publish.

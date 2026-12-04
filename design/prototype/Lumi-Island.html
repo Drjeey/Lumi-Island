@@ -144,6 +144,9 @@ body.boss #top{display:none}
 #mwd.min .bkRow,#mwd.min .bkHint,#mwd.min #bkCap{display:none!important}
 @media(max-height:450px){#mwPad{width:104px;height:104px}}
 #mwTry{display:block;width:100%;margin:6px 0 0;padding:7px 12px;border:0;border-radius:14px;background:#FFF1B8;color:#3d3431;font:600 13px/1.35 inherit;text-align:left;cursor:pointer}#mwTry[hidden]{display:none}#mwd #mwTools .tryP{outline:3px solid #FFC93C;outline-offset:1px;animation:tryP 1.4s ease-in-out infinite}@keyframes tryP{50%{outline-color:rgba(255,201,60,.25)}}@media(prefers-reduced-motion:reduce){#mwd #mwTools .tryP{animation:none}}#mwd.min #mwTry{display:none!important}
+#feChip{position:absolute;right:12px;top:124px;z-index:2;border:0;border-radius:999px;padding:7px 13px;font:700 13px system-ui,sans-serif;color:#3d3431;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(60,80,120,.22);cursor:pointer;touch-action:manipulation}body.touring #feChip,body.books #feChip{display:none}
+#feP{position:fixed;inset:0;z-index:13;display:flex;align-items:center;justify-content:center;background:rgba(40,30,60,.35)}#feP[hidden]{display:none}#feP .p{width:min(440px,calc(100% - 24px));max-height:calc(100% - 80px);overflow:auto;background:#fff;border-radius:20px;padding:16px;box-shadow:0 12px 40px rgba(60,30,80,.3)}#feP h2{margin:0 0 4px;font-size:18px}#feP h3{margin:12px 0 6px;font-size:14px}#feP .feG{display:flex;flex-wrap:wrap;gap:6px}#feP .feG .b,#feX{padding:7px 12px;font-size:13px}#feP .note{margin:4px 0 8px;font-size:12px;opacity:.8}#feX{margin-top:10px;width:100%}#feW[aria-pressed=true]{background:#C9F0DA}
+body.concert #feChip{top:84px;right:auto;left:12px;display:none}
 </style></head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
@@ -212,7 +215,8 @@ body.boss #top{display:none}
 <script src="js/guide.js?v=6"></script>
 <script src="js/music.js?v=2"></script>
 <script src="js/musicworld.js?v=15"></script>
-<script src="js/discover.js?v=4"></script>
-<script src="js/frame.js"></script>
+<script src="js/discover.js?v=5"></script>
+<script src="js/feelings.js?v=1"></script>
+<script src="js/frame.js?v=2"></script>
 <script src="js/perf.js?v=1"></script>
 </body></html>

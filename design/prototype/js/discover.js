@@ -19,6 +19,8 @@ const DS=[
  {id:'circle',t:'Start a dance circle',h:'In Music World, tap Circle',ok:()=>MW.circ,go:()=>{MW.in?mwCircSet(true):goFor('home',MW_GATE.x-1.2,MW_GATE.z+1.4,mwGate)}},
  {id:'photo',t:'Take a photo with a friend',h:'In Music World, tap Photo and pick a frame',ok:()=>!!SV.pd.mp1,go:()=>{MW.in?mwPhoto():goFor('home',MW_GATE.x-1.2,MW_GATE.z+1.4,mwGate)}},
  {id:'jam',t:'Play Jam: tap on the beat',h:'In Music World, tap Jam. You cannot lose',ok:()=>!!SV.pd.mj1,go:()=>{MW.in?mwJamStart():goFor('home',MW_GATE.x-1.2,MW_GATE.z+1.4,mwGate)}},
+ {id:'feel',t:'Try 5 feelings',h:'Tap Feelings (top right) and pick faces like Wink and Giggle',ok:()=>feelSeen.size>=5,go:()=>{feOpen()}},
+ {id:'wander',t:'Watch Lumi wander',h:'In Feelings, turn Wander on and watch her explore',ok:()=>WAN.on,go:()=>{feOpen()}},
  {id:'santa',t:'Bonus: face Corrupted Santa',h:'A soft fight in the Frozen Village. Lumi cannot lose',bonus:1,ok:()=>SAN.active,go:()=>{tag('Look for the dark gift in the village')}},
  {id:'king',t:'Bonus: meet the Frost King',h:'A big moment in the Frozen Village',bonus:1,ok:()=>KING.active||KING.cine,go:()=>{tag('Look for the ice throne in the village')}}];
 (function(){const r=RAW_SAVE.disc&&typeof RAW_SAVE.disc==='object'?RAW_SAVE.disc:{};SV.disc={};DS.forEach(d=>{if(r[d.id])SV.disc[d.id]=1});SV.dsSeen=!!RAW_SAVE.dsSeen})();
