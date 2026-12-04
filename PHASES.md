@@ -1874,3 +1874,12 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 
 **How tested:** 812 x 375 landscape: panel went from 178 px to 154 px tall and the stage is visible above it; all tools in one row. Build rebuilt (with music).
 **Not tested:** real phone. In landscape the stage is still small because the panel takes about 40 percent of the height; a side-docked panel would be the next improvement.
+
+## V3: Walk pad and Hide panel in Music World (found after going live)
+
+**Problem (from the user, on the live site):** moving around in Music World was hard, especially going backwards. Lumi starts at the front edge of the dance floor, the tools panel covers the lower part of the screen, and a phone has no arrow keys, so there was no easy way to walk toward the camera.
+**What changed:** `js/musicworld.js` (v14), `Lumi-Island.html` CSS.
+- A **walk pad** (four arrows) floats just above the panel in Music World. Hold an arrow to keep walking; forward and back are relative to the camera. It uses the same movement as the keyboard arrows, so Music World's edge limits still apply. It hides during Jam and the photo booth.
+- A **Hide / Show** button in the panel header collapses the panel to its title bar so the whole floor can be seen and tapped.
+**How tested:** phone size: pad shows above the panel; holding down moved Lumi to the front edge (z 8.2 to 9, the limit), holding up walked her back across the floor (z 9 to 4); Hide shrank the panel to 64 px and the pad moved down with it. Build rebuilt.
+**Not tested:** real touch on a phone; the user needs to re-upload the folder to Netlify to get this.

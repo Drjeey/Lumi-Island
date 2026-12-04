@@ -140,6 +140,9 @@ body.boss #top{display:none}
 @media(max-width:560px){#top{max-width:calc(100% - 92px);padding:12px 12px}#stats{display:flex;flex-wrap:wrap;gap:6px}#hint{display:none}}
 @media(max-height:560px){#boss{padding:3px 10px;border-radius:12px;gap:0 8px}#boss .bn{font-size:11px}#boss .bm{height:7px}#bPh{font-size:10px;line-height:1.15}}
 @media(max-height:450px){#mwd{padding:6px 10px;border-radius:16px}#mwd .bkHd{margin:0}#mwd .bkRow{margin-top:4px;gap:5px}#mwd .bkN,#mwd .bkHd .b{padding:3px 10px!important;font-size:12px!important}#mwd .bkRow#mwSongs{padding-bottom:0;scrollbar-width:none}#mwd #bkCap{display:none}}
+#mwPad{position:fixed;right:14px;z-index:6;width:132px;height:132px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;touch-action:none}#mwPad[hidden]{display:none}#mwPad .pd{border:0;border-radius:16px;background:rgba(255,255,255,.88);box-shadow:0 4px 12px rgba(60,30,80,.25);font-size:18px;color:#3d3431;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}#mwPad .pd:active{background:#FFC9E6}#mwPad .u{grid-column:2;grid-row:1}#mwPad .l{grid-column:1;grid-row:2}#mwPad .r{grid-column:3;grid-row:2}#mwPad .d{grid-column:2;grid-row:3}
+#mwd.min .bkRow,#mwd.min .bkHint,#mwd.min #bkCap{display:none!important}
+@media(max-height:450px){#mwPad{width:104px;height:104px}}
 </style></head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
@@ -207,7 +210,7 @@ body.boss #top{display:none}
 <script src="js/tour.js?v=12"></script>
 <script src="js/guide.js?v=6"></script>
 <script src="js/music.js?v=2"></script>
-<script src="js/musicworld.js?v=13"></script>
+<script src="js/musicworld.js?v=14"></script>
 <script src="js/discover.js?v=4"></script>
 <script src="js/frame.js"></script>
 <script src="js/perf.js?v=1"></script>
