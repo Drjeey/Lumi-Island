@@ -21,7 +21,7 @@ $('#mNap').onclick=()=>{menu(false);nap()};
 const _festUIU=festUI;festUI=function(){_festUIU();const b=$('#bFest');if(S.loc==='home'){b.textContent='Frozen Village';b.hidden=!(SV.ux.v||FEST.state>0)}else b.hidden=false};
 /* ---------- the card: welcome, and one-line hints ---------- */
 const uxEl=document.createElement('div');uxEl.id='uxc';uxEl.hidden=true;uxEl.setAttribute('role','dialog');uxEl.setAttribute('aria-label','Welcome');
-uxEl.className='hero';uxEl.innerHTML='<b>Welcome to Lumi Island</b><p>Lumi is a small companion that lives at the top of your Windows screen. This island is a playable tour of what Lumi can do, and Lumi will show you around in about four minutes.</p><div class="uxRow"><button type="button" class="b" id="uxTour">Start the tour</button><button type="button" class="b" id="uxGo">Explore on my own</button></div><small>'+(COARSE?'Tap':'Click')+' the ground to move Lumi. Sound is optional. An experiment built with Claude Code.</small>';
+uxEl.className='hero';uxEl.innerHTML='<b>Welcome to Lumi Island</b><p>Lumi is a small companion that lives at the top of your Windows screen. This island is a playable tour of what Lumi can do, and Lumi will show you around in about four minutes.</p><div class="uxRow"><button type="button" class="b" id="uxTour">Start the tour</button><button type="button" class="b" id="uxGo">Explore on my own</button></div><small>'+(COARSE?'Tap':'Click')+' the ground to move Lumi. The tour has captions, and you can add voice. An experiment built with Claude Code.</small>';
 const uxHint=document.createElement('div');uxHint.id='uxh';uxHint.hidden=true;uxHint.setAttribute('role','status');uxHint.innerHTML='<span id="uxhT"></span><button type="button" class="b" id="uxhX" aria-label="Dismiss hint">Got it</button>';
 const uxHelp=document.createElement('div');uxHelp.id='uxHelp';uxHelp.hidden=true;
 uxHelp.innerHTML='<div class="p" role="dialog" aria-label="Help and controls"><h2>Help and controls</h2><ul id="uxHL"></ul><div class="uxRow"><button type="button" class="b" id="uxhTour">Show me around</button><button type="button" class="b" id="uxhRe">Replay hints</button><button type="button" class="b" id="uxhClose">Close</button></div></div>';
@@ -32,10 +32,11 @@ $('#uxHL').innerHTML=(UXT?['<li><b>Move Lumi:</b> tap the ground.</li><li><b>Loo
 function uxHelpOpen(){uxHelp.hidden=false;$('#uxhClose').focus()}
 $('#uxhClose').onclick=()=>{uxHelp.hidden=true;cv.focus({preventScroll:true})};
 $('#uxhTour').onclick=()=>{uxHelp.hidden=true;tourOpen()};
+$('#bInt').textContent='Use here';$('#bInt').setAttribute('aria-label','Use what is near Lumi');
 $('#uxhRe').onclick=()=>{SV.ux.h={};uxSave();UX.cool=0;UX.next=T+1;uxHelp.hidden=true;tag('Hints will appear again as you explore')};
 $('#mHelp').onclick=()=>{menu(false);uxHelpOpen()};
 $('#uxGo').onclick=()=>{SV.ux.w=1;uxSave();uxEl.hidden=true;UX.cool=T+2};
-$('#uxTour').onclick=()=>{SV.ux.w=1;uxSave();uxEl.hidden=true;tourOpen()};
+$('#uxTour').onclick=()=>{SV.ux.w=1;uxSave();uxEl.hidden=true;tourOpen();if(TOUR.on)tourBegin(false)};
 $('#uxhX').onclick=()=>{uxHint.hidden=true;UX.shown=null};
 const uxBusy=()=>!!(typeof TOUR!=='undefined'&&TOUR.on)||!!(typeof BK!=='undefined'&&BK.reading)||KING.active||KING.cine||SAN.active||S.menu||S.sit||FS.mode==='focus'||FS.mode==='break'||$('#side').classList.contains('hasOpen')||(typeof WS!=='undefined'&&WS.open)||!uxHelp.hidden||!uxEl.hidden||S.loc==='bridge';
 function uxShow(id,msg,extra){SV.ux.h[id]=1;uxSave();UX.shown=id;$('#uxhT').textContent=msg;uxHint.hidden=false;UX.hideAt=T+8;UX.cool=T+14;if(extra)extra()}

@@ -1745,3 +1745,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** served the built folder locally and loaded it: the welcome card shows, every script and the tour voice file return 200, and no missing files (the one 404 was the design-tool stylesheet, now removed from the build).
 
 **Not done:** nothing is uploaded; the Netlify steps are yours. No preview image yet (needs the final web address).
+
+## L3: first-time-user fixes (from the stranger walkthrough)
+
+**What changed:** (1) every tour clip now has a poster frame (`assets/tour/media/*_poster.jpg`, 2 to 15 KB each) so the picture is never a black box while the video loads; (2) "Start the tour" on the welcome card goes straight into the tour with captions, and the tour's voice button now reads "Add voice" (it appears once the voice files are found, which now also refreshes the panel); (3) when the tour crosses between islands the caption says "Crossing the bridge to the Frozen Village. This snowy island holds the rest of the tour." or "Heading back to the home island."; (4) the Dashboard table and Quick note board are 35 percent bigger, stand on a coloured disc (orange and mint) with a small glow, the table is blue-grey instead of cream, and both moved to clear ground (table at -0.5,-2.5, board at -0.5,5.5, found by measuring the distance to trees, rocks, discoveries, pond, meadow, gate and workshop); the village signpost got a blue disc; (5) during the tour the dock shows only Menu, and the tour's buttons stay on one row (Back, Pause, Next, Add voice, Exit); (6) "Interact" is now "Use here". Welcome card small print says the tour has captions and you can add voice.
+
+**How tested:** fresh save at 390 px: welcome card, Start the tour begins stop 1 immediately, dock is only Menu, all tour buttons on one row (same y), dashboard poster set, crossing captions appear for both directions, the board stands out on its mint disc in a screenshot, no console errors. The upload folder was rebuilt (`python tools/build_site.py`).
+
+**Not done or not tested:** the empty sky above the island on tall phones (not changed), the moved table in a screenshot (the last view of it was before the move), the village signpost disc in a screenshot, desktop width after the changes, and a real phone.

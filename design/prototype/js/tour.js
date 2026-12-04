@@ -6,8 +6,8 @@
 const TOUR_STOPS=[
 {id:'welcome', t:'Welcome',            loc:'home',    x:0,  z:0,    zoom:1.0, y:.2, az:0,    act:'wave',  line:'Welcome to Lumi Island. This little world is a tour of Lumi, the companion that lives at the top of your Windows screen. Follow me, and tap anything you like.'},
 {id:'island',  t:'The island',         loc:'home',    lumi:1,       zoom:.42, y:.7, az:.3,   act:'happy', line:'At the top of your screen sits the island, a small black pill. Lumi tucks under it until there is something to say, and peeks out when you come near.'},
-{id:'dash',    t:'Dashboard',          loc:'home',    x:-2.5, z:-3.5, zoom:.5, y:.5, az:-.35, act:'cheer', line:'Click the island and you see your PC at a glance: memory, battery and network, with quick buttons for your note, focus sessions and coding agents.'},
-{id:'note',    t:'Quick note',         loc:'home',    x:1.5,  z:5.5,  zoom:.5, y:.5, az:.3,   act:'happy', line:'Your quick note saves as you type, and it stays on your PC.'},
+{id:'dash',    t:'Dashboard',          loc:'home',    x:-0.5, z:-2.5, zoom:.5, y:.5, az:-.35, act:'cheer', line:'Click the island and you see your PC at a glance: memory, battery and network, with quick buttons for your note, focus sessions and coding agents.'},
+{id:'note',    t:'Quick note',         loc:'home',    x:-0.5, z:5.5,  zoom:.5, y:.5, az:.3,   act:'happy', line:'Your quick note saves as you type, and it stays on your PC.'},
 {id:'focus',   t:'Focus sessions',     loc:'home',    x:-1.5, z:0.5,  zoom:.5, y:.4, az:-.2,  act:'happy', open:'foc', line:'Pick fifteen, twenty-five, forty-five or sixty minutes. The countdown stays on the island, and Lumi turns amber and keeps quiet while you work.'},
 {id:'command', t:'Command bar',        loc:'home',    x:-3.8, z:4.6,  zoom:.5, y:.5, az:.4,   act:'cheer', line:'Press Windows, Alt and Space anywhere to open the command bar. Open apps, start a focus session, add to your note, or type guide to find every tour.'},
 {id:'agents',  t:'Coding agents',      loc:'home',    x:1.4,  z:-5.4, zoom:.5, y:.5, az:-.4,  act:'happy', line:'The Agents panel hands a task to Claude Code or Codex. Choose the folder, run it read only or with edits, and follow every step on the island.'},
@@ -36,13 +36,13 @@ tourEl.innerHTML='<div id="tuIntro"><b>Lumi Island tour</b><p>'+TOUR_STOPS.lengt
 '<div id="tuRun" hidden><div class="tuHd"><span id="tuN"></span><b id="tuT"></b><span id="tuSeen"></span></div><div class="bar"><i id="tuB" style="width:0"></i></div><figure id="tuMedia" hidden></figure><p id="tuCap" role="status" aria-live="polite"></p><div class="tuRow"><button type="button" class="b" id="tuBack" aria-label="Previous stop">Back</button><button type="button" class="b" id="tuPause" aria-pressed="false">Pause</button><button type="button" class="b" id="tuNext" aria-label="Next stop">Next</button><button type="button" class="b" id="tuTry" hidden>Try it</button><button type="button" class="b" id="tuSnd" aria-pressed="false" hidden>Voice: off</button><button type="button" class="b" id="tuExit">Exit</button></div></div>';
 $('#menu').parentElement.appendChild(tourEl);
 const tuShow=r=>{$('#tuIntro').hidden=r!=='intro';$('#tuRun').hidden=r!=='run'};
-function tuRender(){const st=TOUR.stop;if(!st)return;tuMedia(st);const n=TOUR.i+1,N=TOUR_STOPS.length;$('#tuN').textContent=n+'/'+N;$('#tuT').textContent=st.t;$('#tuSeen').textContent='Seen '+SV.tour.seen.length+'/'+N;$('#tuB').style.width=Math.round(n/N*100)+'%';$('#tuCap').textContent=TOUR.ph==='say'||TOUR.ph==='gap'||TOUR.ph==='hold'?st.line:'';
+function tuRender(){const st=TOUR.stop;if(!st)return;tuMedia(st);const n=TOUR.i+1,N=TOUR_STOPS.length;$('#tuN').textContent=n+'/'+N;$('#tuT').textContent=st.t;$('#tuSeen').textContent='Seen '+SV.tour.seen.length+'/'+N;$('#tuB').style.width=Math.round(n/N*100)+'%';$('#tuCap').textContent=TOUR.ph==='say'||TOUR.ph==='gap'||TOUR.ph==='hold'?st.line:(TOUR.cross||'');
 $('#tuBack').setAttribute('aria-disabled',TOUR.i<=0?'true':'false');$('#tuNext').textContent=TOUR.i>=N-1?'Finish':'Next';$('#tuPause').textContent=TOUR.paused?'Resume':'Pause';$('#tuPause').setAttribute('aria-pressed',String(TOUR.paused));
-$('#tuTry').hidden=!st.open;$('#tuSnd').hidden=!TOUR.canVoice;$('#tuSnd').textContent='Voice: '+(TOUR.voice?'on':'off');$('#tuSnd').setAttribute('aria-pressed',String(TOUR.voice))}
+$('#tuTry').hidden=!st.open;$('#tuSnd').hidden=!TOUR.canVoice;$('#tuSnd').textContent=TOUR.voice?'Voice: on':'Add voice';$('#tuSnd').setAttribute('aria-pressed',String(TOUR.voice))}
 /* the picture of the real app for this stop */
 function tuMedia(st){const el=$('#tuMedia'),m=TOUR_MEDIA[st.id];if(el.dataset.k===st.id)return;el.dataset.k=st.id;el.classList.remove('big');el.innerHTML='';
 $('#tuRun').classList.toggle('hasM',!!m);if(!m){el.hidden=true;return}const f='assets/tour/media/'+m[0];let node;
-if(/[.]mp4$/.test(m[0])){node=document.createElement('video');node.src=f;node.muted=true;node.loop=true;node.playsInline=true;node.preload='auto';node.setAttribute('aria-label',m[1]);if(!RM)node.autoplay=true;const t0=TOUR_START[m[0]]||0;node.addEventListener('loadeddata',()=>{node.currentTime=t0;if(!RM)node.play().catch(()=>{})});node.addEventListener('timeupdate',()=>{if(node.currentTime<t0-.05)node.currentTime=t0});node.addEventListener('ended',()=>{node.currentTime=t0;if(!RM)node.play().catch(()=>{})});node.loop=false}
+if(/[.]mp4$/.test(m[0])){node=document.createElement('video');node.poster=f.replace('.mp4','_poster.jpg');node.src=f;node.muted=true;node.loop=true;node.playsInline=true;node.preload='auto';node.setAttribute('aria-label',m[1]);if(!RM)node.autoplay=true;const t0=TOUR_START[m[0]]||0;node.addEventListener('loadeddata',()=>{node.currentTime=t0;if(!RM)node.play().catch(()=>{})});node.addEventListener('timeupdate',()=>{if(node.currentTime<t0-.05)node.currentTime=t0});node.addEventListener('ended',()=>{node.currentTime=t0;if(!RM)node.play().catch(()=>{})});node.loop=false}
 else{node=document.createElement('img');node.src=f;node.alt=m[1]}
 const tg=document.createElement('span');tg.className='tuTag';tg.textContent='On your PC: '+m[1];el.append(node,tg);el.hidden=false}
 $('#tuMedia').onclick=()=>$('#tuMedia').classList.toggle('big');
@@ -54,12 +54,12 @@ if(!TOUR.voice||!TOUR.canVoice)return;try{const a=new Audio(tuFile(TOUR.i));a.vo
 /* start, stop, navigate */
 function tourGate(){if(typeof BK!=='undefined'&&BK.in){tag('Leave the Book World first');return false}if(KING.active||KING.cine){tag('Finish the Frost King first');return false}if(SAN.active){tag('Leave the Santa fight first');return false}if(S.sit||FS.mode==='focus'||FS.mode==='break'){tag('Lumi is focusing right now');return false}return true}
 function tourOpen(){if(TOUR.on||!tourGate())return;S.menu&&$('#mResume').click();TOUR.on=true;TOUR.ph='intro';tuShow('intro');tourEl.hidden=false;document.body.classList.add('touring');
-fetch(tuFile(0),{method:'HEAD'}).then(r=>{TOUR.canVoice=!!r.ok&&TOUR.on;$('#tuVoice').hidden=!TOUR.canVoice}).catch(()=>{TOUR.canVoice=false});$('#tuQuiet').focus()}
+fetch(tuFile(0),{method:'HEAD'}).then(r=>{TOUR.canVoice=!!r.ok&&TOUR.on;$('#tuVoice').hidden=!TOUR.canVoice;if(TOUR.stop)tuRender()}).catch(()=>{TOUR.canVoice=false});$('#tuQuiet').focus()}
 function tourBegin(voice){TOUR.voice=!!voice&&TOUR.canVoice;TOUR.paused=false;CRS.slice().forEach(removeCreature);stopHold();wake();tuShow('run');tourGo(0)}
 function tourExit(done){if(!TOUR.on)return;TOUR.tok++;tuStopAudio();TOUR.on=false;$('#tuMedia').dataset.k='';$('#tuMedia').classList.remove('big');TOUR.ph='off';TOUR.stop=null;TOUR.want=null;TOUR.tw=null;GL.until=0;CAM.tAz=0;CAM.tZ=.62;CR.next=T+8;tourEl.hidden=true;if(typeof shift==='function')shift();document.body.classList.remove('touring');
 if(done){card('Tour complete',RM?1.2:2.4);tag('You have seen all of Lumi. Tap anything to explore.')}else tag('Tour closed. Reopen it from the Tour button')}
 function tourGo(i){const N=TOUR_STOPS.length;if(i<0)i=0;if(i>=N){tourExit(true);return}
-if(S.loc==='bridge'){TOUR.want=i;return}TOUR.want=null;TOUR.tok++;const tok=TOUR.tok;document.querySelectorAll('#side details[open]').forEach(d=>{d.open=false});$('#side').classList.remove('show');tuStopAudio();TOUR.i=i;TOUR.stop=TOUR_STOPS[i];TOUR.ph='travel';TOUR.tw=null;TOUR.paused=false;GL.until=0;tuRender();
+if(S.loc==='bridge'){TOUR.want=i;return}TOUR.want=null;TOUR.tok++;const tok=TOUR.tok;document.querySelectorAll('#side details[open]').forEach(d=>{d.open=false});$('#side').classList.remove('show');tuStopAudio();TOUR.i=i;TOUR.stop=TOUR_STOPS[i];TOUR.ph='travel';TOUR.tw=null;TOUR.paused=false;GL.until=0;TOUR.cross=S.loc!==TOUR.stop.loc?(TOUR.stop.loc==='village'?'Crossing the bridge to the Frozen Village. This snowy island holds the rest of the tour.':'Heading back to the home island.'):'';tuRender();
 const go=()=>tourArrive(tok);if(S.loc===TOUR.stop.loc)go();else travel(TOUR.stop.loc,go)}
 const tuTarget=st=>{if(st.lumi)return{x:S.x,z:S.z};if(st.wsx)return{x:VX+WSP.x,z:WSP.z};return{x:st.x,z:st.z}};
 function tourArrive(tok){if(tok!==TOUR.tok||!TOUR.on)return;const st=TOUR.stop,tg=tuTarget(st);
@@ -95,22 +95,22 @@ if(typeof renderJournal==='function'){const _rjT=renderJournal;renderJournal=fun
 /* ---------- landmarks for the stops that had none (T4): the Dashboard table, the notice board, the guide signpost, floating music notes ---------- */
 const TOUR_PROPS={g:[],rings:[],notes:[]};
 (function(){
- const stoneM=mat(0xE6E4EE),woodM=mat(0xFFE2C9),darkM=mat(0x8B6F5A);
- const place=(g,P,x,z,r)=>{g.position.set(x,0,z);P.add(g);TOUR_PROPS.g.push(g);if(r)obst.push({x:P===vil?VX+x:x,z,r,loc:P===vil?'village':'home'})};
+ const stoneM=mat(0xAEB8E0),woodM=mat(0xFFE2C9),darkM=mat(0x8B6F5A);
+ const place=(g,P,x,z,r,col)=>{const dk=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.03,32),new THREE.MeshStandardMaterial({color:col,roughness:.6,emissive:col,emissiveIntensity:.35}));dk.position.y=.02;g.add(dk);const gl=spk(col,1.1);gl.material.opacity=.3;gl.position.y=1.5;g.add(gl);g.scale.setScalar(1.35);g.position.set(x,0,z);P.add(g);TOUR_PROPS.g.push(g);if(r)obst.push({x:P===vil?VX+x:x,z,r:r*1.35,loc:P===vil?'village':'home'})};
  /* Dashboard: a stone table with three rings (memory, battery, network) */
  const tb=new THREE.Group(),top=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.08,20),stoneM),leg=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,.4,12),stoneM);
  top.position.y=.44;leg.position.y=.2;tb.add(top,leg);
  [0xC9F0DA,0xFFD9C4,0xCFE2FF].forEach((c,i)=>{const r=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,8,24),new THREE.MeshStandardMaterial({color:c,roughness:.4,emissive:c,emissiveIntensity:.25}));r.position.set((i-1)*.32,.78,0);tb.add(r);TOUR_PROPS.rings.push(r)});
- const tg=spk(0xFFF0B8,1.4);tg.position.y=.8;tb.add(tg);place(tb,island,-2.5,-3.5,.55);
+ const tg=spk(0xFFF0B8,1.4);tg.position.y=.8;tb.add(tg);place(tb,island,-0.5,-2.5,.55,0xFFB36B);
  /* Quick note: a notice board with pinned notes */
  const nb=new THREE.Group();[-.5,.5].forEach(s=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.9,8),woodM);p.position.set(s,.45,0);nb.add(p)});
  const bd=new THREE.Mesh(GBOX,woodM);bd.scale.set(1.3,.7,.06);bd.position.set(0,.8,0);nb.add(bd);
  [[-.35,.88,0xFFF0B8],[.05,.78,0xFFB7C9],[.38,.9,0xC9F0DA]].forEach(a=>{const n=new THREE.Mesh(GBOX,new THREE.MeshStandardMaterial({color:a[2],roughness:.8}));n.scale.set(.28,.3,.02);n.position.set(a[0],a[1],.05);n.rotation.z=(a[0]>0?-.08:.07);nb.add(n)});
- place(nb,island,1.5,5.5,.6);
+ place(nb,island,-0.5,5.5,.6,0x6FD6A8);
  /* Guides: a signpost with three arrows */
  const sp=new THREE.Group(),po=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,1.4,8),woodM);po.position.y=.7;sp.add(po);
  [[0xFFB7C9,1.15,.35],[0xC9F0DA,.95,-.1],[0xCFE2FF,.75,-.55]].forEach((a,i)=>{const ar=new THREE.Mesh(GBOX,mat(a[0],.7));ar.scale.set(.7,.17,.05);ar.position.set(.28*(i%2?-1:1),a[1],0);ar.rotation.y=a[2];sp.add(ar)});
- place(sp,vil,0,.8,.4);
+ place(sp,vil,0,.8,.4,0x7FB2FF);
  /* Music: three floating notes over the pond */
  for(let i=0;i<3;i++){const n=new THREE.Group(),hd=new THREE.Mesh(GSPH,new THREE.MeshStandardMaterial({color:[0xFFB7C9,0xE2D6FF,0xC9F0DA][i],roughness:.4,emissive:[0xFFB7C9,0xE2D6FF,0xC9F0DA][i],emissiveIntensity:.3})),st=new THREE.Mesh(GBOX,darkM),fl=new THREE.Mesh(GBOX,darkM);
   hd.scale.set(.12,.09,.09);st.scale.set(.025,.3,.025);st.position.set(.1,.16,0);fl.scale.set(.1,.03,.025);fl.position.set(.15,.3,0);n.add(hd,st,fl);n.position.set(4.86+(i-1)*.55,1.4,2.34);n.userData.p=i;island.add(n);TOUR_PROPS.notes.push(n)}
