@@ -1737,3 +1737,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** fresh first run at 390 px: the card shows centred, both buttons are large, "Start the tour" opens the tour's voice and captions choice, the card does not return afterwards (saved). **Not tested:** desktop width, a real phone, and the card with the browser's own address bar on small screens.
 
 **Still to do before launch:** a hosting address (deployment is deferred), an `og:image` preview picture with a full web address once hosted, and checking the link on a phone outside your Wi-Fi.
+
+## L2: Netlify upload folder
+
+**What changed:** `design/prototype/tools/build_site.py` builds `design/netlify-site` (68 files, 10.9 MB): `index.html` (the game page), `js/`, `assets/` without the raw voice working files, and a `_headers` file (nosniff, short cache for scripts). It leaves out `Lumi.html`, `tools/`, `TOUR.md` and the Claude Design stylesheet link that only exists inside that tool. The page also got an inline favicon. The folder is generated, so it is git-ignored; run the script again after any change. Three.js still loads from the Cloudflare CDN.
+
+**How tested:** served the built folder locally and loaded it: the welcome card shows, every script and the tour voice file return 200, and no missing files (the one 404 was the design-tool stylesheet, now removed from the build).
+
+**Not done:** nothing is uploaded; the Netlify steps are yours. No preview image yet (needs the final web address).

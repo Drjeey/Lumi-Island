@@ -10,6 +10,7 @@ config.json.tmp
 # Personal scratch notes
 notes.txt
 focus_log.json
+reminders.json*
 
 # HyperFrames caches
 video/.hyperframes/
@@ -25,3 +26,4 @@ installer/Output/
 # Promo video source and renders, and design-review notes: local only, not part of the app
 video/
 .impeccable/
+design/netlify-site/
