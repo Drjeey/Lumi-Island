@@ -1854,3 +1854,7 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** forced no-WebGL copy shows the overlay; forced Instagram user-agent copy shows the tip bar and OK dismisses it; the normal page loads with the local Three.js (r128), canvas present, no tip on desktop. Build rebuilt (91 files, 58.1 MB with music).
 
 **Not tested:** on a real phone inside Instagram (no device available); the one 404 in the console is pre-existing and harmless.
+
+## L6: Story text matches the Story format
+
+`design/launch/instagram-caption.md` now says "tap the link sticker" instead of "link in bio", with a short posting note (Link sticker, music from Instagram's library, Open in browser tip). Checked that the songs only download when someone presses play, so the 58 MB build does not cost visitors on mobile data until they pick a song. Nothing is posted or uploaded.
