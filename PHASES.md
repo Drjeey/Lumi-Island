@@ -1723,3 +1723,7 @@ Measured in the preview: at 390 px wide the 24 Advent doors are 51 x 44 px, and 
 **How tested:** forcing level 2 shrinks the canvas (805 to 523 px wide) and level 0 restores it; a simulated 4 s of 40 ms frames steps down exactly once to the next level; 10 s of simulated 60 fps afterwards changes nothing. No new console errors.
 
 **Not tested:** real frame rates on a phone (the preview is software-rendered and hidden, so its frame timer is not representative), how soft the 65 and 50 percent levels look, and whether merging static props would be worth it later. The 60 fps target on real devices is still unverified.
+
+## T5 check: tour clip start times (no code change)
+
+Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg contact sheet) for the eight clips that use offsets: Dashboard (2.0 s), Quick note (2.7), Focus (2.4), Agents (3.0), Chat (2.0), Music (1.4), Menu (1.3) and Guide (1.0). Every start frame already shows the feature's panel open (rings and buttons, note being typed, 45-minute focus picker, agents prompt, chat bar, music card, right-click menu, guide card), none begins on the closed island. No change made. Not checked: the Menu clip is only 3.6 s long so its loop is very short, and how the clips loop in the browser (only frames were checked, not playback).
