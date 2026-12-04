@@ -1713,3 +1713,13 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 ## U3 check: tap target sizes (no code change)
 
 Measured in the preview: at 390 px wide the 24 Advent doors are 51 x 44 px, and no dock button, drawer tab or drawer button in the tray is under 44 px in either direction (the "doors under 44 px" note in the UX research came from a measurement taken while the tray was still animating open). At 1024 px the doors are 74 px wide. No change made. Not checked: the tour panel buttons, the Help dialog and the Book World dialog at 390 px, and smaller phones (320 px).
+
+## P2: Santa-fight speed (measured, then adaptive sharpness)
+
+**What I found:** the earlier note that an idle village was about 11 draw calls was wrong. Measured again in the preview: home island about 340 calls and 84k triangles, village about 330 calls and 76k, and the Santa fight adds only about 10 calls. Hiding the home island's group drops the total to about 64, so nearly all of the cost is the island's many separate small props (about 250 meshes, one draw call each), not the fight. Merging them is risky because many animate (sway, bob, glow), so I did not.
+
+**What changed:** new `js/perf.js`. The game watches its own frame time; if it stays above about 24 ms for 2.5 s it steps the canvas resolution down (100, 80, 65, then 50 percent of the device pixel ratio, never below 0.75), waits 4 s between steps, and never steps back up in the same session so it cannot flicker. Nothing in play changes; the picture is just a little softer on slow devices. `perfDebug.state()` and `perfDebug.force(n)` exist for testing.
+
+**How tested:** forcing level 2 shrinks the canvas (805 to 523 px wide) and level 0 restores it; a simulated 4 s of 40 ms frames steps down exactly once to the next level; 10 s of simulated 60 fps afterwards changes nothing. No new console errors.
+
+**Not tested:** real frame rates on a phone (the preview is software-rendered and hidden, so its frame timer is not representative), how soft the 65 and 50 percent levels look, and whether merging static props would be worth it later. The 60 fps target on real devices is still unverified.
