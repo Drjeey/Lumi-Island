@@ -124,7 +124,7 @@ BK.stations.forEach(s=>{if(!RM){s.dio.position.y=1.15+Math.sin(t*1.3+s.ph)*.08;s
 if(!BK.reading&&!S.hop){let z=null,bd=2.4;BK.stations.forEach(s=>{const d=Math.hypot(S.x-s.x,S.z-s.z);if(d<bd){bd=d;z=s.def.id}});if(z!==BK.zone&&T>(BK.zT||0)){BK.zone=z;BK.zT=T+.8;bkApplyZone();bkRenderList()}}
 if(BK.zone==='romance'&&!RM&&t>(BK.hT||0)){BK.hT=t+.7;spawn('heart',S.x+(Math.random()-.5)*1.2,1.2,S.z+.3,{size:.35,vy:.7,vx:(Math.random()-.5)*.2,life:1.3,top:true})}
 const R=BK.reading;if(R){R.tm+=dt;if(R.tm>=R.need)bkBeat(R.i+1)}
-if(t>BK.vt){BK.vt=t+.25;const sr=stage.getBoundingClientRect(),pr=bkEl.getBoundingClientRect();CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}}
+if(t>BK.vt){BK.vt=t+.25;const sr=stage.getBoundingClientRect(),pr=bkEl.getBoundingClientRect();if(!document.querySelector('#feP:not([hidden]),#avD:not([hidden]),#srD:not([hidden])'))CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&BK.in&&!BK.busy&&!(typeof TOUR!=='undefined'&&TOUR.on))bkLeave()});
 /* journal line */
 if(typeof renderJournal==='function'){const _rjB=renderJournal;renderJournal=function(){_rjB();const el=$('#jList');if(el&&!el.querySelector('.bkLn')){const d=document.createElement('div');d.className='bkLn note';d.textContent='Book World '+BK.read.length+'/'+bkTotal+' novels read';el.appendChild(d)}}}

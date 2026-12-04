@@ -351,7 +351,7 @@ function mwStep(dt){const t=T;MW.w+=((MW.in?.85:0)-MW.w)*(1-Math.exp(-dt*2.5));
  if(!S.hop&&!MW.dance&&!S.path.length&&T>(MW.dT||0)&&Math.abs(S.x-MX)<4&&S.z>-4.2&&S.z<2.2){MW.dT=t+(60/sg.bpm)*4;const a=['cheerUp','clap','wave'][bar%3];setPose(a,.9);flash('excited',1.2);kick(.3)}
  if(bar!==MW.lastBar){MW.lastBar=bar;if(!RM&&bar%2===0)spawnBurst('sparkle',new THREE.Vector3(MX+(Math.random()-.5)*9,3+Math.random(),-2+Math.random()*3),cols[bar%4],{n:10,size:.28})}
  if(MW.cheer>t&&!RM&&t>(MW.cfT||0)){MW.cfT=t+.16;spawn('heart',MX+(Math.random()-.5)*9,5,(Math.random()-.5)*6,{size:.3,vy:-.8,vx:(Math.random()-.5)*.4,life:2,top:true})}
- if(t>MW.vt){MW.vt=t+.25;const sr=stage.getBoundingClientRect(),pr=mwEl.getBoundingClientRect();CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}}
+ if(t>MW.vt){MW.vt=t+.25;const sr=stage.getBoundingClientRect(),pr=mwEl.getBoundingClientRect();if(!document.querySelector('#feP:not([hidden]),#avD:not([hidden]),#srD:not([hidden])'))CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&MW.in&&!MW.busy&&!(typeof TOUR!=='undefined'&&TOUR.on))mwLeave()});
 /* concert tracks for music.js */
 Object.assign(MU_T,{

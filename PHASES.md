@@ -2044,3 +2044,10 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **How tested (no real service yet):** with a small local stand-in server that speaks the same Realtime messages, two tabs saw each other join; one tab's walk (moved 3 steps), dance, feeling and phrase appeared in the other; leaving removed the person from the other tab; a wrong address fell back to solo with the note. Robots still work.
 **Not tested:** the real Supabase service (key format, project settings, limits), a real phone, many people at once.
 **Needs from the owner:** create the Supabase project and send the Project URL and publishable key; then I fill in `rooms-config.js`, test against it and rebuild.
+
+## V7: Screen glitch when the Feelings sheet opens
+
+**Request:** the screen glitches when the Feelings sheet opens.
+**Cause:** two things were moving the camera at once. In Music World (and Book World) the lower panel tells the camera how far to lift Lumi, four times a second. The new Feelings sheet (and the My Lumi and visitor sheets) did the same with a different number. The two kept overwriting each other (76 then 116, over and over), so the picture jumped up and down.
+**What changed:** `js/musicworld.js` (v18) and `js/books.js` (v4): while one of those sheets is open, the world panel stops setting the camera lift. The sheet owns it until it closes, then the panel takes over again.
+**How tested:** phone size, Music World, Feelings open: the lift stayed at one steady value for 4 seconds (before the fix it flipped between two values every few frames), and returned to the normal value after closing. Book World uses the same one-line change but was not opened in the test.
