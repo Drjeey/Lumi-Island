@@ -80,12 +80,13 @@ input[type=range]{width:100%;min-height:44px;accent-color:#B9A6F0}
 #mwd{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(560px,calc(100% - 24px));z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-radius:20px;box-shadow:0 10px 30px rgba(60,30,80,.25);padding:10px 14px;font-size:14px;color:#3d3431}#mwd[hidden]{display:none}
 #bkd .bkHd{display:flex;align-items:center;gap:10px}#bkd .bkHd b{flex:1;font-size:15px}#bkd .bkHd .b,#bkd .bkRow .b{text-align:center;padding:6px 12px;font-size:13px}#bkd .bkHint{margin:6px 0 8px;line-height:1.4}#bkd .bkRow{display:flex;flex-wrap:wrap;gap:8px}#bkd .bkN{flex:1 1 200px;text-align:left}#bkd .bkN small{display:block;font-weight:500;opacity:.7}
 #mwd .bkHd{display:flex;align-items:center;gap:10px}#mwd .bkHd b{flex:1;font-size:15px}#mwd .bkHd .b,#mwd .bkRow .b{text-align:center;padding:6px 12px;font-size:13px}#mwd .bkHint{margin:6px 0 8px;line-height:1.4}#mwd .bkRow{display:flex;flex-wrap:wrap;gap:8px}#mwd .bkN{flex:1 1 200px;text-align:left}#mwd .bkN small{display:block;font-weight:500;opacity:.7}
+#mwd .bkRow#mwSongs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px}#mwd #mwSongs .bkN{flex:0 0 auto;white-space:nowrap;min-width:92px}
 #bkd #bkCap{margin:8px 0 10px;font-size:15px;line-height:1.45}#bkd .bar{height:5px;margin-top:6px}
 #mwd #bkCap{margin:8px 0 10px;font-size:15px;line-height:1.45}#mwd .bar{height:5px;margin-top:6px}
 #bkfade{position:fixed;inset:0;background:#2b2140;opacity:0;pointer-events:none;transition:opacity .45s;z-index:20}#bkfade.on{opacity:1;pointer-events:auto}
 body.books #mm,body.books #bFest,body.books #bKing,body.books #bTour{display:none}
 body.concert #mm,body.concert #bFest,body.concert #bKing,body.concert #bTour{display:none}
-#mwd .bkHd{flex-wrap:wrap;gap:6px}#mwd .bkHd b{flex:1 1 100%;font-size:14px}#mwd .bkHd .b{flex:1 1 0;padding:6px 6px}#mwd .bkRow{margin-top:6px;gap:6px}#mwd .bkN{flex:1 1 40%;text-align:center;padding:6px 8px;font-size:13px}#mwd .bkHint{margin:6px 0 2px;font-size:12px;opacity:.85}@media(max-height:620px){#mwd .bkHint{display:none}}#mwd .bkN[aria-pressed=true]{background:#FFC9E6}#mwd #mwCheer{background:#FFE14A}
+#mwd .bkHd{flex-wrap:wrap;gap:6px}#mwd .bkHd b{flex:1 1 100%;font-size:14px}#mwd .bkHd .b{flex:1 1 0;padding:6px 6px}#mwd .bkRow{margin-top:6px;gap:6px}#mwd .bkN{flex:1 1 40%;text-align:center;padding:6px 8px;font-size:13px}#mwd .bkHint{margin:6px 0 2px;font-size:12px;opacity:.85}@media(max-height:620px){#mwd .bkHint{display:none}}#mwd .bkN[aria-pressed=true]{background:#FFC9E6}#mwd #mwCheer{background:#FFE14A}#mwd #mwSongs .bkN{flex:0 0 auto}
 #bWave,#bNap,#bSnd{display:none}
 #side:not(.show):not(.hasOpen){display:none}
 #bCol{position:relative}#bCol .dot{position:absolute;top:6px;right:8px;width:9px;height:9px;border-radius:50%;background:#E5484D}#bCol.pulse{animation:uxp 1s ease-in-out 3}@keyframes uxp{50%{box-shadow:0 0 0 6px rgba(185,166,240,.55)}}
@@ -187,7 +188,7 @@ body.boss #top{display:none}
 <script src="js/tour.js?v=12"></script>
 <script src="js/guide.js?v=4"></script>
 <script src="js/music.js?v=2"></script>
-<script src="js/musicworld.js?v=4"></script>
+<script src="js/musicworld.js?v=8"></script>
 <script src="js/frame.js"></script>
 <script src="js/perf.js?v=1"></script>
 </body></html>
