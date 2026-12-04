@@ -1983,3 +1983,15 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - Explore checklist gains **Find 3 lost bookmarks** (19 main lines now). Found bookmarks are saved and stay gone on later visits.
 **How tested:** phone size: picked up bookmarks by script and by walking, count and stardust right (6/6, no double pay, picking one twice does nothing), after reloading the page only the unfound ones were still visible, library card showed 6/6 and 11/28 stamps, checklist ticked.
 **Not tested:** finding them by eye on a real phone (the glints are small); tapping a ribbon by finger.
+
+## A1: Your own Lumi (avatar)
+
+**Request:** when people enter they should have their own Lumi avatar, and later interact with other people. Decision with the user: **avatar first**; shared rooms (seeing and interacting with other visitors) is a later step that needs a realtime service the user sets up (Supabase Realtime or PartyKit), preset emotes only, no free chat, no accounts. Not built yet.
+**What changed:** new `design/prototype/js/avatar.js`; `Lumi-Island.html` (script, sheet styles, avatar sheet), `js/ux2.js` (v6, the sheet gets the same corner x), `js/discover.js` (v8).
+- **"Make your Lumi" sheet** slides up from the bottom (Lumi stays visible above it, the camera shifts up like the other panels): a **name** (up to 12 characters, letters, numbers and a few marks only), **8 body colours** and **9 accessories** (none, cat ears, bunny ears, bear ears, flower, sprout, unicorn horn, halo, headphones), a **Surprise me** button and **Done**. Lumi changes live as you pick, and says hello by name when you finish.
+- **Saved on the phone only** (nothing is sent anywhere). It first appears once the Welcome card has been answered and things are calm; **Menu > My Lumi** re-opens it any time; it closes with Done, the x, Escape or a tap outside.
+- The colour sits under the wardrobe's body outfits (Frosty, Gingerbread...) and the focus colours. The accessory steps aside while a wardrobe hat, a Book World costume or the concert headphones are on, and returns afterwards.
+- Name, colour and accessory are kept together (`AV`) ready for a shared-rooms version.
+- Explore checklist gains **Make your own Lumi** (20 main lines now).
+**How tested:** phone size, fresh save: the Welcome card showed first and the sheet did not appear on top of it; after "Explore on my own" it slid up about 6 s later; picking pink + bunny ears changed Lumi live above the sheet; the name box strips unsafe characters ("Ada<script>" became "Adascript"); Done saved it; after a reload the pink bunny Lumi and name were back and the sheet did not reappear; Menu > My Lumi opened it and closed the menu; the x closed it; the accessory hid in Music World and came back after. Cat ears, flower and headphones checked close up (cat ears and flower were small, so I made them bigger). Build rebuilt.
+**Not tested:** the sheet with the on-screen keyboard open on a real phone (it may cover the buttons until the keyboard closes); how Lumi's name will appear to other visitors (no shared rooms yet).

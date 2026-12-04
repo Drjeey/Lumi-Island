@@ -160,6 +160,7 @@ body.boss #top{display:none}
 body.menuOpen #dsChip,body.menuOpen #feChip,body.menuOpen #mm{visibility:hidden}
 .xBox{position:relative}.xBox>h2{padding-right:46px}#mwPh .xBox>.mX{top:6px;right:6px}body.dlgOpen #dsChip,body.dlgOpen #feChip,body.dlgOpen #mm{visibility:hidden}
 #menu .p{max-height:100%;overflow-y:auto}.mXw{position:sticky;top:0;height:0;z-index:3;grid-column:1/-1;overflow:visible}.mXw .mX{top:-6px;right:-6px}
+#avD{position:fixed;inset:0;z-index:13;display:flex;align-items:flex-end;justify-content:center;background:rgba(40,30,60,.12)}#avD[hidden]{display:none}#avD .p{width:min(460px,100%);max-height:56vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 34px rgba(60,30,80,.28)}#avD h2{margin:0 0 2px;font-size:18px}#avD h3{margin:10px 0 6px;font-size:14px}#avD .note{margin:0 0 8px;font-size:12px;opacity:.8}.avL{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}#avN{flex:1;min-width:0;border:2px solid #E4DDFA;border-radius:12px;padding:9px 10px;font:600 15px system-ui,sans-serif;color:#3d3431}#avN:focus{outline:none;border-color:#B9A6F0}.avG{display:flex;flex-wrap:wrap;gap:6px}#avC{flex-wrap:nowrap;justify-content:space-between}.avSw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(60,40,30,.25);cursor:pointer;touch-action:manipulation}.avSw.on{box-shadow:0 0 0 3px #7A5FD0}#avA .b{padding:6px 10px;font-size:12.5px}#avA .b.on{background:#CFE2FF;box-shadow:0 0 0 2px #7A5FD0}.avR{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}#avDone{background:#C9F0DA;font-weight:700}
 </style></head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
@@ -228,10 +229,11 @@ body.menuOpen #dsChip,body.menuOpen #feChip,body.menuOpen #mm{visibility:hidden}
 <script src="js/guide.js?v=6"></script>
 <script src="js/music.js?v=2"></script>
 <script src="js/musicworld.js?v=16"></script>
-<script src="js/discover.js?v=7"></script>
+<script src="js/discover.js?v=8"></script>
 <script src="js/feelings.js?v=2"></script>
 <script src="js/books2.js?v=2"></script>
-<script src="js/ux2.js?v=5"></script>
+<script src="js/avatar.js?v=3"></script>
+<script src="js/ux2.js?v=6"></script>
 <script src="js/frame.js?v=2"></script>
 <script src="js/perf.js?v=1"></script>
 </body></html>
