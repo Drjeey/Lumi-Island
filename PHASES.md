@@ -1779,3 +1779,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** the preview pane was hidden so no frames ran; I stepped the show clock by hand and tapped on every beat: 32 of 32 counted, it ended itself, paid 5 stardust once, restored the song chips and saved the best. Found and fixed a score of 33 of 32.
 
 **Not tested:** how the pulse and timing feel under a real finger on a phone, with a real song (the beat window follows the song's bpm, not its actual drums, so a song with a different tempo than listed will feel off), and the button's look on screen.
+
+## L4: launch polish (tall phones, Help mentions the worlds)
+
+**What changed:** (1) On tall, narrow screens (aspect under 0.7) the camera now starts at a steeper angle (`js/explore.js`, once per visit, so dragging still works), which makes the island rounder and fills more of the screen instead of a flat disc with empty sky. (2) The Help panel has a new "Worlds" line pointing to the glowing storybook (Book World) and the glowing speaker (Music World) on the home island (`js/guide.js`).
+
+**How tested:** at 390 x 844 on a fresh save: tilt set to 1.15, island visibly taller and larger on screen, hints and dock unaffected.
+
+**Not tested:** the village and tour views at the new angle on a phone, a real tall phone, the Help line on screen. The link-preview picture (og:image) still needs the final Netlify address.
