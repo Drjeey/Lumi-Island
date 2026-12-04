@@ -2051,3 +2051,10 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **Cause:** two things were moving the camera at once. In Music World (and Book World) the lower panel tells the camera how far to lift Lumi, four times a second. The new Feelings sheet (and the My Lumi and visitor sheets) did the same with a different number. The two kept overwriting each other (76 then 116, over and over), so the picture jumped up and down.
 **What changed:** `js/musicworld.js` (v18) and `js/books.js` (v4): while one of those sheets is open, the world panel stops setting the camera lift. The sheet owns it until it closes, then the panel takes over again.
 **How tested:** phone size, Music World, Feelings open: the lift stayed at one steady value for 4 seconds (before the fix it flipped between two values every few frames), and returned to the normal value after closing. Book World uses the same one-line change but was not opened in the test.
+
+## U5: Walk pad no longer covers Explore and Feelings in Music World
+
+**Request:** the direction keys (walk pad) caused problems on screen in Music World.
+**Cause:** the walk pad sits at the right above the panel, and on shorter screens it landed on top of the Explore and Feelings buttons, which also live at the right edge.
+**What changed:** `Lumi-Island.html` only. In Music World Explore and Feelings move to the left, under the score chips. On short landscape screens there is no room beside the panel, so they hide while the panel is open and come back when you tap Hide.
+**How tested:** normal and landscape sizes in Music World: no overlap with the walk pad; in landscape the buttons were hidden with the panel open and returned after Hide. Not tested on a real phone.
