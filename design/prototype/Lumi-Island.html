@@ -172,7 +172,14 @@ body.boss #top{display:none}
 </div></details></div>
 <div id="dock"><button class="b" id="bWave">Wave</button><button class="b" id="bInt" hidden>Interact</button><button class="b" id="bNap">Nap</button><button class="b" id="bSnd" aria-pressed="false">Sound</button><button class="b" id="bFest">Festival</button><button class="b" id="bTour">Tour</button><button class="b" id="bCol" aria-controls="side">Collection<i id="bColDot" class="dot" hidden></i></button><button class="b" id="bKing" hidden aria-disabled="true"><span id="bKingT">Frost King</span><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="margin-left:4px;vertical-align:-1px"><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M8 1v14M1.5 4.5l13 7M14.5 4.5l-13 7"/></g></svg></button><button class="b" id="bMenu">Menu</button></div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/vendor/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script>/* launch guards: a friendly message if 3D is unavailable, and a tip inside in-app browsers */
+(function(){var ok=false;try{var c=document.createElement("canvas");ok=!!(window.THREE&&(c.getContext("webgl")||c.getContext("experimental-webgl")))}catch(e){}
+ function box(html,css){var d=document.createElement("div");d.style.cssText=css;d.innerHTML=html;document.body.appendChild(d);return d}
+ if(!ok){window.LUMI_NO3D=1;box("<b style=\"font-size:20px\">Lumi Island needs 3D graphics</b><p style=\"max-width:320px\">Your browser could not start 3D (WebGL). Try opening this page in Chrome or Safari, or update your browser.</p>","position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#FFE9D6;color:#3d3431;font:15px/1.4 system-ui,sans-serif");return}
+ var ua=navigator.userAgent||"";if(/Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|LinkedInApp/i.test(ua)&&!sessionStorage.getItem("lumiIab")){window.addEventListener("load",function(){var b=box("<span>Tip: for the smoothest play, tap the menu (&#8943;) and choose Open in browser.</span> <button type=\"button\" style=\"margin-left:8px;border:0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:700\">OK</button>","position:fixed;left:8px;right:8px;top:8px;z-index:30;background:rgba(40,20,70,.92);color:#fff;border-radius:14px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;text-align:center");b.querySelector("button").onclick=function(){sessionStorage.setItem("lumiIab","1");b.remove()}})}
+})();</script>
 <script src="js/core.js"></script>
 <script src="js/stage2.js"></script>
 <script src="js/festival-init.js"></script>

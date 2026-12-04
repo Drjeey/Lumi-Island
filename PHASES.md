@@ -1843,3 +1843,14 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **Not tested:** Take me for the village lines (workshop, window), the focus line, the two bonus lines, desktop layout of the panel, a full run to 14/14 and the 10 stardust bonus. The chip is hidden in the Book World and during the tour, so it cannot be opened from inside the Book World.
 
 **D1 follow-up test:** Take me for the village crossing (walked the bridge and ticked), Santa's Workshop (opened it and ticked), relighting a window (ticked, 1 lit), and the Focus meadow (walked home across the bridge and stood on the meadow; it correctly does not tick until a focus session starts) all work. Bonus lines only show a hint. Finishing the 14 main lines paid the 10-stardust bonus once (stardust 20 to 31 with the last line's 1). Desktop panel layout is fine. After 14/14 the panel now says two optional bonus moments are left. Still untested: actually starting a focus session from the meadow, and the two bonus fights.
+
+## H1: Instagram in-app-browser hardening
+
+**What changed:** `design/prototype/Lumi-Island.html`, new `design/prototype/js/vendor/three.min.js` (Three r128, MIT, 603 KB).
+- Three.js is now **self-hosted** (loaded from `js/vendor/`), with the old CDN as a fallback. The page no longer depends on a third-party CDN being reachable inside Instagram's in-app browser.
+- If the device cannot start WebGL, a friendly overlay explains that Lumi Island needs 3D graphics and suggests opening the link in the phone's browser, instead of a blank page.
+- Inside Instagram / Facebook in-app browsers a small dismissible tip bar says "tap the menu and choose Open in browser" for the smoothest play (shown once per session).
+
+**How tested:** forced no-WebGL copy shows the overlay; forced Instagram user-agent copy shows the tip bar and OK dismisses it; the normal page loads with the local Three.js (r128), canvas present, no tip on desktop. Build rebuilt (91 files, 58.1 MB with music).
+
+**Not tested:** on a real phone inside Instagram (no device available); the one 404 in the console is pre-existing and harmless.
