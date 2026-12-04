@@ -1964,3 +1964,13 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** phone size: the x is present on all six and closes Help, Explore and Feelings; Help closes from the backdrop; the corner buttons hide and return. Build rebuilt.
 **Not tested:** the x on the Workshop and photo booth by tapping (they exist; checked by script), real phone.
 **Left alone:** the Tour's own Pause / Resume, Next, Back and Exit buttons.
+
+## U4: Phone held sideways (landscape) check, and two real bugs fixed
+
+**What I checked (812 x 375):** home island (dock, map, Explore and Feelings buttons), Menu, Feelings, Help.
+**Bugs found and fixed** (`Lumi-Island.html`, `js/ux2.js` v5):
+- **The Menu was taller than the screen** when the phone is sideways (561 px in a 375 px view), so its top half, including the x, Sound and Music, was cut off and could not be reached. The Menu now fits the screen and scrolls inside itself when it needs to.
+- **The corner x scrolled away** with the content in the long panels (Feelings, Help, Explore, Menu), so after scrolling there was no x to tap. The x now stays pinned at the top of each panel while the content scrolls.
+**How tested:** landscape: the Menu is 279 px tall and fits, its x does not move when the menu scrolls, the Close button can be scrolled into view; the Feelings and Help x stay at the top after scrolling the panel; each closes its panel. Portrait Menu looks the same as before. Build rebuilt.
+**Not tested:** real phone, Workshop and photo booth sideways (the photo booth keeps its fixed x).
+**Seen, not changed:** in landscape the island is small because the dock takes about 60 px of 375; acceptable.
