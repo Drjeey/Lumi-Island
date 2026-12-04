@@ -1709,3 +1709,7 @@ The cottage sat at the front edge of the village (local 2.9 on z), which is wher
 **How tested:** `groundOK` returns true at 4.6 and false at 5.2 and 6.2 along the wall's whole arc, and true everywhere on the open side; shelf obstacles are present. Not tested: walking and tapping near the wall by hand, and a tap behind the wall (Lumi should stop in front of it).
 
 **B1 fix, second part (still getting through):** the first fix only closed tap targets. Arrow-key moves, dashes and other hops do not use `groundOK`; they go through `blocked()` in `js/books.js`, which still allowed radius 6.1, and its obstacle push sends Lumi outward once she is past a shelf. `blocked()` now also stops Lumi at radius 4.9 along the wall's arc. Tested by driving the frame loop: repeated arrow-style hops toward the wall in five directions never passed radius 4.9 inside the wall arc (the rest of the island still reaches 6.1). Not tested by hand with a real keyboard, a dash into the wall, or the tour/Book World gate crossings.
+
+## U3 check: tap target sizes (no code change)
+
+Measured in the preview: at 390 px wide the 24 Advent doors are 51 x 44 px, and no dock button, drawer tab or drawer button in the tray is under 44 px in either direction (the "doors under 44 px" note in the UX research came from a measurement taken while the tray was still animating open). At 1024 px the doors are 74 px wide. No change made. Not checked: the tour panel buttons, the Help dialog and the Book World dialog at 390 px, and smaller phones (320 px).
