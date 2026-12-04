@@ -1974,3 +1974,12 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** landscape: the Menu is 279 px tall and fits, its x does not move when the menu scrolls, the Close button can be scrolled into view; the Feelings and Help x stay at the top after scrolling the panel; each closes its panel. Portrait Menu looks the same as before. Build rebuilt.
 **Not tested:** real phone, Workshop and photo booth sideways (the photo booth keeps its fixed x).
 **Seen, not changed:** in landscape the island is small because the dock takes about 60 px of 375; acceptable.
+
+## B3: Lost bookmarks in the Book World
+
+**What changed:** `design/prototype/js/books2.js` (v2), `js/discover.js` (v7).
+- **Six lost bookmarks** (coloured ribbons with a small pulsing glint) are hidden around the library island: by the rug, near the desk, out on the rim. Walk over one, or tap it, to pick it up: sparkles, an excited face, a note ("Found a lost bookmark! 2/6") and 1 stardust each; all six pay 5 more and the librarian cheers.
+- Hazel the librarian mentions how many she has lost when you open her dialog; the **library card** now counts them (card is now out of 28 stamps) and shows "Lost bookmarks found n/6".
+- Explore checklist gains **Find 3 lost bookmarks** (19 main lines now). Found bookmarks are saved and stay gone on later visits.
+**How tested:** phone size: picked up bookmarks by script and by walking, count and stardust right (6/6, no double pay, picking one twice does nothing), after reloading the page only the unfound ones were still visible, library card showed 6/6 and 11/28 stamps, checklist ticked.
+**Not tested:** finding them by eye on a real phone (the glints are small); tapping a ribbon by finger.

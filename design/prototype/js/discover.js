@@ -23,6 +23,7 @@ const DS=[
  {id:'wander',t:'Watch Lumi wander',h:'In Feelings, turn Wander on and watch her explore',ok:()=>WAN.on,go:()=>{feOpen()}},
  {id:'readers',t:'Meet 3 readers in the Book World',h:'Walk up to the readers sitting around the library island',ok:()=>typeof BRS!=='undefined'&&BRS.met.length>=3,go:()=>{BK.in?tag('Walk up to a reader and say hi'):goFor('home',BK_GATE.x+1.2,BK_GATE.z+1.4,bkGate)}},
  {id:'lib',t:'Ask the librarian for a book',h:'In the Book World, tap Librarian and try the quick quiz',ok:()=>typeof BRS!=='undefined'&&!!BRS.quiz,go:()=>{BK.in?brOpen():goFor('home',BK_GATE.x+1.2,BK_GATE.z+1.4,bkGate)}},
+ {id:'bookmarks',t:'Find 3 lost bookmarks',h:'In the Book World, look for small glints on the floor. Ask the librarian',ok:()=>typeof BRS!=='undefined'&&BRS.bm.length>=3,go:()=>{BK.in?tag('Look for small glints on the floor'):goFor('home',BK_GATE.x+1.2,BK_GATE.z+1.4,bkGate)}},
  {id:'santa',t:'Bonus: face Corrupted Santa',h:'A soft fight in the Frozen Village. Lumi cannot lose',bonus:1,ok:()=>SAN.active,go:()=>{tag('Look for the dark gift in the village')}},
  {id:'king',t:'Bonus: meet the Frost King',h:'A big moment in the Frozen Village',bonus:1,ok:()=>KING.active||KING.cine,go:()=>{tag('Look for the ice throne in the village')}}];
 (function(){const r=RAW_SAVE.disc&&typeof RAW_SAVE.disc==='object'?RAW_SAVE.disc:{};SV.disc={};DS.forEach(d=>{if(r[d.id])SV.disc[d.id]=1});SV.dsSeen=!!RAW_SAVE.dsSeen})();
