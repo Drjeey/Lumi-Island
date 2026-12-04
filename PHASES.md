@@ -1942,3 +1942,14 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - **Music World:** when the "Try this" line is showing, the older grey hint under the songs is hidden, so the panel is shorter.
 **How tested:** phone size: dock one row at 64 px with the stage unchanged at 748 px when "Use here" is forced on; "Use here" sits above the dock at the bottom right; chips and map align; Music World panel and walk pad do not overlap the dock or the chips. Build rebuilt.
 **Not tested:** real phone (notch spacing), landscape phone with the floating buttons, the Frost King floating button.
+
+## U2: Menu closes with a Close button and an x (no more "Resume")
+
+**Problem (from the user):** "Resume" in the Menu was confusing.
+**What changed:** `Lumi-Island.html`, `js/ux2.js` (v3).
+- The "Resume" button is now **Close** and sits at the bottom of the Menu; there is also an **x** in the top-right corner of the Menu panel.
+- The Menu also closes by tapping outside the panel, or Escape (as before).
+- While the Menu is open the map, Explore and Feelings buttons are hidden so nothing sits on top of the x.
+(The Tour's own Pause / Resume button is a different thing and is unchanged.)
+**How tested:** phone size: the x, the Close button and a tap on the dark backdrop each close the menu; tapping inside the panel keeps it open; the corner buttons hide while it is open and come back after. Build rebuilt.
+**Not tested:** real phone.

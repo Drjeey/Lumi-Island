@@ -156,6 +156,8 @@ body.boss #top{display:none}
 #dsChip{top:calc(84px + var(--sat))}#feChip{top:calc(130px + var(--sat))}
 @media(max-width:560px){#top{padding-top:calc(12px + var(--sat))}}
 #mwd:has(#mwTry:not([hidden])) .bkHint{display:none}
+#menu .p{position:relative}#menu h2{padding-right:44px}.mX{position:absolute;right:10px;top:10px;width:40px;height:40px;border:0;border-radius:50%;background:#F2EEFF;font-size:24px;line-height:1;color:#3d3431;cursor:pointer;touch-action:manipulation}.mX:hover{background:#E4DDFA}#mResume{background:#EDE7FF;font-weight:700}
+body.menuOpen #dsChip,body.menuOpen #feChip,body.menuOpen #mm{visibility:hidden}
 </style></head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
@@ -165,7 +167,7 @@ body.boss #top{display:none}
 <div id="boss" hidden><div class="bn">Frost King</div><div class="bm"><i id="bFill"></i></div><div id="bPh"></div></div>
 <div id="toll"></div><div id="card" aria-live="polite"></div>
 <div id="tag" role="status"></div>
-<div id="menu" hidden><div class="p" role="dialog" aria-label="Menu"><h2>Menu</h2><button class="b" id="mResume">Resume</button><button class="b" id="mSnd" aria-pressed="false">Sound: off</button><button class="b" id="mView">Reset view</button><button class="b" id="mCenter">Recentre on Lumi</button><button class="b" id="mWave">Wave hello</button><button class="b" id="mNap">Take a nap</button><button class="b" id="mHelp">Help and controls</button><button class="b" id="mCrown" hidden aria-pressed="false">Frost Crown: off</button><button class="b" id="mTrail" hidden aria-pressed="false">Aurora trail: off</button></div></div>
+<div id="menu" hidden><div class="p" role="dialog" aria-label="Menu"><h2>Menu</h2><button type="button" class="mX" id="mX" aria-label="Close menu">&times;</button><button class="b" id="mSnd" aria-pressed="false">Sound: off</button><button class="b" id="mView">Reset view</button><button class="b" id="mCenter">Recentre on Lumi</button><button class="b" id="mWave">Wave hello</button><button class="b" id="mNap">Take a nap</button><button class="b" id="mHelp">Help and controls</button><button class="b" id="mCrown" hidden aria-pressed="false">Frost Crown: off</button><button class="b" id="mTrail" hidden aria-pressed="false">Aurora trail: off</button><button class="b" id="mResume">Close</button></div></div>
 </div>
 <div id="wsh" hidden><div class="p" role="dialog" aria-label="Santa's Workshop"><h2>Santa's Workshop</h2><div id="wsToy"></div><div id="wsTrack"><div id="wsZn"></div><div id="wsMk"></div></div><div id="wsDots"></div><div id="wsNote" class="note"></div><button class="b" id="wsWrap">Wrap!</button><div id="wsInfo" class="note"></div><button class="b" id="wsClose">Close</button></div></div>
 <div id="side"><details id="foc"><summary>Focus</summary><div class="in"><h3>Focus meadow</h3>
@@ -227,7 +229,7 @@ body.boss #top{display:none}
 <script src="js/discover.js?v=6"></script>
 <script src="js/feelings.js?v=2"></script>
 <script src="js/books2.js?v=1"></script>
-<script src="js/ux2.js?v=1"></script>
+<script src="js/ux2.js?v=3"></script>
 <script src="js/frame.js?v=2"></script>
 <script src="js/perf.js?v=1"></script>
 </body></html>
