@@ -2012,3 +2012,9 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 - **Off for everyone by default.** It runs only with `?robots=5` on the address, or `roomsDebug.start(n)`. The public build shows no fake people.
 **How tested:** phone size with `?robots=5`: five visitors joined in Music World, the sheet opened and fitted above the dock, a high-five walked a robot over, burst stars and paid 1 stardust once; bad messages (empty, out-of-range indices, text where a number belongs, a bad id, an unknown type) were all rejected and a far-off position was pulled back inside the floor; leaving Music World removed every visitor; without `?robots` nothing appears. No console errors.
 **Not tested:** frame rate with 8 visitors on a real phone; a real network (S1).
+
+## F3: Look-around buttons in Music World
+
+**Request:** the Look around buttons (Wide, Close-up, From above, Left side, Right side) did nothing in Music World.
+**What changed:** `js/feelings.js` (v3). In Music World the buttons now drive the concert camera: Close-up uses the concert close view, the others use the wide view with a raised, left or right angle. On the islands they behave as before.
+**How tested:** in Music World each button moved the camera to the expected angle and the "View:" label showed. Not tested on a real phone.
