@@ -1827,3 +1827,5 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **Audio:** none, on purpose. Add a track from Instagram's own music library when you post (that avoids copyright flags on the Reel); the shots are cut to roughly 124 bpm.
 
 **Not done:** Book World and the tour clips are not in it; the video file is git-ignored (not in the repo); the Reel has not been watched on a phone.
+
+**R1 update (Story version):** the end card is removed, since it will be an Instagram Story (a link sticker is added in the app instead of "link in bio"). The video is now 25 s (home, village, Music World), and the captions sit lower (about 17 percent down the frame) so the Story profile bar does not cover them.
