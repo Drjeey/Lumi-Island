@@ -10,8 +10,7 @@ if os.path.isdir(out):
 os.makedirs(out)
 import re
 html = open(os.path.join(root, 'Lumi-Island.html'), encoding='utf-8').read()
-html = re.sub(r'<link rel="stylesheet" href="_ds/[^"]*">
-?', '', html)  # design-tool stylesheet that does not exist outside Claude Design
+html = re.sub(r'<link rel="stylesheet" href="_ds/[^"]*">' + chr(10) + '?', '', html)  # design-tool stylesheet that does not exist outside Claude Design
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(html)
 shutil.copytree(os.path.join(root, 'js'), os.path.join(out, 'js'))
 shutil.copytree(os.path.join(root, 'assets'), os.path.join(out, 'assets'), ignore=shutil.ignore_patterns('raw'))
