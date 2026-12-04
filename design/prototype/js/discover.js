@@ -31,7 +31,7 @@ const dsEl=document.createElement('div');dsEl.id='dsP';dsEl.hidden=true;dsEl.set
 dsEl.innerHTML='<div class="p"><h2>Discover Lumi Island</h2><p id="dsSum"></p><div class="dsBar"><i id="dsFill"></i></div><div id="dsList"></div><div class="dsRow"><button type="button" class="b" id="dsNextB">Take me to the next one</button><button type="button" class="b" id="dsX">Close</button></div></div>';document.body.appendChild(dsEl);
 const dsEsc=s=>String(s).replace(/</g,'&lt;');
 function dsRender(){const n=dsDone(),m=DS.length,nx=dsNext();dsChip.textContent='Explore '+dsMainDone()+'/'+dsMain().length;dsChip.classList.toggle('new',!SV.dsSeen);
- $('#dsSum').textContent=nx?'Tap Take me and Lumi walks you there. Things tick themselves when you do them.':'You found everything. Wonderful!';
+ $('#dsSum').textContent=!nx?'You found everything. Wonderful!':dsMainDone()===dsMain().length?'You found everything on the list! Two optional bonus moments are left.':'Tap Take me and Lumi walks you there. Things tick themselves when you do them.';
  $('#dsFill').style.width=Math.round(n/m*100)+'%';
  $('#dsList').innerHTML=DS.map((d,i)=>{const done=!!SV.disc[d.id],isN=nx&&nx.id===d.id;return'<div class="dsR'+(done?' done':'')+(isN?' next':'')+'"><span class="dsK" aria-hidden="true">'+(done?'✓':(d.bonus?'★':'○'))+'</span><div><b>'+dsEsc(d.t)+'</b><small>'+(isN?'<em>Next up</em> · ':'')+dsEsc(d.h)+'</small></div>'+(done?'<span class="dsOk">Done</span>':'<button type="button" class="b" data-i="'+i+'">Take me</button>')+'</div>'}).join('');
  $('#dsList').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>dsGo(DS[+b.dataset.i]));
