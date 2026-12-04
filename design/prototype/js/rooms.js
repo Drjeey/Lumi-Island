@@ -111,8 +111,8 @@ function srStep(dt){SR.bub.forEach(b=>{if(b.sp.visible&&T>b.until)b.sp.visible=f
  if(SR.tr&&SR.tr.real){if(t>SR.ts+8&&SR.tr.ready){SR.ts=t;srOut({t:'move',x:+mx.toFixed(1),z:+mz.toFixed(1)})}[...SR.peers.values()].forEach(p=>{if(t-p.seen>25)srLeavePeer(p.id)})}
  const k=1-Math.exp(-dt*7);SR.peers.forEach(p=>{const dx=p.tx-p.x,dz=p.tz-p.z,moving=t<p.mv||Math.hypot(dx,dz)>.08;p.x+=dx*k;p.z+=dz*k;const g=p.ch.g;g.position.x=p.x;g.position.z=p.z;
   let ty=Math.atan2(-p.x*.25,-(p.z-6));if(moving&&Math.hypot(dx,dz)>.2)ty=Math.atan2(dx,dz);let dy=ty-p.yaw;dy-=Math.round(dy/(PI*2))*PI*2;p.yaw+=dy*Math.min(1,dt*6);g.rotation.y=p.yaw;
-  let y=0,rz=0;if(!RM){if(p.dance){y=Math.abs(Math.sin(t*6+p.ph))*.28;rz=Math.sin(t*6+p.ph)*.1}else if(moving)y=Math.abs(Math.sin(t*9+p.ph))*.1;else p.ch.body.scale.y=.56*(1+Math.sin(t*1.5+p.ph)*.03)}
-  g.position.y=y;g.rotation.z=rz;const wv=t-p.waveT<1.3,hh=p.dance?.75:.45;p.ch.hands.forEach((h,i)=>{h.position.y=(i===1&&wv)?.8+Math.sin(t*14)*.1:(p.dance&&!RM?hh+Math.sin(t*6+i)*.2:.45)});
+  let y=0,rz=0,o=null;if(!RM){if(p.dance){if(!p.hs){p.hs=0;for(const c of p.id)p.hs+=c.charCodeAt(0)}o=dmEval(DM_NAMES[(p.hs+Math.floor(MW.q/8))%DM_NAMES.length],MW.q,t);y=(o.y||0)+.04;rz=o.rz||0}else if(moving)y=Math.abs(Math.sin(t*9+p.ph))*.1;else p.ch.body.scale.y=.56*(1+Math.sin(t*1.5+p.ph)*.03)}
+  g.position.y=y;g.rotation.z=rz;if(o){g.position.x+=o.x||0;g.rotation.y+=o.ry||0}const wv=t-p.waveT<1.3;p.ch.hands.forEach((h,i)=>{h.position.y=(i===1&&wv)?.8+Math.sin(t*14)*.1:(o?.45+((i?o.hr:o.hl)||0):.45)});
   p.tag.visible=!SR.mute.has(p.id)&&Math.hypot(p.x-mx,p.z-mz)<14})}
 /* --- robot visitors: a stand-in for a real service --- */
 function srRobots(n){const bots=[],rnd=a=>Math.floor(Math.random()*a),pick=a=>a[rnd(a.length)];let me={x:0,z:6,t:0},nextChurn=T+20,spawned=0,joinQ=[],joinT=T+.5;

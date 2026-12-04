@@ -2058,3 +2058,14 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **Cause:** the walk pad sits at the right above the panel, and on shorter screens it landed on top of the Explore and Feelings buttons, which also live at the right edge.
 **What changed:** `Lumi-Island.html` only. In Music World Explore and Feelings move to the left, under the score chips. On short landscape screens there is no room beside the panel, so they hide while the panel is open and come back when you tap Hide.
 **How tested:** normal and landscape sizes in Music World: no overlap with the walk pad; in landscape the buttons were hidden with the panel open and returned after Hide. Not tested on a real phone.
+
+## D1: More dance moves and reactions to the music
+
+**Request:** the characters need a variety of reactions to the music and different dance moves.
+**What changed:** new `design/prototype/js/dancemoves.js`; `js/rooms.js` (v3, visitors use the same moves); `Lumi-Island.html` (script tag).
+- **Ten extra moves** on top of each dancer's own style: shuffle, twirl, headbang, disco point, wiggle, clap, slide, kick, flex and cheer. Each dancer switches move every 8 beats and no two are on the same one, so the floor keeps changing; changes blend smoothly.
+- **Everyone together:** every 4th phrase, the whole crowd does the same jump with hands up.
+- **Reactions:** small hearts, stars and sparkles float up from dancers now and then on the bars; when you change song they all hop and cheer one after another; with real music playing, hard hits make some of them react.
+- **Friends clap along** when Lumi dances close to them. The dance circle and reduced motion are left as they were.
+- **Robot and real visitors** dance with the same moves (each person gets their own sequence).
+**How tested:** over 20 seconds in Music World all ten moves plus the clap and the group cheer showed up on different dancers, the reaction hearts and stars appeared, positions stayed valid and there were no new console errors. Visitors' dances ran with 4 robots. Not tested: frame rate on a real phone, and how each move reads close up on the small screen.
