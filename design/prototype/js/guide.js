@@ -51,7 +51,7 @@ const UX_HINTS=[
 {id:'menu',  ok:()=>UX.moved&&UX.t>95,msg:()=>'The Menu has Help, sound, nap and more.'}];
 /* contextual Interact: only when something is within reach */
 function uxCanInteract(){if(S.loc==='bridge'||S.menu)return false;if(FS.mode==='focus'||FS.mode==='break')return false;
-if(S.loc==='books')return false;
+if(S.loc==='books'||S.loc==='concert')return false;
 const near=fTargets().some(a=>a.loc===S.loc&&Math.hypot(a.p.x-S.x,a.p.z-S.z)<(S.loc==='village'?4:3.2));if(near)return true;
 if(S.loc!=='home')return false;if(Math.hypot(S.x-MC.x,S.z-MC.z)<2.4)return true;return trees.some(t=>Math.hypot(t.x-S.x,t.z-S.z)<2.2)}
 /* per-frame */

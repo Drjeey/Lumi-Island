@@ -23,7 +23,8 @@ const DAILY_POOL=[
 {id:'wrap',ev:'wrap',n:5,t:'Wrap 5 presents in the Workshop',h:'Tap the cottage in the village'},
 {id:'wood',ev:'wood',n:2,t:'Find 2 Winter Wood secrets',h:'The snowy grove on the east of the home island'},
 {id:'window',ev:'window',n:1,t:'Relight a window',h:'Tap a dim window in the village'},
-{id:'book',ev:'book',n:1,t:'Read a novel in the Book World',h:'Tap the glowing storybook on the home island'}];
+{id:'book',ev:'book',n:1,t:'Read a novel in the Book World',h:'Tap the glowing storybook on the home island'},
+{id:'concert',ev:'concert',n:1,t:'Join the concert in Music World',h:'Tap the glowing speaker on the home island'}];
 const ADV_WEEK={ev:'settled',n:10,t:'Settle 10 creatures this week',reward:15};
 function advHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function advPick(key){const allow=DAILY_POOL.map((q,i)=>i).filter(i=>!DAILY_POOL[i].need||standHas(DAILY_POOL[i].need));let h=advHash(key);const ids=[];while(ids.length<3){h=(Math.imul(h,1664525)+1013904223)>>>0;const i=allow[(h>>>8)%allow.length];if(!ids.includes(i))ids.push(i)}return ids}
