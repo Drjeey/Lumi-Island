@@ -1913,3 +1913,9 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - Look angles and Wander are not available inside Music World (it has its own View button); the panel says so.
 **How tested:** phone size: button visible in the concert, panel opened, Wink applied while dancing floor was live, closed cleanly; prompt count now /9. Build rebuilt.
 **Not tested:** real phone; re-upload to Netlify to publish.
+
+## V5: Phone check of Book World and the Frozen Village
+
+**What changed:** nothing in the code; a test pass after the Music World walking problem.
+**How tested (phone size):** Book World: the whole round island is visible above a small panel (97 px tall), so every shelf can be tapped and Lumi can walk anywhere; no walk pad needed. Home island: the dock wraps to two rows when the "Use here" button appears (Menu drops to the second row), which is fine. The village walk could not be watched this time because the test browser pauses animation while its pane is hidden; the village crossing was tested earlier (D1 follow-up).
+**Not tested:** the village on a real phone.
