@@ -1930,3 +1930,15 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 - Panel header now also shows readers met (n/5); the hint points at the new things. Explore checklist gains **Meet 3 readers in the Book World** and **Ask the librarian for a book**. Progress is saved.
 **How tested:** phone size: readers and desk show with their books and bubbles; meeting a reader gave the right face and counts (header 2/5 met); a reader nearby is also met automatically when Lumi walks close (after a 2.5 s grace on entering); the librarian quiz ran through all three questions to a result, paid once, and Take me there closed the dialog; shelf browsing and the library card showed correct counts; reading "The Lantern Dragon" made the readers react per beat and cheer at the end. Two bugs found on the way: a name clash with an existing constant (renamed), and Lumi auto-meeting the reader right in front of her the moment she entered (now waits 2.5 s). No console errors. Build rebuilt.
 **Not tested:** tapping each reader and the desk by finger on a real phone; the dialog on a small landscape phone; the 22-stamp card to completion.
+
+## U1: Mobile navigation and clutter pass
+
+**What changed:** `design/prototype/Lumi-Island.html` (CSS), new `js/ux2.js`.
+- **Bottom dock stays one row on phones.** Before, the "Use here" button (and the Frost King button) made the dock wrap to two rows, which shrank the 3D stage and made the picture jump every time. Now those two float just above the dock as bigger buttons (bottom right and bottom left), and the stage height never changes.
+- **"Frozen Village" shows as "Village"** on narrow screens, where it used to be cut off ("Frozen Vi...").
+- **Dock buttons** are at least 44 px tall.
+- **Top-right column** is tidier: the Explore and Feelings buttons are the same width and height (38 px), lined up under the map, instead of two different-sized pills.
+- **Notch-safe:** top items now leave room for the phone's top safe area.
+- **Music World:** when the "Try this" line is showing, the older grey hint under the songs is hidden, so the panel is shorter.
+**How tested:** phone size: dock one row at 64 px with the stage unchanged at 748 px when "Use here" is forced on; "Use here" sits above the dock at the bottom right; chips and map align; Music World panel and walk pad do not overlap the dock or the chips. Build rebuilt.
+**Not tested:** real phone (notch spacing), landscape phone with the floating buttons, the Frost King floating button.

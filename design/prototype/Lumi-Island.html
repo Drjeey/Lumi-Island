@@ -118,7 +118,8 @@ body.touring #dock .b:not(#bMenu){display:none!important}
 .stR{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #EFE8F3}.stR small{display:block;font-size:11px;color:#6b5f59;font-weight:500}.stBuy{min-width:56px;background:#FFE9A8}.stBuy[aria-disabled=true]{opacity:.5}.stOk{font-size:11px;font-weight:700;color:#2f7a52}
 .q{display:grid;gap:4px}.qh{display:flex;justify-content:space-between;gap:8px;font-weight:600}.q small{color:#6b5f59;font-size:11px}
 #qOver{font-weight:700}
-@media(max-width:560px){#dock{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* U1: the dock stays one row on phones; contextual buttons float above it so the stage never changes height */
+@media(max-width:560px){#dock{gap:6px;padding-left:8px;padding-right:8px}#dock .b{padding:10px 2px;font-size:12.5px;min-height:44px}#bInt:not([hidden]),#bKing:not([hidden]){position:fixed;z-index:6;bottom:calc(var(--dockH,68px) + 12px);box-shadow:0 6px 18px rgba(60,40,30,.28);padding:12px 20px;font-size:15px;min-height:46px}#bInt:not([hidden]){right:14px}#bKing:not([hidden]){left:14px}}
 #side summary{padding:0 12px;font-size:11px;letter-spacing:.05em;justify-content:space-between;gap:8px;list-style:none}
 #side summary::-webkit-details-marker{display:none}
 .x{display:none;min-height:44px;min-width:72px;text-align:center;background:#FFD9C4;padding:6px 12px}
@@ -148,6 +149,13 @@ body.boss #top{display:none}
 #feP{position:fixed;inset:0;z-index:13;display:flex;align-items:center;justify-content:center;background:rgba(40,30,60,.35)}#feP[hidden]{display:none}#feP .p{width:min(440px,calc(100% - 24px));max-height:calc(100% - 80px);overflow:auto;background:#fff;border-radius:20px;padding:16px;box-shadow:0 12px 40px rgba(60,30,80,.3)}#feP h2{margin:0 0 4px;font-size:18px}#feP h3{margin:12px 0 6px;font-size:14px}#feP .feG{display:flex;flex-wrap:wrap;gap:6px}#feP .feG .b,#feX{padding:7px 12px;font-size:13px}#feP .note{margin:4px 0 8px;font-size:12px;opacity:.8}#feX{margin-top:10px;width:100%}#feW[aria-pressed=true]{background:#C9F0DA}
 #feChip.tryP{outline:3px solid #FFC93C;outline-offset:1px}
 #brD{position:fixed;inset:0;z-index:13;display:flex;align-items:center;justify-content:center;background:rgba(40,30,60,.35)}#brD[hidden]{display:none}#brD .p{width:min(420px,calc(100% - 24px));max-height:calc(100% - 80px);overflow:auto;background:#FFF9F0;border-radius:20px;padding:16px;box-shadow:0 12px 40px rgba(60,30,80,.3)}#brD h2{margin:0 0 6px;font-size:18px}#brSay{margin:0 0 10px;line-height:1.45}#brD .brG{display:flex;flex-direction:column;gap:8px}#brD .b{padding:9px 12px;font-size:14px;text-align:center}#brX{margin-top:10px;width:100%}#brD .brCard{display:grid;gap:4px;margin:6px 0 10px;font-size:14px}
+/* U1: calmer top-right column, bigger touch targets, notch-safe offsets */
+:root{--sat:env(safe-area-inset-top,0px)}
+#mm{top:calc(12px + var(--sat))}#top{padding-top:calc(14px + var(--sat))}
+#dsChip,#feChip{width:96px;min-height:38px;padding:8px 6px;text-align:center;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+#dsChip{top:calc(84px + var(--sat))}#feChip{top:calc(130px + var(--sat))}
+@media(max-width:560px){#top{padding-top:calc(12px + var(--sat))}}
+#mwd:has(#mwTry:not([hidden])) .bkHint{display:none}
 </style></head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
@@ -219,6 +227,7 @@ body.boss #top{display:none}
 <script src="js/discover.js?v=6"></script>
 <script src="js/feelings.js?v=2"></script>
 <script src="js/books2.js?v=1"></script>
+<script src="js/ux2.js?v=1"></script>
 <script src="js/frame.js?v=2"></script>
 <script src="js/perf.js?v=1"></script>
 </body></html>
