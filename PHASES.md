@@ -1858,3 +1858,10 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 ## L6: Story text matches the Story format
 
 `design/launch/instagram-caption.md` now says "tap the link sticker" instead of "link in bio", with a short posting note (Link sticker, music from Instagram's library, Open in browser tip). Checked that the songs only download when someone presses play, so the 58 MB build does not cost visitors on mobile data until they pick a song. Nothing is posted or uploaded.
+
+## V1: Tablet and desktop layout check
+
+**What changed:** nothing in the code; this was a test pass (earlier phases were only checked at phone size).
+**How tested:** tablet 768 x 1024: home island fills the screen, buttons sit at the bottom, the Explore panel is centred and scrolls; Music World shows the stage, crowd and the tools panel fully (tools row scrolls sideways). Desktop 1280 x 800: Music World and tools panel centred, nothing overlaps or is cut off.
+**Note:** the tools panel stays about 530 px wide on big screens, so the last tool (Music) is reached by scrolling the row. Fine, but it could be widened later.
+**Not tested:** real devices, landscape phone.
