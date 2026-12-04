@@ -1797,3 +1797,17 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **Decision for you:** publishing these recordings on a public Netlify site and a LinkedIn post is a copyright risk (takedown, or worse for the account). Options: launch without the music chips (the built-in songs remain), use songs you have a licence for, or ask the artists. Nothing is published.
 
 **Update (M5): you chose to include the songs.** `python tools/build_site.py --with-music` builds `design/netlify-site` with all seven recordings (about 58 MB, still fine for Netlify Drop). The plain build still leaves them out. The audio stays git-ignored. Risk acknowledged: takedown or account action if a rights holder objects.
+
+## M6: Music World close-ups, crowd, dance circle and photo booth
+
+**What changed (`js/musicworld.js`, small edits in `Lumi-Island.html` and `js/festival.js`):**
+- **Camera views** (a "View" button cycles them): Wide (as before, still draggable), Follow (behind Lumi, close), Face to face (camera in front of Lumi with the dance floor behind), Close-up (Lumi with the nearest friend), Orbit (slow circle round the show) and Cinematic (auto cuts every two bars between orbit, a DJ close-up, a low crowd view, Lumi's face, a friend close-up and a top-down view of the floor).
+- **Packed crowd:** about 166 little people (bodies, heads in different skin tones, arms) stand around the edge, bobbing and waving in time. They are three instanced meshes, so about 3 extra draw calls. Lumi's walking area is now a smaller circle (radius 9) so she never walks through them.
+- **Chatter:** three speech bubbles pop up over random friends ("Love this one!", "Come to the circle!", "Photo time?" and so on).
+- **Dance:** a "Dance" button runs a six-move routine on every beat (cheer, clap, wave, arms out, reach, spin) for Lumi. A "Circle" button walks Lumi to the middle and the twelve friends form a ring round her, turning slowly and jumping together (the Dance routine switches on with it).
+- **Photo booth:** "Photo" does a close-up with the nearest friend, then shows the picture in four designed frames: Neon, Sunset (purple duotone with zigzag border), Comic (halftone dots and a speech bubble) and Polaroid. "Save picture" downloads a 840 x 1120 PNG. First photo pays 1 stardust once.
+- The panel got shorter: Cheer, Jam, View, Dance, Circle, Photo and Music sit in one scrolling row; Pause and Leave are in the title row.
+
+**How tested:** desktop 800 x 536 and phone 390 x 800: every view rendered (orbit, follow, close-up, cinematic cuts), the circle formed with Lumi in the middle, all four photo frames drew correctly from a live capture, no console errors beyond the known 404. About 315 to 330 draw calls inside.
+
+**Not tested:** real taps on a phone, the Save download in the browser, long runs for speed on a slow phone, how the cinematic cuts feel in real time (they were stepped by hand), face-to-face and top-down views by screenshot. The friend in the caption is the nearest one, which in a circle may not be the one in the middle of the frame. The pictures are inspired by your references only in style (purple duotone, neon, comic), no characters or art are copied.

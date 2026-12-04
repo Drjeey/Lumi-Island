@@ -80,6 +80,9 @@ input[type=range]{width:100%;min-height:44px;accent-color:#B9A6F0}
 #mwd{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(560px,calc(100% - 24px));z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-radius:20px;box-shadow:0 10px 30px rgba(60,30,80,.25);padding:10px 14px;font-size:14px;color:#3d3431}#mwd[hidden]{display:none}
 #bkd .bkHd{display:flex;align-items:center;gap:10px}#bkd .bkHd b{flex:1;font-size:15px}#bkd .bkHd .b,#bkd .bkRow .b{text-align:center;padding:6px 12px;font-size:13px}#bkd .bkHint{margin:6px 0 8px;line-height:1.4}#bkd .bkRow{display:flex;flex-wrap:wrap;gap:8px}#bkd .bkN{flex:1 1 200px;text-align:left}#bkd .bkN small{display:block;font-weight:500;opacity:.7}
 #mwd .bkHd{display:flex;align-items:center;gap:10px}#mwd .bkHd b{flex:1;font-size:15px}#mwd .bkHd .b,#mwd .bkRow .b{text-align:center;padding:6px 12px;font-size:13px}#mwd .bkHint{margin:6px 0 8px;line-height:1.4}#mwd .bkRow{display:flex;flex-wrap:wrap;gap:8px}#mwd .bkN{flex:1 1 200px;text-align:left}#mwd .bkN small{display:block;font-weight:500;opacity:.7}
+#mwd .bkHd{flex-wrap:nowrap!important}#mwd .bkHd b{flex:1 1 auto!important}#mwd .bkHd .b{flex:0 0 auto!important;padding:6px 14px!important}
+#mwd .bkRow#mwTools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:6px 0 2px}#mwd #mwTools .bkN{flex:0 0 auto;white-space:nowrap}#mwd #mwTools .bkN[aria-pressed=true]{background:#CFE9FF}
+#mwPh{position:fixed;inset:0;z-index:40;background:rgba(20,10,40,.82);display:flex;align-items:center;justify-content:center;padding:12px}#mwPh[hidden]{display:none}#mwPh .mwPhBox{display:flex;flex-direction:column;align-items:center;gap:10px;max-height:100%}#mwPhC{max-height:68vh;max-width:92vw;width:auto;height:auto;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#mwPh .mwPhRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#mwPh .b[aria-pressed=true]{background:#FFC9E6}
 #mwd .bkRow#mwSongs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px}#mwd #mwSongs .bkN{flex:0 0 auto;white-space:nowrap;min-width:92px}
 #bkd #bkCap{margin:8px 0 10px;font-size:15px;line-height:1.45}#bkd .bar{height:5px;margin-top:6px}
 #mwd #bkCap{margin:8px 0 10px;font-size:15px;line-height:1.45}#mwd .bar{height:5px;margin-top:6px}
@@ -166,7 +169,7 @@ body.boss #top{display:none}
 <script src="js/stage2.js"></script>
 <script src="js/festival-init.js"></script>
 <script src="js/fx.js"></script>
-<script src="js/festival.js?v=3"></script>
+<script src="js/festival.js?v=4"></script>
 <script src="js/creatures.js"></script>
 <script src="js/abilities.js"></script>
 <script src="js/feel.js"></script>
@@ -188,7 +191,7 @@ body.boss #top{display:none}
 <script src="js/tour.js?v=12"></script>
 <script src="js/guide.js?v=5"></script>
 <script src="js/music.js?v=2"></script>
-<script src="js/musicworld.js?v=10"></script>
+<script src="js/musicworld.js?v=13"></script>
 <script src="js/frame.js"></script>
 <script src="js/perf.js?v=1"></script>
 </body></html>
