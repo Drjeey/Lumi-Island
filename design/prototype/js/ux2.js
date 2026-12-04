@@ -9,3 +9,9 @@
 /* the Menu closes with the x, the Close button, Escape, or a tap outside it */
 $('#mX').onclick=()=>menu(false);$('#menu').addEventListener('click',e=>{if(e.target===$('#menu'))menu(false)});
 const _menuU=menu;menu=function(v){_menuU(v);document.body.classList.toggle('menuOpen',!!v)};
+
+/* every dialog gets the same corner x (it presses that dialog's own Close button); Help also closes with a tap outside it;
+   while any dialog is open the corner buttons are hidden so nothing sits on top of it */
+(function(){const MAP=[['#uxHelp','.p','#uxhClose',1],['#dsP','.p','#dsX',0],['#feP','.p','#feX',0],['#brD','.p','#brX',0],['#wsh','.p','#wsClose',0],['#mwPh','.mwPhBox','#mwPhX',0]],els=[$('#menu')];
+ MAP.forEach(m=>{const el=$(m[0]);if(!el)return;const box=el.querySelector(m[1]),cl=$(m[2]);if(!box||!cl)return;els.push(el);box.classList.add('xBox');const x=document.createElement('button');x.type='button';x.className='mX';x.setAttribute('aria-label','Close');x.innerHTML='&times;';x.onclick=()=>cl.click();box.prepend(x);if(m[3])el.addEventListener('click',e=>{if(e.target===el)cl.click()})});
+ const upd=()=>document.body.classList.toggle('dlgOpen',els.some(e=>e&&!e.hidden));const mo=new MutationObserver(upd);els.forEach(e=>e&&mo.observe(e,{attributes:true,attributeFilter:['hidden']}));upd()})();

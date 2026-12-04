@@ -1953,3 +1953,14 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 (The Tour's own Pause / Resume button is a different thing and is unchanged.)
 **How tested:** phone size: the x, the Close button and a tap on the dark backdrop each close the menu; tapping inside the panel keeps it open; the corner buttons hide while it is open and come back after. Build rebuilt.
 **Not tested:** real phone.
+
+## U3: Close controls checked on every panel
+
+**What I checked (phone size):** Menu (fixed in U2), Help (had a Close button only), Collection and its sections (each has a Close button), Tour (intro has "Not now", running tour has Exit), Santa's Workshop (Close), Explore, Feelings, Librarian (each has Close), photo booth (Close).
+**What changed:** `js/ux2.js` (v4), `Lumi-Island.html` (CSS).
+- Help, Explore, Feelings, Librarian, Santa's Workshop and the photo booth now also have the same round **x in the top-right corner** as the Menu (it presses that panel's own Close button, so nothing else changes).
+- **Help also closes by tapping outside it.** Explore, Feelings and the Librarian already did; the Workshop (a mini-game) and photo booth deliberately do not, so a stray tap cannot lose progress.
+- While any panel is open, the map, Explore and Feelings buttons are hidden so they never sit on top of a panel.
+**How tested:** phone size: the x is present on all six and closes Help, Explore and Feelings; Help closes from the backdrop; the corner buttons hide and return. Build rebuilt.
+**Not tested:** the x on the Workshop and photo booth by tapping (they exist; checked by script), real phone.
+**Left alone:** the Tour's own Pause / Resume, Next, Back and Exit buttons.
