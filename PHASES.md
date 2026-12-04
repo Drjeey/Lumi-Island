@@ -1865,3 +1865,12 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** tablet 768 x 1024: home island fills the screen, buttons sit at the bottom, the Explore panel is centred and scrolls; Music World shows the stage, crowd and the tools panel fully (tools row scrolls sideways). Desktop 1280 x 800: Music World and tools panel centred, nothing overlaps or is cut off.
 **Note:** the tools panel stays about 530 px wide on big screens, so the last tool (Music) is reached by scrolling the row. Fine, but it could be widened later.
 **Not tested:** real devices, landscape phone.
+
+## V2: Wider concert panel and landscape phone
+
+**What changed:** `design/prototype/Lumi-Island.html` (CSS only).
+- The Music World panel is now up to 720 px wide (was 560), so all seven tools show without sideways scrolling on tablet and desktop.
+- On short screens (height under 450 px, a phone held sideways) the panel is slimmer: smaller padding and buttons, and the caption line is hidden.
+
+**How tested:** 812 x 375 landscape: panel went from 178 px to 154 px tall and the stage is visible above it; all tools in one row. Build rebuilt (with music).
+**Not tested:** real phone. In landscape the stage is still small because the panel takes about 40 percent of the height; a side-docked panel would be the next improvement.
