@@ -19,8 +19,8 @@ const MW_BUILT=[
  {n:'Sunset Funk',tag:'Warm groove for walking',bpm:98,theme:'cw3',cols:MW_PAL[2],sky:MW_SKY[2]},
  {n:'Starlight Slow Dance',tag:'Gentle and glowing',bpm:76,theme:'cw4',cols:MW_PAL[3],sky:MW_SKY[3]}];
 const MW={in:false,w:0,tint:new THREE.Color(0x7A3FB5),song:0,songs:MW_BUILT.slice(),met:[],busy:false,vt:0,dancers:[],gate:null,lastBar:-1,cheer:0,scT:0,gm:null,q:0,pulse:0,bass:0,avg:.2,beatT:0,real:null,realOn:false,muWas:false,loaded:false,fwT:0,ssT:0};
-(function(){const r=RAW_SAVE.concert&&Array.isArray(RAW_SAVE.concert.met)?RAW_SAVE.concert.met:[];MW.met=r.filter(id=>/^(tw|d)[0-9]{1,2}$/.test(id)).filter((v,i,a)=>a.indexOf(v)===i);SV.concert={met:MW.met}})();
-const mwSave=()=>{SV.concert={met:MW.met};save()};
+(function(){const r=RAW_SAVE.concert&&Array.isArray(RAW_SAVE.concert.met)?RAW_SAVE.concert.met:[];MW.met=r.filter(id=>/^(tw|d)[0-9]{1,2}$/.test(id)).filter((v,i,a)=>a.indexOf(v)===i);MW.best=Math.max(0,Math.min(99,+(RAW_SAVE.concert&&RAW_SAVE.concert.best)||0));SV.concert={met:MW.met,best:MW.best}})();
+const mwSave=()=>{SV.concert={met:MW.met,best:MW.best};save()};
 const MW_GATE={x:2.25,z:-2.75};
 const MW_TOTAL=14;
 /* ---------- the island ---------- */
@@ -144,9 +144,9 @@ function mwPlayReal(s){mwStopReal(false);if(typeof MU!=='undefined'&&MU.on){MW.m
  a.play().catch(()=>{MW.realOn=false;tag('Tap a song to start it');mwRender()})}
 /* ---------- UI ---------- */
 const mwEl=document.createElement('div');mwEl.id='mwd';mwEl.hidden=true;mwEl.setAttribute('role','dialog');mwEl.setAttribute('aria-label','Music World');
-mwEl.innerHTML='<div class="bkHd"><b id="mwT"></b><button type="button" class="b" id="mwCheer">Cheer!</button><button type="button" class="b" id="mwPlay" hidden>Pause</button><button type="button" class="b" id="mwSnd" aria-pressed="false">Music: off</button><button type="button" class="b" id="mwLeave" aria-label="Leave Music World">Leave</button></div><div class="bkRow" id="mwSongs"></div><p class="bkHint" id="mwHint"></p>';
+mwEl.innerHTML='<div class="bkHd"><b id="mwT"></b><button type="button" class="b" id="mwCheer">Cheer!</button><button type="button" class="b" id="mwJam">Jam</button><button type="button" class="b" id="mwPlay" hidden>Pause</button><button type="button" class="b" id="mwSnd" aria-pressed="false">Music: off</button><button type="button" class="b" id="mwLeave" aria-label="Leave Music World">Leave</button></div><div class="bkRow" id="mwSongs"></div><button type="button" class="b" id="mwTap" hidden>Tap on the beat!</button><p class="bkHint" id="mwHint"></p>';
 $('#menu').parentElement.appendChild(mwEl);
-function mwRender(){$('#mwT').textContent='Music World · '+MW.met.length+'/'+MW_TOTAL+' met';const s=MW.songs[MW.song];
+function mwRender(){if(MJ.on)return;$('#mwT').textContent='Music World · '+MW.met.length+'/'+MW_TOTAL+' met';const s=MW.songs[MW.song];
  $('#mwHint').innerHTML='<b>Lumi × The Twins</b> · '+(s.real?'playing ':'')+'<b>'+s.n.replace(/</g,'&lt;')+'</b>'+(s.real&&s.tag?' · '+s.tag.replace(/</g,'&lt;'):'')+'. Tap a friend to say hi, or dance on the floor.';
  $('#mwSongs').innerHTML=MW.songs.map((x,i)=>'<button type="button" class="b bkN" data-s="'+i+'"'+(i===MW.song?' aria-pressed="true"':'')+' title="'+(x.tag||'').replace(/["<]/g,'')+'">'+(x.real?'♪ ':'')+x.n.replace(/</g,'&lt;')+'</button>').join('');
  $('#mwSongs').querySelectorAll('.bkN').forEach(b=>b.onclick=()=>mwSong(+b.dataset.s,true));
@@ -159,6 +159,19 @@ function mwSong(i,tap){if(!MW.songs[i])i=0;MW.song=i;const s=MW.songs[i];MW.tint
 $('#mwSnd').onclick=()=>{if(typeof muSet==='function'){muSet(!MU.on);mwRender()}};
 $('#mwPlay').onclick=()=>{if(!MW.real)return;if(MW.realOn){MW.real.pause();MW.realOn=false}else{MW.real.play().catch(()=>{});MW.realOn=true}mwRender()};
 $('#mwCheer').onclick=()=>mwCheerNow();
+/* Jam: tap on the beat for 32 beats. Nothing can fail: every tap sparkles, a good one counts, and trying once pays stardust. */
+const MJ={on:false,beats:32,start:0,hits:0,combo:0,taps:0,last:-1};
+function mwJamStart(){if(MJ.on||!MW.in)return;MJ.on=true;MJ.start=MW.q;MJ.hits=0;MJ.combo=0;MJ.taps=0;MJ.last=-1;$('#mwTap').hidden=false;$('#mwSongs').hidden=true;$('#mwJam').textContent='Stop';$('#mwHint').textContent='Tap the big button each time the beat lands. Good taps score, and you cannot lose.';tag('Jam! Tap on the beat')}
+function mwJamEnd(done){if(!MJ.on)return;MJ.on=false;$('#mwTap').hidden=true;$('#mwSongs').hidden=false;$('#mwJam').textContent='Jam';$('#mwTap').style.transform='';
+ if(done){const n=MJ.hits;let m='Jam done: '+n+'/'+MJ.beats+' on the beat';if(n>MW.best){MW.best=n;if(n>MJ.beats)MW.best=MJ.beats}
+  if(MJ.taps>=4&&payOnce('mj1',2))m+=' +2 stardust';if(n>=16&&payOnce('mj2',3))m+=' +3 stardust';mwSave();tag(m);mwCheerNow()}mwRender()}
+function mwJamTap(){if(!MJ.on)return;const e=MW.q-MJ.start;if(e<0)return;const ph=MW.q%1,d=Math.min(ph,1-ph),b=Math.round(MW.q),c=MW.songs[MW.song].cols;MJ.taps++;
+ const pos=new THREE.Vector3(S.x,1.4,S.z);
+ if(d<.2&&b!==MJ.last){MJ.last=b;MJ.hits=Math.min(MJ.beats,MJ.hits+1);MJ.combo++;spawnBurst('sparkle',pos,c[MJ.combo%4],{n:d<.09?16:9,size:.28});setPose(['cheerUp','clap','wave'][MJ.hits%3],.6);kick(.35);hopSmall();tag((d<.09?'Perfect! ':'Good! ')+MJ.hits+'/'+MJ.beats);if(MJ.combo%8===0)mwLaunch(c)}
+ else{MJ.combo=0;spawnBurst('sparkle',pos,0xFFFFFF,{n:4,size:.18})}
+ if(e>=MJ.beats)mwJamEnd(true)}
+$('#mwJam').onclick=()=>MJ.on?mwJamEnd(false):mwJamStart();
+const mwTapEl=$('#mwTap');mwTapEl.addEventListener('pointerdown',e=>{e.preventDefault();mwJamTap()});mwTapEl.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)mwJamTap()}});
 function mwCheerNow(){MW.cheer=T+2.6;const c=MW.songs[MW.song].cols;flash('excited',2);setPose('cheerUp',1.6);kick(.7);hopSmall();for(let k=0;k<3;k++)spawnBurst('sparkle',new THREE.Vector3(MX+(Math.random()-.5)*8,2+Math.random()*2,(Math.random()-.5)*5),c[k%4],{n:12,size:.3});for(let k=0;k<4;k++)setTimeout(()=>{if(MW.in)mwLaunch(c)},k*420);sfx.star&&sfx.star()}
 $('#mwLeave').onclick=()=>mwLeave();
 document.addEventListener('visibilitychange',()=>{if(!MW.real)return;if(document.hidden){MW.real.pause()}else if(MW.realOn&&MW.in){MW.real.play().catch(()=>{})}});
@@ -167,7 +180,7 @@ function mwGate(){if(MW.in||MW.busy||(typeof BK!=='undefined'&&BK.in))return;if(
  tag('The speaker lights up...');sfx.bell&&sfx.bell();MW.busy=true;bkFadeDo(()=>{MW.busy=false;mwEnter()})}
 function mwEnter(){wake();stopHold();S.hop=null;S.path=[];S.onArrive=null;S.loc='concert';S.x=MX;S.z=8.2;MW.in=true;MG.visible=true;document.body.classList.add('concert');GL.until=T+1e9;GL.x=MX;GL.z=-1;GL.y=.5;GL.zoom=1;camT.set(MX,.5,-1);CAM.tZ=1.3;CAM.tAz=0;CR.next=T+9999;
  mwLoadSongs();festUI();mwEl.hidden=false;MW.song=0;mwSong(0);mwDress(true);card('Music World',RM?1.2:2);if(typeof advBump==='function')advBump('concert')}
-function mwLeave(cb){if(!MW.in||MW.busy)return;MW.busy=true;bkFadeDo(()=>{MW.busy=false;mwExit();cb&&cb()})}
+function mwLeave(cb){if(!MW.in||MW.busy)return;mwJamEnd(false);MW.busy=true;bkFadeDo(()=>{MW.busy=false;mwExit();cb&&cb()})}
 function mwExit(){MW.in=false;MG.visible=false;mwStopReal(true);mwDress(false);S.hop=null;S.path=[];S.loc='home';S.x=MW_GATE.x-1.2;S.z=MW_GATE.z+1.4;document.body.classList.remove('concert');GL.until=0;CAM.tAz=0;CAM.tZ=.62;camT.set(S.x,.2,S.z);CR.next=T+8;mwEl.hidden=true;festUI();reframe();flash('happy',1.4)}
 const _travelM=travel;travel=function(to,cb){if(S.loc==='concert'){mwLeave(()=>_travelM(to,cb));return}return _travelM(to,cb)};
 const _festUIM=festUI;festUI=function(){_festUIM();if(S.loc==='concert'){$('#verbs').hidden=true;$('#top h1').textContent='Music World'}};
@@ -199,6 +212,7 @@ function mwStep(dt){const t=T;MW.w+=((MW.in?.85:0)-MW.w)*(1-Math.exp(-dt*2.5));
  /* camera: part Lumi, part the stage, so the whole show stays in view */
  GL.until=T+1e9;const k=1-Math.exp(-dt*3);GL.x+=((S.x*.4+MX*.6)-GL.x)*k;GL.z+=((S.z*.3-1.2)-GL.z)*k;GL.y=.5;GL.zoom=1.3;
  const cols=sg.cols;
+ if(MJ.on){const el=MJ.beats-(q-MJ.start);$('#mwT').textContent='Jam · '+MJ.hits+'/'+MJ.beats+(MJ.combo>2?' · x'+MJ.combo:'');mwTapEl.style.transform='scale('+(1+.12*pulse).toFixed(3)+')';if(q-MJ.start>=MJ.beats+1)mwJamEnd(true)}
  MW.tiles.forEach(o=>{const v=.2+.7*Math.max(0,Math.sin(q*PI*.5-(o.ix+o.iz)*.8));o.m.emissiveIntensity=RM?.4:Math.min(1,v+pulse*.25)});
  MW.rim.forEach((m,i)=>{m.material.emissiveIntensity=RM?.6:.35+.6*Math.max(0,Math.sin(q*PI*.5+i*.45))});
  MW.edge.material.emissiveIntensity=.5+.6*pulse;

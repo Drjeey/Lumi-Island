@@ -1771,3 +1771,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** loaded at 800 x 536 and 390 x 800: whole island, stage and Lumi in view. With a generated test tone listed in songs.json, a real click on Play started it, the analyser returned live bass values and the pulse followed. The test file was removed; songs.json ships empty. No new console errors (only the known 404).
 
 **Not done or not tested:** no real songs added yet (waiting for yours; only use music you have the right to publish, the folder goes online with the site). Draw calls inside the world are about 320 to 350, up from about 205, so slow phones will lean on the adaptive resolution. Fireworks were not captured in a still screenshot. Whether "twin DJs in green and black" matches what you meant by the Spotify twins is still open.
+
+## M4: Jam, a tap-on-the-beat game in Music World
+
+**What changed:** a "Jam" button in the Music World panel. It swaps the song chips for a big "Tap on the beat!" button that pulses with the beat. For 32 beats, a tap near the beat counts (Perfect or Good), makes Lumi dance with sparkles, and every 8 in a row launches a firework; a tap off the beat just gives a small sparkle. Nothing can fail and Stop ends it any time. Trying it (4+ taps) pays 2 stardust once, 16+ on the beat pays 3 more once; the best score is saved. Works with touch, mouse and keyboard (Space or Enter), with any song, and leaving the world ends it. Code in `js/musicworld.js`.
+
+**How tested:** the preview pane was hidden so no frames ran; I stepped the show clock by hand and tapped on every beat: 32 of 32 counted, it ended itself, paid 5 stardust once, restored the song chips and saved the best. Found and fixed a score of 33 of 32.
+
+**Not tested:** how the pulse and timing feel under a real finger on a phone, with a real song (the beat window follows the song's bpm, not its actual drums, so a song with a different tempo than listed will feel off), and the button's look on screen.
