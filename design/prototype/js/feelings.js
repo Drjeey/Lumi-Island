@@ -30,5 +30,7 @@ function feOpen(){if(typeof TOUR!=='undefined'&&TOUR.on){tag('Finish the tour fi
 function feClose(){feEl.hidden=true;try{cv.focus({preventScroll:true})}catch(e){}}
 feChip.onclick=feOpen;$('#feX').onclick=feClose;feEl.addEventListener('click',e=>{if(e.target===feEl)feClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!feEl.hidden){feClose();e.stopImmediatePropagation()}},true);
-const _sanFe=santaStep;santaStep=function(dt){_sanFe(dt);feelStep();wanStep()};
+const _sanFeP=santaStep;santaStep=function(dt){_sanFeP(dt);feelStep();wanStep()};
 window.feelDebug={open:feOpen,do:id=>feelDo(FEL.find(f=>f.id===id)),wander:wanSet,seen:()=>[...feelSeen],ids:()=>FEL.map(f=>f.id)};
+
+let feVt2=0,feWas2=false;const _sanFeSheet=santaStep;santaStep=function(dt){_sanFeSheet(dt);if(!feEl.hidden){feWas2=true;if(T>feVt2){feVt2=T+.25;const sr=stage.getBoundingClientRect(),pr=feEl.firstChild.getBoundingClientRect();CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}}else if(feWas2){feWas2=false;if(typeof shift==='function')shift()}};

@@ -2025,3 +2025,9 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **Cause:** Close-up aims between Lumi and the nearest crowd member; in the dance circle everyone orbits, so the camera angle kept turning with them.
 **What changed:** `js/musicworld.js` (v17): with Circle on, Close-up holds a steady angle on Lumi instead.
 **How tested:** Circle plus Close-up: camera angle stayed at 0.5 for 8 seconds. Not tested on a real phone.
+
+## F4: Feelings sheet no longer covers Lumi
+
+**Request:** the Feelings panel covered Lumi, so you could not see the face when you tapped a feeling.
+**What changed:** `Lumi-Island.html` (panel styles), `js/feelings.js` (v4). Feelings is now a bottom sheet (up to 46% of the screen, lighter backdrop) and the camera lifts Lumi above it while it is open, like the avatar sheet.
+**How tested:** in Music World the sheet opened at the bottom, Lumi stayed visible above it and the Wink face was applied. Not tested on a real phone.
