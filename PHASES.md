@@ -1795,3 +1795,5 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** all 11 chips load; tapping Comfort played it (146 s), the analyser read strong bass and the screen and lights followed. Not tried: the other six songs, Jam with each (bpm is the 110 default, not measured per song), auto-advance at the end of a song.
 
 **Decision for you:** publishing these recordings on a public Netlify site and a LinkedIn post is a copyright risk (takedown, or worse for the account). Options: launch without the music chips (the built-in songs remain), use songs you have a licence for, or ask the artists. Nothing is published.
+
+**Update (M5): you chose to include the songs.** `python tools/build_site.py --with-music` builds `design/netlify-site` with all seven recordings (about 58 MB, still fine for Netlify Drop). The plain build still leaves them out. The audio stays git-ignored. Risk acknowledged: takedown or account action if a rights holder objects.
