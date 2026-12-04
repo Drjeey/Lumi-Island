@@ -21,14 +21,14 @@ $('#mNap').onclick=()=>{menu(false);nap()};
 const _festUIU=festUI;festUI=function(){_festUIU();const b=$('#bFest');if(S.loc==='home'){b.textContent='Frozen Village';b.hidden=!(SV.ux.v||FEST.state>0)}else b.hidden=false};
 /* ---------- the card: welcome, and one-line hints ---------- */
 const uxEl=document.createElement('div');uxEl.id='uxc';uxEl.hidden=true;uxEl.setAttribute('role','dialog');uxEl.setAttribute('aria-label','Welcome');
-uxEl.innerHTML='<b>Welcome to Lumi Island</b><p>Meet Lumi, a small companion who lives on a floating island. '+(COARSE?'Tap':'Click')+' the ground to move her, and explore at your own pace.</p><div class="uxRow"><button type="button" class="b" id="uxTour">Show me around</button><button type="button" class="b" id="uxGo">I\'ll explore</button></div>';
+uxEl.className='hero';uxEl.innerHTML='<b>Welcome to Lumi Island</b><p>Lumi is a small companion that lives at the top of your Windows screen. This island is a playable tour of what Lumi can do, and Lumi will show you around in about four minutes.</p><div class="uxRow"><button type="button" class="b" id="uxTour">Start the tour</button><button type="button" class="b" id="uxGo">Explore on my own</button></div><small>'+(COARSE?'Tap':'Click')+' the ground to move Lumi. Sound is optional. An experiment built with Claude Code.</small>';
 const uxHint=document.createElement('div');uxHint.id='uxh';uxHint.hidden=true;uxHint.setAttribute('role','status');uxHint.innerHTML='<span id="uxhT"></span><button type="button" class="b" id="uxhX" aria-label="Dismiss hint">Got it</button>';
 const uxHelp=document.createElement('div');uxHelp.id='uxHelp';uxHelp.hidden=true;
 uxHelp.innerHTML='<div class="p" role="dialog" aria-label="Help and controls"><h2>Help and controls</h2><ul id="uxHL"></ul><div class="uxRow"><button type="button" class="b" id="uxhTour">Show me around</button><button type="button" class="b" id="uxhRe">Replay hints</button><button type="button" class="b" id="uxhClose">Close</button></div></div>';
 $('#menu').parentElement.append(uxEl,uxHint);document.body.appendChild(uxHelp);
 const UXT=COARSE;
 $('#uxHL').innerHTML=(UXT?['<li><b>Move Lumi:</b> tap the ground.</li><li><b>Look around:</b> drag the ground; pinch to zoom.</li><li><b>Pet Lumi:</b> touch and drag her gently.</li>']:['<li><b>Move Lumi:</b> click the ground, or use the arrow keys.</li><li><b>Look around:</b> drag the ground; scroll to zoom; Shift-drag to orbit.</li><li><b>Pet Lumi:</b> drag her gently.</li>'])
- .concat(['<li><b>Interact:</b> a button appears when something is near'+(UXT?'':' (or press E)')+'.</li><li><b>Collection:</b> quests, the Advent calendar, wardrobe, journal and the Spark Stand.</li><li><b>Menu:</b> wave, nap, sound, music and view.</li>'+(UXT?'':'<li><b>Keys:</b> Space waves, E interacts, Esc opens the menu.</li>')]).join('');
+ .concat(['<li><b>About:</b> Lumi Island is an experiment built with Claude Code, a tour of the Lumi desktop companion.</li><li><b>Interact:</b> a button appears when something is near'+(UXT?'':' (or press E)')+'.</li><li><b>Collection:</b> quests, the Advent calendar, wardrobe, journal and the Spark Stand.</li><li><b>Menu:</b> wave, nap, sound, music and view.</li>'+(UXT?'':'<li><b>Keys:</b> Space waves, E interacts, Esc opens the menu.</li>')]).join('');
 function uxHelpOpen(){uxHelp.hidden=false;$('#uxhClose').focus()}
 $('#uxhClose').onclick=()=>{uxHelp.hidden=true;cv.focus({preventScroll:true})};
 $('#uxhTour').onclick=()=>{uxHelp.hidden=true;tourOpen()};
@@ -63,7 +63,7 @@ function uxStep(dt){
  /* the Interact button */
  if(T>(UX.iT||0)){UX.iT=T+.25;$('#bColDot').hidden=$('#advDot').hidden;const on=uxCanInteract(),b=$('#bInt');if(b.hidden===on)b.hidden=!on}
  if(busy)return;
- if(!SV.ux.w&&UX.welcomeAt===null)UX.welcomeAt=T+2.2;
+ if(!SV.ux.w&&UX.welcomeAt===null)UX.welcomeAt=T+.6;
  if(!SV.ux.w&&T>UX.welcomeAt&&!S.asleep){uxEl.hidden=false;return}
  if(!SV.ux.w||T<UX.cool||T<UX.next)return;
  UX.next=T+1;

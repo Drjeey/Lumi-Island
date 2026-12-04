@@ -1727,3 +1727,13 @@ Measured in the preview: at 390 px wide the 24 Advent doors are 51 x 44 px, and 
 ## T5 check: tour clip start times (no code change)
 
 Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg contact sheet) for the eight clips that use offsets: Dashboard (2.0 s), Quick note (2.7), Focus (2.4), Agents (3.0), Chat (2.0), Music (1.4), Menu (1.3) and Guide (1.0). Every start frame already shows the feature's panel open (rings and buttons, note being typed, 45-minute focus picker, agents prompt, chat bar, music card, right-click menu, guide card), none begins on the closed island. No change made. Not checked: the Menu clip is only 3.6 s long so its loop is very short, and how the clips loop in the browser (only frames were checked, not playback).
+
+## L1: launch-ready first visit and a draft LinkedIn post
+
+**Why:** you are launching on LinkedIn and first-time visitors, mostly on phones, would not know what the world is or what to do.
+
+**What changed:** the first visit now opens a centred welcome card over a dimmed world, right away (0.6 s): "Welcome to Lumi Island", what Lumi is (a companion on a Windows screen), that the island is a playable tour of about four minutes, a large "Start the tour" button (opens the tour with a voice or captions choice), "Explore on my own", and a small line "An experiment built with Claude Code". The Help dialog has an About line saying the same. The page title and link-preview tags (description, og:title, og:description) are set; there is no preview image yet. Draft caption in `design/launch/linkedin-post.md`, written honestly as a Claude Code experiment.
+
+**How tested:** fresh first run at 390 px: the card shows centred, both buttons are large, "Start the tour" opens the tour's voice and captions choice, the card does not return afterwards (saved). **Not tested:** desktop width, a real phone, and the card with the browser's own address bar on small screens.
+
+**Still to do before launch:** a hosting address (deployment is deferred), an `og:image` preview picture with a full web address once hosted, and checking the link on a phone outside your Wi-Fi.

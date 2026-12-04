@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lumi Island</title>
+<meta name="description" content="Lumi Island: a playable 3D tour of Lumi, a small companion for your Windows desktop. Built as an experiment with Claude Code.">
+<meta property="og:title" content="Lumi Island: a playable tour of Lumi">
+<meta property="og:description" content="A small floating world that shows what Lumi, a desktop companion for Windows, can do. Built as an experiment with Claude Code.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#FFE3D3">
+<title>Lumi Island: a playable tour of Lumi</title>
 <link rel="stylesheet" href="_ds/modernist-e4d7eef9-3135-48bf-8a1a-445794a5a0fe/styles.css">
 <style>
 *{box-sizing:border-box}
@@ -81,6 +86,7 @@ body.books #mm,body.books #bFest,body.books #bKing,body.books #bTour{display:non
 @media(prefers-reduced-motion:reduce){#bCol.pulse{animation:none;box-shadow:0 0 0 4px rgba(185,166,240,.6)}}
 #hint{display:none}
 #uxc,#uxh{position:absolute;left:50%;transform:translateX(-50%);z-index:6;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-radius:20px;box-shadow:0 10px 30px rgba(60,30,80,.25);color:#3d3431}
+#uxc.hero{top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));padding:22px 20px;box-shadow:0 0 0 100vmax rgba(60,30,80,.38),0 14px 40px rgba(60,30,80,.3);text-align:center}#uxc.hero b{font-size:22px}#uxc.hero p{font-size:15px;margin:10px 0 16px}#uxc.hero .uxRow{display:grid;gap:10px;grid-template-columns:1fr}#uxc.hero .b{min-height:50px;font-size:16px}#uxc.hero #uxTour{background:#FFC9A8;font-weight:700}#uxc.hero small{display:block;margin-top:12px;font-size:12px;color:#7a6c66;line-height:1.4}
 #uxc{bottom:calc(var(--dh,64px) + 16px);width:min(420px,calc(100% - 24px));padding:14px 16px}#uxc[hidden],#uxh[hidden]{display:none}#uxc b{font-size:17px}#uxc p{margin:6px 0 12px;line-height:1.45;font-size:14px}
 #uxh{bottom:calc(var(--dh,64px) + 14px);width:max-content;max-width:calc(100% - 24px);padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.35}
 .uxRow{display:flex;flex-wrap:wrap;gap:8px}.uxRow .b,#uxh .b{text-align:center;padding:6px 14px;font-size:13px}
@@ -170,7 +176,7 @@ body.boss #top{display:none}
 <script src="js/audio.js"></script>
 <script src="js/books.js?v=3"></script>
 <script src="js/tour.js?v=7"></script>
-<script src="js/guide.js"></script>
+<script src="js/guide.js?v=2"></script>
 <script src="js/music.js?v=2"></script>
 <script src="js/frame.js"></script>
 <script src="js/perf.js?v=1"></script>
