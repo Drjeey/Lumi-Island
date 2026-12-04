@@ -1999,3 +1999,16 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 ## P0: Plan for shared rooms (no code)
 
 Wrote `design/multiplayer-plan.md`: what visitors would see, a small message design (ids only, no free text), rooms of up to 8 per world, a recommendation to start with Supabase Realtime (free plan 200 connections, 100 messages/second, 2 million messages a month; roughly 80 person-hours a month at this design) with Cloudflare Durable Objects as the cheaper-at-scale alternative, privacy and child-safety decisions, build phases S0 to S4 and the five questions the owner must answer. Nothing is set up or published; creating the service project is the owner's step.
+
+## S0: Robot visitors (shared rooms, local test only)
+
+**Request:** start the shared-rooms plan with robot visitors, to test drawing, smoothing and interactions with no real service.
+**What changed:** new `design/prototype/js/rooms.js`; `Lumi-Island.html` (script tag, visitor sheet styles), `js/ux2.js` (v7, the visitor sheet gets the corner x).
+- **One message format** (join, leave, move, act) with ids and numbers only, never text, and **one transport object** (`send`, `close`, incoming `srRecv`), so the real service can replace the robots later without touching the rest.
+- **Every incoming message is checked** before use: id shape, name/colour/accessory indices in range, positions clamped inside the dance floor and kept off the stage, per-sender rate limit, at most 8 visitors.
+- **Visitors** are cheap blob Lumis in their own colour and accessory, with a name tag (generated nickname like "Sunny Pip"), smoothed between updates, with walk hops, dance bounce, waving and short speech bubbles. Reduced motion removes the bobbing.
+- **Robots** (5 by default, up to 8) walk about, dance, wave, make faces, say preset phrases, leave and rejoin, and answer your wave, high-five and dance.
+- **Tap a visitor** for a sheet: Wave, High-five, Dance together, six preset phrases, Mute, Close. A completed high-five pays 1 stardust once.
+- **Off for everyone by default.** It runs only with `?robots=5` on the address, or `roomsDebug.start(n)`. The public build shows no fake people.
+**How tested:** phone size with `?robots=5`: five visitors joined in Music World, the sheet opened and fitted above the dock, a high-five walked a robot over, burst stars and paid 1 stardust once; bad messages (empty, out-of-range indices, text where a number belongs, a bad id, an unknown type) were all rejected and a far-off position was pulled back inside the floor; leaving Music World removed every visitor; without `?robots` nothing appears. No console errors.
+**Not tested:** frame rate with 8 visitors on a real phone; a real network (S1).
