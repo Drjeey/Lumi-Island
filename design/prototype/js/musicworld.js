@@ -197,6 +197,7 @@ function mwFocus(){let b=null,bd=1e9;MW.dancers.forEach(d=>{if(d.style==='dj')re
 function mwShotFor(){const m=MW.cam,t=T;
  if(m==='follow')return{x:S.x,y:.8,z:S.z,az:0,el:.5,zm:.42};
  if(m==='face')return{x:S.x,y:.8,z:S.z,az:PI,el:.38,zm:.42};
+ if(m==='close'&&MW.circ)return{x:S.x,y:.8,z:S.z,az:.5,el:.34,zm:.4};
  if(m==='close'){const d=mwFocus();MW.who=d.n;const dx=S.x-(MX+d.x),dz=S.z-d.z;return{x:(MX+d.x+S.x)/2,y:.8,z:(d.z+S.z)/2,az:Math.atan2(dx,dz)+.5,el:.34,zm:.34}}
  if(m==='orbit')return{x:MX,y:.9,z:-1.5,az:t*.12,el:.6,zm:.85};
  const i=Math.floor(MW.q/8)%6;

@@ -2018,3 +2018,10 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **Request:** the Look around buttons (Wide, Close-up, From above, Left side, Right side) did nothing in Music World.
 **What changed:** `js/feelings.js` (v3). In Music World the buttons now drive the concert camera: Close-up uses the concert close view, the others use the wide view with a raised, left or right angle. On the islands they behave as before.
 **How tested:** in Music World each button moved the camera to the expected angle and the "View:" label showed. Not tested on a real phone.
+
+## V6: Spinning camera in the dance circle
+
+**Request:** the screen was spiralling in Music World (Dance, Circle and the Close-up view all on).
+**Cause:** Close-up aims between Lumi and the nearest crowd member; in the dance circle everyone orbits, so the camera angle kept turning with them.
+**What changed:** `js/musicworld.js` (v17): with Circle on, Close-up holds a steady angle on Lumi instead.
+**How tested:** Circle plus Close-up: camera angle stayed at 0.5 for 8 seconds. Not tested on a real phone.
