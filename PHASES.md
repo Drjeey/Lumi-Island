@@ -1829,3 +1829,15 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **Not done:** Book World and the tour clips are not in it; the video file is git-ignored (not in the repo); the Reel has not been watched on a phone.
 
 **R1 update (Story version):** the end card is removed, since it will be an Instagram Story (a link sticker is added in the app instead of "link in bio"). The video is now 25 s (home, village, Music World), and the captions sit lower (about 17 percent down the frame) so the Story profile bar does not cover them.
+
+## D1: Discover (guided exploring of everything in the world)
+
+**What changed:** new `design/prototype/js/discover.js`, a script tag in `Lumi-Island.html`, small edits to `js/guide.js`.
+- An **Explore n/14** button (top right, under the minimap, yellow and pulsing until first opened) opens "Discover Lumi Island": a checklist of 16 lines with a progress bar. Main lines (14): wave hello, walk around, catch a star at the pond, take the tour, visit the Book World, cross to the Frozen Village, open Santa's Workshop, relight a window, try the Focus meadow, join the concert, meet 5 friends, start a dance circle, take a photo, play Jam. Two bonus lines (Corrupted Santa, Frost King).
+- Lines **tick themselves** when the player does the thing. Each line has a **Take me** button that walks Lumi there (it leaves the Book World or the concert first if needed) or opens the thing; the next suggested line is highlighted and has a **golden marker bobbing in the world** (home and village stops) while Lumi is not already there.
+- A note appears on each discovery ("Discovered: ... (4/14)") and then "Next: ...". First time on each line pays 1 stardust, all 14 main lines pay 10 more once. Progress is saved.
+- A new guide hint after about 28 s ("Tap Explore...") and an Explore line in Help.
+
+**How tested:** 390 x 800 fresh save: chip shows, panel opens at the top and lists everything; Take me for the Book World walked Lumi to the storybook and entered it; Take me for Music World from inside the Book World left, crossed home and entered the concert; lines ticked on their own (4/14 after that); marker appears at the pond as the next stop.
+
+**Not tested:** Take me for the village lines (workshop, window), the focus line, the two bonus lines, desktop layout of the panel, a full run to 14/14 and the 10 stardust bonus. The chip is hidden in the Book World and during the tour, so it cannot be opened from inside the Book World.

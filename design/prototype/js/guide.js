@@ -28,7 +28,7 @@ uxHelp.innerHTML='<div class="p" role="dialog" aria-label="Help and controls"><h
 $('#menu').parentElement.append(uxEl,uxHint);document.body.appendChild(uxHelp);
 const UXT=COARSE;
 $('#uxHL').innerHTML=(UXT?['<li><b>Move Lumi:</b> tap the ground.</li><li><b>Look around:</b> drag the ground; pinch to zoom.</li><li><b>Pet Lumi:</b> touch and drag her gently.</li>']:['<li><b>Move Lumi:</b> click the ground, or use the arrow keys.</li><li><b>Look around:</b> drag the ground; scroll to zoom; Shift-drag to orbit.</li><li><b>Pet Lumi:</b> drag her gently.</li>'])
- .concat(['<li><b>About:</b> Lumi Island is an experiment built with Claude Code, a tour of the Lumi desktop companion.</li><li><b>Interact:</b> a button appears when something is near'+(UXT?'':' (or press E)')+'.</li><li><b>Worlds:</b> on the home island, the glowing storybook opens the Book World and the glowing speaker opens Music World, a concert.</li><li><b>Collection:</b> quests, the Advent calendar, wardrobe, journal and the Spark Stand.</li><li><b>Menu:</b> wave, nap, sound, music and view.</li>'+(UXT?'':'<li><b>Keys:</b> Space waves, E interacts, Esc opens the menu.</li>')]).join('');
+ .concat(['<li><b>About:</b> Lumi Island is an experiment built with Claude Code, a tour of the Lumi desktop companion.</li><li><b>Explore:</b> the Explore button (top right) lists every place and thing to find, ticks them off, and walks Lumi there.</li><li><b>Interact:</b> a button appears when something is near'+(UXT?'':' (or press E)')+'.</li><li><b>Worlds:</b> on the home island, the glowing storybook opens the Book World and the glowing speaker opens Music World, a concert.</li><li><b>Collection:</b> quests, the Advent calendar, wardrobe, journal and the Spark Stand.</li><li><b>Menu:</b> wave, nap, sound, music and view.</li>'+(UXT?'':'<li><b>Keys:</b> Space waves, E interacts, Esc opens the menu.</li>')]).join('');
 function uxHelpOpen(){uxHelp.hidden=false;$('#uxhClose').focus()}
 $('#uxhClose').onclick=()=>{uxHelp.hidden=true;cv.focus({preventScroll:true})};
 $('#uxhTour').onclick=()=>{uxHelp.hidden=true;tourOpen()};
@@ -48,7 +48,8 @@ const UX_HINTS=[
 {id:'gate',  ok:()=>S.loc==='home'&&Math.hypot(S.x-BK_GATE.x,S.z-BK_GATE.z)<4.2,msg:()=>'The glowing storybook opens the Book World, a library of short novels. '+(UXT?'Tap':'Click')+' it to visit.'},
 {id:'village',ok:()=>S.loc==='home'&&UX.moved&&UX.t>45,msg:()=>'Look to the right: that is the Frozen Village. The Frozen Village button takes you there.',run:()=>{SV.ux.v=1;festUI()}},
 {id:'col',   ok:()=>UX.moved&&UX.t>70,msg:()=>'Your Collection holds quests, the wardrobe and your journal.',run:()=>{$('#bCol').classList.add('pulse');setTimeout(()=>$('#bCol').classList.remove('pulse'),4000)}},
-{id:'menu',  ok:()=>UX.moved&&UX.t>95,msg:()=>'The Menu has Help, sound, nap and more.'}];
+{id:'menu',  ok:()=>UX.moved&&UX.t>95,msg:()=>'The Menu has Help, sound, nap and more.'},
+{id:'explore',ok:()=>UX.moved&&UX.t>28&&S.loc==='home',msg:()=>'Tap Explore (top right) to see everything to find. It can walk Lumi to each place for you.'}];
 /* contextual Interact: only when something is within reach */
 function uxCanInteract(){if(S.loc==='bridge'||S.menu)return false;if(FS.mode==='focus'||FS.mode==='break')return false;
 if(S.loc==='books'||S.loc==='concert')return false;
