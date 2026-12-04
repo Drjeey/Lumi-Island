@@ -12,7 +12,8 @@ const SR_PH=['Hi!','Nice moves!','Love this song','Photo?','Thanks!','Wow!'];
 const SR_NA=['Sunny','Mint','Cosy','Misty','Peachy','Lilac','Bubbly','Fuzzy','Zesty','Dozy'],SR_NB=['Pip','Moth','Otter','Bean','Puff','Fox','Mochi','Owl','Pebble','Newt'];
 const SR_R=9,SR={on:false,peers:new Map(),cap:8,tr:null,botN:0,ts:0,lx:-99,lz:-99,hfWait:0,hfTo:'',bub:[],mute:new Set()};
 SR.me=(()=>{const r=RAW_SAVE.sr&&typeof RAW_SAVE.sr==='object'?RAW_SAVE.sr:{},rnd=n=>Math.floor(Math.random()*n),ok=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;let id='';for(let i=0;i<6;i++)id+='abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)];return{id,na:ok(r.na,SR_NA.length)?r.na:rnd(SR_NA.length),nb:ok(r.nb,SR_NB.length)?r.nb:rnd(SR_NB.length)}})();
-SV.sr={na:SR.me.na,nb:SR.me.nb};
+SV.sr={na:SR.me.na,nb:SR.me.nb,on:!!(RAW_SAVE.sr&&RAW_SAVE.sr.on)};
+const srCfg=()=>{const c=window.LUMI_ROOMS;return c&&/^https?:\/\/[^\s]+$/.test(c.url||'')&&typeof c.key==='string'&&c.key.length>20?c:null};
 const srNick=(na,nb)=>SR_NA[na]+' '+SR_NB[nb];
 /* --- checking what arrives (never trust the sender) --- */
 const SR_ID=/^[a-z0-9]{4,8}$/;
@@ -39,11 +40,11 @@ function srTag(text){const c=document.createElement('canvas');c.width=256;c.heig
 for(let i=0;i<5;i++){const c=document.createElement('canvas');c.width=256;c.height=96;const t=new THREE.CanvasTexture(c),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));sp.scale.set(2,.75,1);sp.visible=false;MG.add(sp);SR.bub.push({sp,c,t,until:0})}
 function srBubble(x,z,txt,dur){const b=SR.bub.reduce((a,q)=>q.until<a.until?q:a,SR.bub[0]);const g=b.c.getContext('2d');g.clearRect(0,0,256,96);g.fillStyle='rgba(255,255,255,.96)';g.beginPath();g.moveTo(22,6);g.arcTo(250,6,250,66,20);g.arcTo(250,66,22,66,20);g.lineTo(138,66);g.lineTo(118,92);g.lineTo(104,66);g.arcTo(6,66,6,6,20);g.arcTo(6,6,250,6,20);g.closePath();g.fill();g.fillStyle='#3a2a60';g.font='bold 26px system-ui,sans-serif';g.textAlign='center';g.fillText(txt,128,45,230);b.t.needsUpdate=true;b.sp.position.set(x,2.2,z);b.until=T+(dur||2.4);b.sp.visible=true}
 function srJoinPeer(m){if(SR.peers.has(m.id)){return}if(SR.peers.size>=SR.cap)return;const ch=srBody(m.c,m.a),nick=srNick(m.na,m.nb),tag=srTag(nick);ch.g.add(tag);tag.position.set(0,1.75,0);ch.g.scale.setScalar(.9);const sp=srFit((Math.random()-.5)*6,2+Math.random()*4);ch.g.position.set(sp[0],0,sp[1]);MG.add(ch.g);
- SR.peers.set(m.id,{id:m.id,nick,ch,tag,x:sp[0],z:sp[1],tx:sp[0],tz:sp[1],yaw:0,dance:0,waveT:-9,ph:Math.random()*6,tok:24,tt:T,mv:0});
+ SR.peers.set(m.id,{id:m.id,nick,ch,tag,x:sp[0],z:sp[1],tx:sp[0],tz:sp[1],yaw:0,dance:0,waveT:-9,ph:Math.random()*6,tok:24,tt:T,mv:0,seen:T});
  if(!SR.mute.has(m.id))tag.visible=true;if(MW.in&&T>SR.tj)tag&&0;srCount()}
 function srLeavePeer(id){const p=SR.peers.get(id);if(!p)return;MG.remove(p.ch.g);SR.peers.delete(id);SR.mute.delete(id);srCount()}
-function srRecv(raw){const m=srClean(raw);if(!m)return;if(m.t==='join'){srJoinPeer(m);return}const p=SR.peers.get(m.id);if(!p)return;
- p.tok=Math.min(24,p.tok+(T-p.tt)*12);p.tt=T;if(p.tok<1)return;p.tok--;
+function srRecv(raw){const m=srClean(raw);if(!m)return;if(m.t==='join'){const had=SR.peers.has(m.id);srJoinPeer(m);if(!had&&SR.peers.has(m.id)&&SR.tr&&SR.tr.real){srJoinMe();srOut({t:'move',x:+(S.x-MX).toFixed(1),z:+S.z.toFixed(1)})}return}const p=SR.peers.get(m.id);if(!p)return;
+ p.seen=T;p.tok=Math.min(24,p.tok+(T-p.tt)*12);p.tt=T;if(p.tok<1)return;p.tok--;
  if(m.t==='leave'){srLeavePeer(m.id);return}
  if(m.t==='move'){p.tx=m.x;p.tz=m.z;p.mv=T+.7;return}
  if(m.t==='act'){const mt=SR.mute.has(m.id);
@@ -56,8 +57,23 @@ function srCount(){if(MW.in)mwRender()}
 function srOut(msg){if(SR.on&&SR.tr)SR.tr.send(Object.assign({id:SR.me.id},msg))}
 function srJoinMe(){srOut({t:'join',na:SR.me.na,nb:SR.me.nb,c:Math.max(0,AV_COLS.indexOf(AV.c)),a:SR_ACCS.indexOf(AV.a)+1})}
 /* --- joining and leaving Music World --- */
-function srEnter(){if(!SR.botN)return;SR.on=true;SR.tr=srRobots(SR.botN);SR.tr.onmsg=srRecv;srJoinMe();SR.lx=-99}
+function srEnter(){let tr=null;if(SR.botN)tr=srRobots(SR.botN);else if(SV.sr.on&&srCfg())tr=srRealtime(srCfg());if(!tr)return;SR.on=true;SR.tr=tr;tr.onmsg=srRecv;tr.onready=()=>{srJoinMe();SR.lx=-99};tr.onfail=()=>{if(SR.tr===tr){srExit();tag('Shared room unavailable, playing solo');mwRender()}};SR.lx=-99;SR.ls=T;if(!tr.real)srJoinMe();srBtn()}
 function srExit(){if(!SR.on)return;srOut({t:'leave'});SR.tr&&SR.tr.close();SR.tr=null;SR.on=false;[...SR.peers.keys()].forEach(srLeavePeer);SR.bub.forEach(b=>{b.sp.visible=false})}
+/* --- the real service: Supabase Realtime Broadcast over a plain WebSocket (no library) --- */
+function srRealtime(cfg){const base=cfg.url.replace(/^http/,'ws').replace(/\/+$/,''),topic='realtime:'+(cfg.room||'lumi-music'),tr={real:true,ready:false,onmsg:null,onready:null,onfail:null};let n=0,ws,hb,dead=false;
+ const raw=(ev,pl,tp)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({topic:tp||topic,event:ev,payload:pl,ref:String(++n),join_ref:'1'}))};
+ const fail=()=>{if(dead)return;dead=true;clearInterval(hb);tr.ready=false;try{ws.close()}catch(e){}tr.onfail&&tr.onfail()};
+ try{ws=new WebSocket(base+'/realtime/v1/websocket?apikey='+encodeURIComponent(cfg.key)+'&vsn=1.0.0')}catch(e){setTimeout(fail,0);tr.send=()=>{};tr.close=()=>{};return tr}
+ ws.onopen=()=>{raw('phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}});hb=setInterval(()=>raw('heartbeat',{},'phoenix'),25000)};
+ ws.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>2000)return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(!m||typeof m!=='object')return;
+  if(m.topic===topic&&m.event==='phx_reply'&&m.payload&&m.payload.status==='ok'&&!tr.ready){tr.ready=true;tr.onready&&tr.onready()}
+  else if(m.topic===topic&&(m.event==='phx_error'||m.event==='phx_close'||(m.event==='phx_reply'&&m.payload&&m.payload.status==='error')))fail();
+  else if(m.topic===topic&&m.event==='broadcast'&&m.payload&&m.payload.event==='m'&&tr.onmsg)tr.onmsg(m.payload.payload)};
+ ws.onerror=fail;ws.onclose=fail;
+ tr.send=msg=>{if(tr.ready)raw('broadcast',{type:'broadcast',event:'m',payload:msg})};
+ tr.close=()=>{dead=true;clearInterval(hb);tr.ready=false;try{ws.close()}catch(e){}};
+ setTimeout(()=>{if(!tr.ready)fail()},8000);
+ return tr}
 const _mwEnterSR=mwEnter;mwEnter=function(){_mwEnterSR.apply(this,arguments);srEnter()};
 const _mwExitSR=mwExit;mwExit=function(){srExit();_mwExitSR.apply(this,arguments)};
 const _mwRenderSR=mwRender;mwRender=function(){_mwRenderSR();if(SR.on&&!MJ.on)$('#mwT').textContent+=' · '+SR.peers.size+' here'};
@@ -92,6 +108,7 @@ const _fTsr=fTargets;fTargets=function(){const o=_fTsr();if(SR.on&&MW.in&&srEl.h
 const _sanSR=santaStep;santaStep=function(dt){_sanSR(dt);srStep(dt)};
 function srStep(dt){SR.bub.forEach(b=>{if(b.sp.visible&&T>b.until)b.sp.visible=false});if(!SR.on)return;if(SR.tr&&SR.tr.tick)SR.tr.tick(dt);if(!MW.in)return;const t=T;
  const mx=S.x-MX,mz=S.z;if(t>SR.ts+.33&&Math.hypot(mx-SR.lx,mz-SR.lz)>.15){SR.ts=t;SR.lx=mx;SR.lz=mz;srOut({t:'move',x:+mx.toFixed(1),z:+mz.toFixed(1)})}
+ if(SR.tr&&SR.tr.real){if(t>SR.ts+8&&SR.tr.ready){SR.ts=t;srOut({t:'move',x:+mx.toFixed(1),z:+mz.toFixed(1)})}[...SR.peers.values()].forEach(p=>{if(t-p.seen>25)srLeavePeer(p.id)})}
  const k=1-Math.exp(-dt*7);SR.peers.forEach(p=>{const dx=p.tx-p.x,dz=p.tz-p.z,moving=t<p.mv||Math.hypot(dx,dz)>.08;p.x+=dx*k;p.z+=dz*k;const g=p.ch.g;g.position.x=p.x;g.position.z=p.z;
   let ty=Math.atan2(-p.x*.25,-(p.z-6));if(moving&&Math.hypot(dx,dz)>.2)ty=Math.atan2(dx,dz);let dy=ty-p.yaw;dy-=Math.round(dy/(PI*2))*PI*2;p.yaw+=dy*Math.min(1,dt*6);g.rotation.y=p.yaw;
   let y=0,rz=0;if(!RM){if(p.dance){y=Math.abs(Math.sin(t*6+p.ph))*.28;rz=Math.sin(t*6+p.ph)*.1}else if(moving)y=Math.abs(Math.sin(t*9+p.ph))*.1;else p.ch.body.scale.y=.56*(1+Math.sin(t*1.5+p.ph)*.03)}
@@ -118,6 +135,11 @@ function srRobots(n){const bots=[],rnd=a=>Math.floor(Math.random()*a),pick=a=>a[
     else if(t>b.next){const r=Math.random();if(r<.5){const p=srFit((Math.random()-.5)*14,-3+Math.random()*10);b.tx=p[0];b.tz=p[1];b.st='walk'}else if(r<.68){tr.emit({t:'act',id:b.id,k:'dance',v:1});b.dn=t+4+Math.random()*4;b.next=b.dn+.5}else if(r<.78){tr.emit({t:'act',id:b.id,k:'wave',to:''});b.next=t+3}else if(r<.9){tr.emit({t:'act',id:b.id,k:'say',v:rnd(SR_PH.length)});b.next=t+3}else{tr.emit({t:'act',id:b.id,k:'feel',v:rnd(FEL.length)});b.next=t+3}}
     if(b.dn&&t>b.dn){b.dn=0;tr.emit({t:'act',id:b.id,k:'dance',v:0})}})}};
  return tr}
+/* opt-in switch in the Music World panel (only shown when a service is configured) */
+const srBt=document.createElement('button');srBt.type='button';srBt.className='b';srBt.id='mwRoom';srBt.hidden=true;srBt.setAttribute('aria-pressed','false');$('#mwLeave').before(srBt);
+function srBtn(){srBt.hidden=!(srCfg()&&!SR.botN);srBt.textContent='Others: '+(SV.sr.on?'on':'off');srBt.setAttribute('aria-pressed',String(!!SV.sr.on))}
+srBt.onclick=()=>{if(!srCfg())return;if(!SV.sr.on&&!SV.sr.ok){SV.sr.ok=1}SV.sr.on=!SV.sr.on;save();if(SV.sr.on){tag('Others on: they see your nickname, colour and position. Nothing is saved.');if(MW.in&&!SR.on)srEnter()}else{srExit();tag('Others off: playing solo')}srBtn();mwRender()};
+const _mwEnterBtn=mwEnter;mwEnter=function(){_mwEnterBtn.apply(this,arguments);srBtn()};
 /* switches */
 {const q=new URLSearchParams(location.search).get('robots'),n=Math.max(0,Math.min(8,parseInt(q,10)||0));if(n)SR.botN=n}
 window.roomsDebug={start:n=>{SR.botN=Math.max(0,Math.min(8,n|0));tag(SR.botN?'Robot visitors on: enter Music World':'Robot visitors off')},peers:()=>[...SR.peers.values()].map(p=>({id:p.id,nick:p.nick,x:p.x,z:p.z,dance:p.dance})),open:id=>srOpen(SR.peers.get(id)),me:()=>SR.me,clean:srClean,recv:srRecv,inject:m=>srRecv(m)};

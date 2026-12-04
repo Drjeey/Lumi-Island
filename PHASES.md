@@ -2031,3 +2031,16 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **Request:** the Feelings panel covered Lumi, so you could not see the face when you tapped a feeling.
 **What changed:** `Lumi-Island.html` (panel styles), `js/feelings.js` (v4). Feelings is now a bottom sheet (up to 46% of the screen, lighter backdrop) and the camera lifts Lumi above it while it is open, like the avatar sheet.
 **How tested:** in Music World the sheet opened at the bottom, Lumi stayed visible above it and the Wink face was applied. Not tested on a real phone.
+
+## S1: Real shared room connection (built, waiting for Supabase keys)
+
+**Request:** next phase of shared rooms. Decisions so far: Supabase, generated nicknames, Music World first.
+**What changed:** new `design/prototype/js/rooms-config.js` (empty settings file), `js/rooms.js` (v2), `Lumi-Island.html` (script tags).
+- **Supabase Realtime connection** written directly over a WebSocket (no extra library, nothing downloaded from a third party): joins one room channel and sends and receives the same small messages the robots use. Every incoming message still goes through the same checks.
+- **Late joiners:** when someone new appears, everyone already there announces themselves and their position, so people see each other straight away. A quiet position message goes out every 8 seconds and anyone silent for 25 seconds is dropped, so a closed phone does not leave a ghost.
+- **Opt-in:** a new **Others: off/on** button in the Music World panel, shown only once the settings file is filled in. Turning it on says what is shared (nickname, colour, position; nothing saved).
+- **Solo fallback:** if the service is unreachable or the room closes, the visitors disappear, a note says "playing solo" and everything else keeps working.
+- **Settings file** `rooms-config.js` holds only the public URL and publishable key. Empty today, so the public site behaves exactly as before.
+**How tested (no real service yet):** with a small local stand-in server that speaks the same Realtime messages, two tabs saw each other join; one tab's walk (moved 3 steps), dance, feeling and phrase appeared in the other; leaving removed the person from the other tab; a wrong address fell back to solo with the note. Robots still work.
+**Not tested:** the real Supabase service (key format, project settings, limits), a real phone, many people at once.
+**Needs from the owner:** create the Supabase project and send the Project URL and publishable key; then I fill in `rooms-config.js`, test against it and rebuild.
