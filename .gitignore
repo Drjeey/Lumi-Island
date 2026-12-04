@@ -27,3 +27,8 @@ installer/Output/
 video/
 .impeccable/
 design/netlify-site/
+# commercial recordings stay local; see design/prototype/assets/music/README.md
+design/prototype/assets/music/*.mp3
+design/prototype/assets/music/*.m4a
+design/prototype/assets/music/*.ogg
+design/prototype/assets/music/*.wav

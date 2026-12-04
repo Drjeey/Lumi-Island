@@ -1787,3 +1787,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** at 390 x 844 on a fresh save: tilt set to 1.15, island visibly taller and larger on screen, hints and dock unaffected.
 
 **Not tested:** the village and tour views at the new angle on a phone, a real tall phone, the Help line on screen. The link-preview picture (og:image) still needs the final Netlify address.
+
+## M5: your songs added
+
+**What changed:** seven songs added to `design/prototype/assets/music/` and listed in `songs.json` (Comfort, Tonight, Pretty Girls, Suffer, Tout Donner guitar remix, Your Number, How Far; the two identical Bex files became one). They show as "♪" chips in Music World ahead of the four built-in songs. `tools/build_site.py` now leaves the music out of the Netlify folder (and writes an empty song list) unless you run it with `--with-music`, and the audio files are git-ignored, so the commercial recordings are neither committed nor published by accident.
+
+**How tested:** all 11 chips load; tapping Comfort played it (146 s), the analyser read strong bass and the screen and lights followed. Not tried: the other six songs, Jam with each (bpm is the 110 default, not measured per song), auto-advance at the end of a song.
+
+**Decision for you:** publishing these recordings on a public Netlify site and a LinkedIn post is a copyright risk (takedown, or worse for the account). Options: launch without the music chips (the built-in songs remain), use songs you have a licence for, or ask the artists. Nothing is published.
