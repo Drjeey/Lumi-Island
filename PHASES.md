@@ -1811,3 +1811,11 @@ Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg conta
 **How tested:** desktop 800 x 536 and phone 390 x 800: every view rendered (orbit, follow, close-up, cinematic cuts), the circle formed with Lumi in the middle, all four photo frames drew correctly from a live capture, no console errors beyond the known 404. About 315 to 330 draw calls inside.
 
 **Not tested:** real taps on a phone, the Save download in the browser, long runs for speed on a slow phone, how the cinematic cuts feel in real time (they were stepped by hand), face-to-face and top-down views by screenshot. The friend in the caption is the nearest one, which in a circle may not be the one in the middle of the frame. The pictures are inspired by your references only in style (purple duotone, neon, comic), no characters or art are copied.
+
+## L5: link-preview picture
+
+**What changed:** `design/prototype/assets/og.jpg` (1200 x 630, 77 KB): a live capture of Music World facing the stage, with "Lumi Island" and "A playable tour of Lumi. Built with Claude Code." The page now has `og:image` and Twitter card tags pointing at it. Link previews need an absolute web address, so the build fills it in: `python tools/build_site.py --with-music --url https://YOUR-SITE.netlify.app` (run from `design/prototype`). Without `--url` the build leaves the image tags out, so nothing points at a broken link.
+
+**How tested:** built with and without `--url`: the tag becomes `https://example.netlify.app/assets/og.jpg` when given, and is removed when not; the image is in the build.
+
+**Not tested:** the real preview on LinkedIn (it only works after the site is live; LinkedIn caches previews, so use its Post Inspector to refresh if you change the picture). The picture shows the on-screen song title of whichever song was playing.
