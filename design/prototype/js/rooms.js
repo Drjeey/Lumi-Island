@@ -18,6 +18,7 @@ const srNick=(na,nb)=>SR_NA[na]+' '+SR_NB[nb];
 /* --- checking what arrives (never trust the sender) --- */
 const SR_ID=/^[a-z0-9]{4,8}$/;
 function srFit(x,z){if(z<-5.1&&Math.abs(x)<5.1)z=-5.1;const r=Math.hypot(x,z);if(r>SR_R){x*=SR_R/r;z*=SR_R/r}return[x,z]}
+const SR_X={clean:{},recv:{},botSend:null,botTick:null};
 function srClean(m){if(!m||typeof m!=='object')return null;const id=typeof m.id==='string'&&SR_ID.test(m.id)?m.id:null;if(!id||id===SR.me.id)return null;
  const ix=(v,len)=>Number.isInteger(v)&&v>=0&&v<len?v:null,nm=v=>Number.isFinite(v)?Math.max(-14,Math.min(14,v)):null;
  switch(m.t){
@@ -29,6 +30,7 @@ function srClean(m){if(!m||typeof m!=='object')return null;const id=typeof m.id=
    if(k==='dance'||k==='circle')return{t:'act',id,k,v:m.v?1:0};
    if(k==='feel'){const v=ix(m.v,FEL.length);return v===null?null:{t:'act',id,k,v}}
    if(k==='say'){const v=ix(m.v,SR_PH.length);return v===null?null:{t:'act',id,k,v}}
+   if(typeof k==='string'&&Object.prototype.hasOwnProperty.call(SR_X.clean,k))return SR_X.clean[k](m,id);
    return null}}
  return null}
 /* --- the visitors --- */
@@ -51,7 +53,8 @@ function srRecv(raw){const m=srClean(raw);if(!m)return;if(m.t==='join'){const ha
   if(m.k==='dance')p.dance=m.v;else if(m.k==='wave'){p.waveT=T;if(!mt&&m.to===SR.me.id)tag(p.nick+' waves at you!')}
   else if(m.k==='feel'&&!mt)srBubble(p.x,p.z,FEL[m.v].t+'!',2);else if(m.k==='say'&&!mt)srBubble(p.x,p.z,SR_PH[m.v],2.6);
   else if(m.k==='hf'&&m.to===SR.me.id&&!mt){srBubble(p.x,p.z,'High-five?',3);tag(p.nick+' wants a high-five! Tap them')}
-  else if(m.k==='hfok'&&m.to===SR.me.id&&SR.hfTo===m.id&&T<SR.hfWait){SR.hfWait=0;srHighFive(p)}}}
+  else if(m.k==='hfok'&&m.to===SR.me.id&&SR.hfTo===m.id&&T<SR.hfWait){SR.hfWait=0;srHighFive(p)}
+  if(Object.prototype.hasOwnProperty.call(SR_X.recv,m.k))SR_X.recv[m.k](m,p,mt)}}
 function srCount(){if(MW.in)mwRender()}
 /* --- sending --- */
 function srOut(msg){if(SR.on&&SR.tr)SR.tr.send(Object.assign({id:SR.me.id},msg))}
@@ -119,20 +122,21 @@ function srRobots(n){const bots=[],rnd=a=>Math.floor(Math.random()*a),pick=a=>a[
  const used=()=>bots.filter(b=>b.in).length,mkId=()=>{let s='';for(let i=0;i<5;i++)s+='abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)];return s};
  const tr={onmsg:null,emit(m){const c=JSON.parse(JSON.stringify(m));tr.onmsg&&tr.onmsg(c)},
   send(m){/* what I send; the robots react to it */
+   if(SR_X.botSend)SR_X.botSend(tr,bots,m,me);
    if(m.t==='move'){me.x=m.x;me.z=m.z}
    else if(m.t==='act'&&m.k==='wave'){const b=bots.filter(q=>q.in).sort((a,c)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(c.x-me.x,c.z-me.z))[0];if(b&&Math.hypot(b.x-me.x,b.z-me.z)<9)b.reply={k:'wave',at:T+.7}}
    else if(m.t==='act'&&m.k==='hf'){const b=bots.find(q=>q.id===m.to);if(b&&b.in){b.reply={k:'hf',at:T+.6};b.tx=me.x-1.2;b.tz=me.z+.3;b.st='walk'}}
    else if(m.t==='act'&&m.k==='dance'&&m.v){const b=bots.filter(q=>q.in).sort((a,c)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(c.x-me.x,c.z-me.z))[0];if(b){b.tx=me.x+1.6;b.tz=me.z+.5;b.st='walk';b.reply={k:'dance',at:T+1.5}}}
    else if(m.t==='act'&&m.k==='say'){const b=bots.filter(q=>q.in)[0];if(b&&Math.random()<.6)b.reply={k:'say',at:T+1.2}}},
   close(){bots.forEach(b=>b.in=false)},
-  tick(dt){const t=T;
+  tick(dt){const t=T;if(SR_X.botTick)SR_X.botTick(tr,bots,t,me,dt);
    if(joinQ.length&&t>joinT){const b=joinQ.shift();b.in=true;b.x=(Math.random()-.5)*10;b.z=1+Math.random()*5;[b.x,b.z]=srFit(b.x,b.z);b.tx=b.x;b.tz=b.z;b.st='idle';b.next=t+1+Math.random()*3;tr.emit({t:'join',id:b.id,na:b.na,nb:b.nb,c:b.c,a:b.a});joinT=t+.4+Math.random()*.6}
    if(spawned<n){const b={id:mkId(),na:rnd(SR_NA.length),nb:rnd(SR_NB.length),c:rnd(AV_COLS.length),a:rnd(SR_ACCS.length+1),in:false,x:0,z:0,tx:0,tz:0,st:'idle',next:0,mt:0,dn:0,reply:null};bots.push(b);joinQ.push(b);spawned++}
    if(t>nextChurn){nextChurn=t+18+Math.random()*20;const act=bots.filter(b=>b.in);if(act.length>Math.max(1,n-1)&&Math.random()<.6){const b=pick(act);b.in=false;tr.emit({t:'leave',id:b.id});setTimeout(()=>{if(tr.onmsg){b.in=false;b.id=mkId();b.na=rnd(SR_NA.length);b.nb=rnd(SR_NB.length);joinQ.push(b)}},4000)}}
    bots.forEach(b=>{if(!b.in)return;
     if(b.reply&&t>b.reply.at){const r=b.reply;b.reply=null;if(r.k==='wave'){tr.emit({t:'act',id:b.id,k:'wave',to:SR.me.id});setTimeout(()=>tr.emit({t:'act',id:b.id,k:'say',v:0}),500)}else if(r.k==='hf'){tr.emit({t:'act',id:b.id,k:'hfok',to:SR.me.id})}else if(r.k==='dance'){tr.emit({t:'act',id:b.id,k:'dance',v:1});b.dn=t+6}else if(r.k==='say'){tr.emit({t:'act',id:b.id,k:'say',v:1+rnd(SR_PH.length-1)})}}
     if(b.st==='walk'){const dx=b.tx-b.x,dz=b.tz-b.z,L=Math.hypot(dx,dz),sp=1.6*dt;if(L<=sp+.05){b.x=b.tx;b.z=b.tz;b.st='idle';b.next=t+2+Math.random()*4;tr.emit({t:'move',id:b.id,x:+b.x.toFixed(1),z:+b.z.toFixed(1)})}else{b.x+=dx/L*sp;b.z+=dz/L*sp;if(t>b.mt){b.mt=t+.33;tr.emit({t:'move',id:b.id,x:+b.x.toFixed(1),z:+b.z.toFixed(1)})}}}
-    else if(t>b.next){const r=Math.random();if(r<.5){const p=srFit((Math.random()-.5)*14,-3+Math.random()*10);b.tx=p[0];b.tz=p[1];b.st='walk'}else if(r<.68){tr.emit({t:'act',id:b.id,k:'dance',v:1});b.dn=t+4+Math.random()*4;b.next=b.dn+.5}else if(r<.78){tr.emit({t:'act',id:b.id,k:'wave',to:''});b.next=t+3}else if(r<.9){tr.emit({t:'act',id:b.id,k:'say',v:rnd(SR_PH.length)});b.next=t+3}else{tr.emit({t:'act',id:b.id,k:'feel',v:rnd(FEL.length)});b.next=t+3}}
+    else if(t>b.next&&!(b.hold>t)){const r=Math.random();if(r<.5){const p=srFit((Math.random()-.5)*14,-3+Math.random()*10);b.tx=p[0];b.tz=p[1];b.st='walk'}else if(r<.68){tr.emit({t:'act',id:b.id,k:'dance',v:1});b.dn=t+4+Math.random()*4;b.next=b.dn+.5}else if(r<.78){tr.emit({t:'act',id:b.id,k:'wave',to:''});b.next=t+3}else if(r<.9){tr.emit({t:'act',id:b.id,k:'say',v:rnd(SR_PH.length)});b.next=t+3}else{tr.emit({t:'act',id:b.id,k:'feel',v:rnd(FEL.length)});b.next=t+3}}
     if(b.dn&&t>b.dn){b.dn=0;tr.emit({t:'act',id:b.id,k:'dance',v:0})}})}};
  return tr}
 /* opt-in switch in the Music World panel (only shown when a service is configured) */

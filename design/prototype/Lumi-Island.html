@@ -164,6 +164,7 @@ body.menuOpen #dsChip,body.menuOpen #feChip,body.menuOpen #mm{visibility:hidden}
 #srD{position:fixed;inset:0;z-index:13;display:flex;align-items:flex-end;justify-content:center;background:rgba(40,30,60,.12)}#srD[hidden]{display:none}#srD .p{width:min(460px,100%);max-height:56vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 34px rgba(60,30,80,.28)}#srD h2{margin:0 0 2px;font-size:18px}#srD h3{margin:10px 0 6px;font-size:14px}#srD .note{margin:0 0 8px;font-size:12px;opacity:.8}#srD .b{padding:7px 11px;font-size:13px}
 body.concert #dsChip,body.concert #feChip{right:auto;left:12px}body.concert #dsChip{top:calc(150px + var(--sat))}body.concert #feChip{top:calc(196px + var(--sat))}
 @media(max-height:450px){body.concert #dsChip,body.concert #feChip{display:none}body.concert:has(#mwd.min) #dsChip,body.concert:has(#mwd.min) #feChip{display:flex}}
+#pyB{position:fixed;left:12px;right:156px;z-index:6;display:flex;align-items:center;gap:8px;justify-content:space-between;background:rgba(255,255,255,.95);border-radius:16px;padding:7px 10px;box-shadow:0 6px 18px rgba(60,30,80,.3);font:700 13px system-ui,sans-serif;color:#3d3431}#pyB[hidden]{display:none}#pyB .b{padding:7px 12px;font-size:13px;background:#FFE14A;font-weight:800}#pyB .b:disabled{background:#C9F0DA}.bkN[data-v]::after{content:' · ' attr(data-v);font-weight:800;color:#7A5FD0}#mwChal,#mwCong{background:#FFF0C2}#mwChal[hidden],#mwCong[hidden]{display:none}
 </style></head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
@@ -238,7 +239,8 @@ body.concert #dsChip,body.concert #feChip{right:auto;left:12px}body.concert #dsC
 <script src="js/avatar.js?v=3"></script>
 <script src="js/dancemoves.js?v=1"></script>
 <script src="js/rooms-config.js?v=1"></script>
-<script src="js/rooms.js?v=3"></script>
+<script src="js/rooms.js?v=4"></script>
+<script src="js/party.js?v=4"></script>
 <script src="js/ux2.js?v=7"></script>
 <script src="js/frame.js?v=2"></script>
 <script src="js/perf.js?v=1"></script>

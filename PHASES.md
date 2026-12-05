@@ -2078,3 +2078,16 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 **How tested:** a script with two clients joined a room on the real service and a message from one reached the other. In the game, two tabs with **Others: on** saw each other in Music World ("1 here" in the header), the dance state arrived, and leaving removed the visitor. Nothing was stored.
 **Not tested:** a real phone, more than two people, long sessions, free-plan limits under load.
 **Notes:** anyone with the site can join the room (that is the design), so every incoming message is checked by the game before use. Opt-in is per person through **Others: on**. Remember to add the short privacy note before sharing widely.
+
+## P1: Things to do together in the shared room
+
+**Request:** the shared room was not exciting. Chosen: group dance challenges, conga line and dance circle, group photo and song vote, shared star showers and goals (all four).
+**What changed:** new `design/prototype/js/party.js`; `js/rooms.js` (v4: a small extension point for new message types and robot behaviour); `Lumi-Island.html` (script, banner and button styles). All of it appears only when someone else is in the room (friends or robots).
+- **Dance challenge:** a new **Challenge** button. One person calls a move, everyone taps **Copy!** on a banner above the panel, friends visibly do the move, and the room combo grows with fireworks and cheers (5 rounds, nobody can fail; low turnout just resets the combo kindly). Stardust at combo 3 and 6.
+- **Conga:** a **Conga** button starts a line; tap a friend's Lumi and choose **Join conga** to follow behind them (it snakes around as they walk; pressing a walk key leaves). Stardust for lines of 3 and 5. **Circle:** friends who turn Circle on form an outer ring around the crowd's ring.
+- **Group photo and vote:** with friends in the room, **Photo** frames the whole floor and captions it "Lumi × 3 friends". Tapping a song becomes a **vote** (counts show on the song buttons); when more than half of the room agrees, everyone's song switches.
+- **Star showers:** every so often, at the same moment for everyone (a shared clock), stars fall; walk into them to catch them. A room goal (a few stars, grows with the room size) sets off a light show for all, with a little stardust, a few times per visit.
+- **New messages** (challenge, copy, conga, vote, star) go through the same checks as the rest; unknown ones are dropped.
+- **Robots** join in: they copy challenges, vote, join your conga, run after the stars, and sometimes start a challenge or conga themselves, so a lone tester sees the invitations.
+**Bug found while testing:** the first version forgot to label its messages, so every one was rejected; fixed and re-tested.
+**How tested (robots, phone size):** a challenge with 5 of 5 copying gave combo x1 with fireworks; a conga of 4 robots followed in a chain, the button counted 5 and stardust was paid once; a song vote switched the song; a star shower spawned and robots caught stars with the banner counting; the group photo used the wide view with the "friends" caption. **Not tested:** two real phones, clock differences between phones for the star showers, frame rate with 8 people, the shared circle ring with real friends.
