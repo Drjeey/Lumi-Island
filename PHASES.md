@@ -2069,3 +2069,12 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 - **Friends clap along** when Lumi dances close to them. The dance circle and reduced motion are left as they were.
 - **Robot and real visitors** dance with the same moves (each person gets their own sequence).
 **How tested:** over 20 seconds in Music World all ten moves plus the clap and the group cheer showed up on different dancers, the reaction hearts and stars appeared, positions stayed valid and there were no new console errors. Visitors' dances ran with 4 robots. Not tested: frame rate on a real phone, and how each move reads close up on the small screen.
+
+## S2: Shared rooms switched on (Supabase project connected)
+
+**Request:** set up Supabase with the owner's own account and connect it.
+**What was done:** the Supabase connector was moved from the company account to the owner's own organization. A new project **lumi-island** (region eu-west-1, free plan, $0/month) was created there; the existing `aws-quiz` project was not touched. No tables or database changes are needed: only Realtime Broadcast is used.
+**What changed:** `design/prototype/js/rooms-config.js` now holds the project's public URL and publishable key (public by design; the secret keys are never used).
+**How tested:** a script with two clients joined a room on the real service and a message from one reached the other. In the game, two tabs with **Others: on** saw each other in Music World ("1 here" in the header), the dance state arrived, and leaving removed the visitor. Nothing was stored.
+**Not tested:** a real phone, more than two people, long sessions, free-plan limits under load.
+**Notes:** anyone with the site can join the room (that is the design), so every incoming message is checked by the game before use. Opt-in is per person through **Others: on**. Remember to add the short privacy note before sharing widely.
