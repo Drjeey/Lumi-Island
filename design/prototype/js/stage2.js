@@ -84,7 +84,7 @@ if(S.shower&&T>=S.shower.next){S.shower.next=T+.07;for(let k=0;k<2&&S.shower.n>0
 if(FS.mode==='focus'||FS.mode==='break'){FS.left-=dt*FS.speed;if(FS.left<=0)finishSession()}
 if(T>FS.nextUI){FS.nextUI=T+.25;if(FS.mode==='focus'||FS.mode==='break')panel()}
 /* mood tint */
-const tgc=FS.mode==='focus'?AMBER:FS.mode==='break'?GREEN:null;if(tgc)moodC.lerp(tgc,1-Math.exp(-dt*4));moodW+=((tgc?1:0)-moodW)*(1-Math.exp(-dt*3));bodyMat.color.copy(PEACH).lerp(moodC,moodW*.9);
+const tgc=(FS.mode==='focus'||(typeof fishFocus==='function'&&fishFocus()))?AMBER:FS.mode==='break'?GREEN:null;if(tgc)moodC.lerp(tgc,1-Math.exp(-dt*4));moodW+=((tgc?1:0)-moodW)*(1-Math.exp(-dt*3));bodyMat.color.copy(PEACH).lerp(moodC,moodW*.9);
 /* sprout growth */
 const p=FS.mode==='focus'?1-FS.left/FS.total:T<FS.holdUntil?1:0;FS.grow+=(p-FS.grow)*Math.min(1,dt*(p>FS.grow?3:1.5));const g=FS.grow,hh=lerp(.55,1.3,g);
 trunk2.scale.set(lerp(.7,1.2,g),hh,lerp(.7,1.2,g));crown2.position.y=.5*hh;const cs=sm(clamp((g-.2)/.8,0,1));crown2.scale.setScalar(cs+1e-3);crown2.visible=cs>.01;leaves.position.y=.5*hh;leaves.scale.setScalar(Math.max(1e-3,1-clamp(g*4,0,1)));leaves.visible=g<.25;

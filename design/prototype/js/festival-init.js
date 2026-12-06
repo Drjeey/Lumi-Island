@@ -1,5 +1,5 @@
 /* ================= FESTIVAL F1: Frozen Village ================= */
-const VX=21,VR=2.5*VS,FEST={state:0,sparkUntil:0,intro:false,q:[],gold:0,iceSp:0,onIce:0,svT:0,qT:0,nextOrn:0,nextSmoke:0},V={lights:0,friends:0,wonder:0},GL={until:0,x:VX,y:.9,z:0,zoom:.5};let vilW=0,warmV=-1,pondV=1,smkI=0;
+const VX=24,VR=2.5*VS,FEST={state:0,sparkUntil:0,intro:false,q:[],gold:0,iceSp:0,onIce:0,svT:0,qT:0,nextOrn:0,nextSmoke:0},V={lights:0,friends:0,wonder:0},GL={until:0,x:VX,y:.9,z:0,zoom:.5};let vilW=0,warmV=-1,pondV=1,smkI=0;
 const _w=new THREE.Vector3(),_o=new THREE.Object3D(),_c2=new THREE.Color();
 Object.assign(TD,{
 dot:x=>{const g=x.createRadialGradient(64,64,0,64,64,60);g.addColorStop(0,'#fff');g.addColorStop(.55,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)},

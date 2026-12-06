@@ -2138,3 +2138,135 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 - **Navigation mechanic:** same "Lumi stays on top, the planet turns underneath her" walking as the Little Planet (pad, taps, hops, camera unchanged). New here: the **pond** gently pushes Lumi back like a soft wall, except on the **stepping stones**, which she can walk across; the fence and cabin push back softly too. **Globe view** zooms out and slowly turns the planet.
 - **Friendship and play (the Lumi feature):** a **bond meter** in the panel that only ever grows. **Sit by the pond** (walks to the shore; standing still near the water slowly fills the bond with little hearts), **Feed the sheep** (walks to one, hearts), **Play with Lumi** (squish and giggle, the real petting animation), **Visit the cabin**. At 100% a "Best friends!" card and a one-time stardust bonus. Nothing ever goes down.
 **How tested (browser):** entered from the map; Sit by the pond walked to the shore and the bond rose; Lumi crossed the pond along the stones to the far shore; Feed the sheep and Visit the cabin walked there and finished; Play squished and gave bond; Leave returned to the island. Not tested: reaching 100%, real phone, 60 fps, landscape, reduced motion, shared-room walking (W5). Floating rocks are decoration only (hopping onto them was left out to keep it simple).
+
+## S1 (Lumi World review): every world names its Lumi feature
+
+**Request:** after a by-hand review of the worlds (the `/ccgs` skills were not available), the shortlist starts with telling players which real Lumi feature each world shows and what to do first.
+**What changed:** `design/prototype/js/worlds.js` (v5) and one style rule in `Lumi-Island.html`. No other files.
+- **World Map cards** now have a "Teaches: …" line (Music, a quiet story break for Book World, Focus sessions, command bar and friends, weather and looks, playing together).
+- **Panels** of Music World, Dockside Cove, Stilt Village, Little Planet and Pond Planet get a short "In the real Lumi app: …" strip under the title. The text follows Lumi's own guides (focus lengths, music, play gestures, weather, looks). Book World has no strip because it is an island extra, not a Lumi feature.
+- **Arrival line:** about 2 seconds after entering a world a short "do this first" message appears (for example "Walk to a pier end and tap Fish: try 30 s").
+**How tested (browser):** the map shows six "Teaches" lines; five panels carry the strip; entering the cove showed the arrival line; no new console errors. Not tested: phone width, the other worlds' arrival lines, reduced motion. Note: the cove strip describes the amber, quiet focus look that the cove itself does not show yet (that is S2). Nothing committed.
+
+## S2 (Lumi World review): Dockside Cove shows Focus
+
+**Request:** make the cove teach the real Focus feature, not just run a timer.
+**What changed:** `design/prototype/js/cove.js` (v3), one condition in `js/stage2.js` (now v1 in the page) and the version numbers in `Lumi-Island.html`.
+- While fishing, **Lumi turns amber** (the colour she uses in a real focus session) and goes back to her normal peach when fishing ends or stops.
+- The panel title becomes a **countdown** ("Focus time · 4:32") that ticks every second, and the hint says Lumi turns amber and keeps quiet "like in a real focus session". The panel strip from S1 still lists the real lengths (15, 25, 45, 60).
+- It does not start the home island's real focus mode, so nothing else locks while fishing.
+**How tested (browser):** a 30-second try showed the countdown (title "Focus time · 0:12", then back to "Dockside Cove · 4/8 fish"), Lumi's body colour went to amber while fishing and returned to peach, no console errors. Not tested: the 5/15/25-minute sessions in real time, phone width. Nothing committed.
+
+## S3 (Lumi World review): Stilt Village recap
+
+**Request:** turn the five house demos into one takeaway the player can use in the real Lumi.
+**What changed:** `design/prototype/js/stilt.js` (v4) and a few style rules in `Lumi-Island.html`.
+- When the fifth house has been visited and its card is closed, a **"You have seen it all"** card opens once. It says "Press Win+Alt+Space from anywhere on your PC, then type one of these" and lists the five features with real phrases from Lumi's own guides: `remind 20m stretch`, the command bar (`focus 45`, `note call mum`), music (`next`, ask what is playing), coding agents (`claude fix the login bug`) and the island ("click the island"). A little sparkle burst and one-time +3 stardust.
+- The Lighthouse "example numbers" label from W3 stays (it is already clearly marked as an example).
+**How tested (browser):** with four houses already visited, opening and closing the fifth showed the recap with five rows, saved so it shows only once, no console errors (the recap uses the same sheet as the house cards, so it closes with Close or Escape). Not tested: opening the recap from a fresh save by visiting all five houses by walking, phone width. Nothing committed.
+
+## S4 (Lumi World review): Little Planet teaches "Around you"
+
+**Request:** make the weather and outfit parts of the Little Planet point at the real Lumi features.
+**What changed:** `design/prototype/js/planet.js` (v7) and its version number in `Lumi-Island.html`. Text only, no new objects.
+- **Rain zone:** the first time you walk into it the message says "Rain zone! In the real app, Lumi can show your local weather" (later visits keep the short "It starts to rain. Lumi opens an umbrella"). The panel hint names the zone too.
+- **Snow zone:** the first time, "Snow zone! Lumi also has seasonal looks in the real app" (then the short line). The panel hint explains it.
+- **Barn:** arriving says the barn is where Lumi picks a look and that the real app also has seasonal looks (a rain-specific line if it is raining there).
+- Honest note: the barn's outfit sheet only has colours and accessories (ears, flower, halo...), nothing weather-specific, so I did not make it auto-pick a "rain outfit". The weather link is by wording.
+**How tested (browser):** with the first-time flags reset, jumping to the rain zone and the snow zone showed the new messages and hints; no console errors. Not tested: the barn message in rain, phone width. Nothing committed.
+
+## S5 (Lumi World review): World Map "what you've learned"
+
+**Request:** make the Sky Boat map show which real Lumi features the player has actually tried.
+**What changed:** `design/prototype/js/worlds.js` (v6) and a style rule in `Lumi-Island.html`.
+- Each world card shows **"✓ Tried"** once its feature was done, or **"To try: …"** with one concrete action until then: Music = visit the concert; Cove (Focus) = catch a fish, for example with the 30-second fishing; Stilt Village = visit all five houses (with an "x/5 houses" count); Little Planet = walk into the rain or snow zone; Pond Planet = try Play with Lumi. Book World has none (it is an island extra).
+- The map's top line now reads, for example, "Features tried: 2 of 5. Still to try: Music, Weather and looks." and "You have tried them all!" when done.
+**How tested (browser):** with a save where everything was done, all five cards showed the tick and the summary said all tried; with the progress flags cleared in memory, the cards showed the "To try" lines, the 2/5 house count and the "Still to try" list; no console errors. Not tested: phone width, a fresh save played through by hand. Nothing committed.
+
+## S6 (Lumi World review): early Sky Boat hint
+
+**Request:** make sure a new player learns in the first minute that the Sky Boat opens the other worlds.
+**What changed:** `design/prototype/js/worlds.js` (v7). It adds one entry to the existing first-minute hint list (placed right after the Frozen Village hint): after the player has walked around and about 50 seconds have passed, on the home island and with the map closed, one hint appears once: "See the little Sky Boat with the balloon? Tap it (Click on desktop) to open the World Map and visit new worlds." It uses the same hint box, timing and "shown once" saving as the other hints.
+**How tested (browser):** with the other hints marked seen and the walking/time conditions set, the hint appeared with the right text and no console errors. Not tested: it appearing naturally in a fresh first minute, phone wording ("Tap" is chosen on touch devices by the existing check). Nothing committed.
+
+## Lumi World review: summary of S1 to S6
+Method: the `/ccgs` skills were not available here, so each review step was done by hand. Files changed (all uncommitted): `design/prototype/js/worlds.js`, `cove.js`, `stage2.js`, `stilt.js`, `planet.js`, `Lumi-Island.html`, `PHASES.md`. `lumi/*.py` and the settings UI were not touched.
+
+## P1 fixes (Frozen Village audit): buttons, labels, King hint, ice glide
+Method: the `/ccgs` skills were not used for these fixes; the audit and fixes were done by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/`):**
+- **HUD overlap:** at about 800x537 the Explore and Feelings chips covered the Cool and Dash buttons. When the ability grid is showing, both chips now sit on the left under the title card (CSS in `Lumi-Island.html`).
+- **"Use here" says what it will do:** festival targets now carry a name (`nm`), so the button reads "Relight the window", "Pick up the present", "Catch the ornament", "Say hi to the wisp" or "Open Santa's Workshop". It stays "Use here" when nothing named is close (`festival.js` v9, `workshop.js` v2, `guide.js` v7). Travelling away from the village now also closes the Workshop panel.
+- **Frost King idle hint:** new `js/kinghint.js`. After 10 seconds with no progress the current step is said again with more help (every 14 seconds after that). It never costs anything.
+- **Soft ice glide:** new `js/icefx.js`. When a hop lands on the frozen pond Lumi slides a little further and slows to a stop, with a few sparkles. It stops at the pond edge or any solid, and is off with reduced motion.
+
+**Not done here:** the village is still small (about 4.4 units); that is Part 3 (world scale).
+
+**How tested (built-in browser, test pane at about 3 fps):** at 801x537 no HUD buttons overlap (checked all pairs); the button label changed to "Relight the window" near a dim window and "Open Santa's Workshop" near the workshop; the Workshop panel closed when travelling; in the King fight the idle hint appeared at 10 s; a hop onto the pond slid about 0.3 units further and stopped. No new console errors (the only entries are the old `_ds` stylesheet 404 and a stale crash from an older page load).
+
+**Not tested:** real phone, 60 fps, reduced motion, King phases 2 and 3.
+
+## C1 (Lumi World cast, item 1): Pip the courier and a simple memory
+Method: built by hand from `design/worlds-cast.md` (the ccgs skills were not used). Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/`):**
+- New `js/cast.js`. Pip is a small orange frog built with the existing `mwChar`, holding a parcel. He stands in two of his three worlds each day (Home by the Sky Boat, Dockside Cove on the first pier, Stilt Village near the hub), turns toward Lumi when she is within 5 units, and bobs gently (still with reduced motion, and still during Focus or a boss fight).
+- Tapping him, or pressing "Say hi to Pip", walks Lumi up and shows a speech bubble for 5 seconds. Lines teach each world's feature: the World Map at Home, Focus at the cove, the five houses at Stilt Village.
+- Memory: `SV.npc` records who Lumi has met, how many times she has talked in each world, and where she last met each character. Lines: first meeting introduces him; later talks rotate; if Lumi last talked to him in another world he says so; every fourth talk he nudges toward a world Lumi has not visited. Saved values are validated on load.
+- The "Use here" button now names the nearest target only if that target has a name; the Sky Boat is now "Open the World Map" (`guide.js` v8, `worlds.js` v8). This fixed a bug where the button said "Say hi to Pip" while the boat was actually nearer.
+
+**Not done:** Pond Planet (it is a sphere, so placing a character needs separate work). Pip's other lines for Pond come with item 2.
+
+**How tested (built-in browser, test pane):** Pip appeared and talked at Home, Dockside Cove and Stilt Village; the bubble followed him; the memory object saved and the lines rotated (introduction, teaching line, rotating lines, a "Book World" nudge); a placement check showed all three spots are on walkable ground. No new console errors.
+
+**Not tested:** real phone, reduced motion, Pip's day rotation across real days, and how his bubble looks on a narrow portrait screen.
+
+## C1 (Lumi World cast, item 2): Old Bram, Mira and Rook
+Method: built by hand from `design/worlds-cast.md`. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/js/cast.js` v3):**
+- Three more recurring characters, each with a look, a prop, a greeting and 2 to 3 lines per world, the first of which teaches something: **Old Bram** (brown bear with a lantern; Frozen Village: light up dim windows, Stilt Village: reminders), **Mira** (lilac cat with a backpack; Home: the World Map, Frozen Village: seasonal looks, Book World: stories), **Rook** (navy penguin; Dockside Cove: Focus keeps Lumi quiet, Frozen Village: a friendly race).
+- A character with three worlds shows in two of them each day; Bram and Rook (two worlds) always show.
+- Placement is checked against walkable ground and the existing obstacles (the cove spot is computed from the pier). Mira in the village was moved off the workshop.
+- All cast members hide during the Frost King cinematic and fight.
+
+**Not done:** Little Planet and Pond Planet (spheres, so placing a character needs separate work); Mira's planet weather line and Bram's pond line wait for that.
+
+**How tested (built-in browser, test pane):** a placement check for all 10 spots (all walkable, none overlapping an obstacle by more than a hair); in the Frozen Village Bram, Mira and Rook all appeared, the button read "Say hi to Rook", and each gave an introduction plus a teaching line; in Book World Mira talked from a tap target; memory saved for all four characters. No new console errors.
+
+**Not tested:** Rook at the cove and Mira at Home on screen (placement only), real phone, reduced motion. In Book World the "Use here" button stays hidden (existing behaviour), so Mira is reached by tapping her.
+
+## C1 (Lumi World cast, item 3): Neighbours row in the World Map
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/js/cast.js` v4):** the World Map now ends with a "Neighbours: N of 4 met" section under the world cards. Each cast member has a coloured initial, their name, a "met" tag once Lumi has talked to them, where Lumi last talked to them, and the worlds they are often in ("Not met yet. Often in: ..." before that). It redraws every time the map opens. Built with `textContent` only.
+
+**How tested (built-in browser):** the map showed all 6 world cards and 4 neighbours, with "met" tags and last-seen worlds; with the memory cleared it showed "Not met yet" for all four, then the memory was restored. No new console errors.
+
+**Not tested:** a real phone (the list makes the map scroll longer on a short screen), and the layout on a narrow portrait screen.
+
+## C1 (Lumi World cast, item 4): a bigger Frozen Village
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/`):**
+- `js/core.js` v2: the village layout scale `VS` goes from 1.6 to 2.2. Houses, presents, wisps, the pond, creature spawns and the disc itself are all laid out from `VS`, so the village is now about 5.5 units in radius and its walkable area went from 61 to about 109, while objects keep their size (so it feels roomier, not zoomed in).
+- `js/festival-init.js` v2: the village moves from x=21 to x=24, so the bridge from the home island stays a comfortable length.
+- `js/cast.js` v5: a small **Snow Lookout** (a snowy rise, a bench and a lamp) on the north-west edge, where Old Bram now keeps watch.
+
+**Cut:** the lantern path to the Workshop. The middle of the village is already busy (tree, pond, Workshop), so there was no clean line for it.
+
+**How tested (built-in browser, test pane):** the village disc measured 6 units to its edge and 109 in area; all 5 windows relit by auto-walking in about 20 seconds; the Workshop opened; the ice glide still works on the pond; the home to village and back trip lands Lumi on walkable ground; the Frost King cinematic and phase 1 start with the King behind the island and the cast hidden; forced phases 2 and 3 placed crystals and the King without errors; all cast members were still reachable. No new console errors.
+
+**Not tested:** the rest of the King fight (win), Santa's fight, ornaments and presents, the minimap and camera framing on a narrow phone, and real-phone frame rate.
+
+## C1 (Lumi World cast, item 5): calm pips above creatures
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**Note on the Part 2 finding:** creatures already had a calm ring on the ground that fills as they calm (I had not looked at it on screen when I wrote the audit). It is small and low contrast from the village camera, so pips are added above the creature rather than replacing it.
+
+**What changed (`design/prototype/js/pips.js` v2, new):** each creature shows one small dot per calm point it needs, floating above it. Filled dots are warm gold, empty ones are faint white. They appear on the first calm, pop slightly when a point is added, and fade two seconds after the last change. They hide when the creature settles. With reduced motion they do not pop. Cosmetic only; nothing depends on them.
+
+**How tested (built-in browser):** an Ember Wisp and a Frost Wisp were calmed step by step; the dots were created with the right count (4 and 5), the filled count tracked the calm value (3 of 5, and 3 of 4 before it settled), the group showed after a calm and hid after the creature settled, and a new calm showed it again. A zoomed screenshot showed the pips as a small gold smudge above the Frost Wisp. No new console errors.
+
+**Not tested:** how readable the pips are on a real phone, and with several creatures at once (they are small at the village camera distance).

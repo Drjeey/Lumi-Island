@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,PI=Math.PI,sm=t=>t*t*(3-2*t);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,COARSE=matchMedia('(pointer:coarse)').matches;
-const CY=.97,LS=.68,HS=1.8,VS=1.6,HR=6*HS,HE=5*HS,PX=2.7*HS,PZ=1.3*HS,PVX=1*VS,PVZ=1.05*VS;let T=0;
+const CY=.97,LS=.68,HS=1.8,VS=2.2,HR=6*HS,HE=5*HS,PX=2.7*HS,PZ=1.3*HS,PVX=1*VS,PVZ=1.05*VS;let T=0;
 /* ---------- audio (off by default) ---------- */
 let AC,snd=false;
 const tone=(f0,f1,d,ty='sine',v=.08,at=0)=>{if(!snd)return;AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02)};

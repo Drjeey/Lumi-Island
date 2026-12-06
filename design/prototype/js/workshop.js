@@ -25,7 +25,7 @@ wsB.add(wall,roof,sn,ch,door,knob,sign,star,gl);
 wsB.userData.star=star;wsB.userData.gl=gl}
 wsB.scale.setScalar(.9);vil.add(wsB);obst.push({x:VX+WSP.x,z:WSP.z,r:.66,loc:'village'});
 /* tap target and smoke */
-const _fTw=fTargets;fTargets=function(){const o=_fTw();const p=new THREE.Vector3(VX+WSP.x,.5,WSP.z);o.push({p,loc:'village',sz:1.1,fn:wsGo});return o};
+const _fTw=fTargets;fTargets=function(){const o=_fTw();const p=new THREE.Vector3(VX+WSP.x,.5,WSP.z);o.push({p,loc:'village',nm:"Open Santa's Workshop",sz:1.1,fn:wsGo});return o};
 function wsDoor(){return[VX+WSP.x+wsF.x*1.35,WSP.z+wsF.z*1.35]}
 function wsGo(){const[x,z]=wsDoor();goFor('village',x,z,wsOpen)}
 let wsSmoke=0;
@@ -60,3 +60,6 @@ setPose('cheerUp',1.4);hopSmall();spawnBurst('star',new THREE.Vector3(S.x,.9,S.z
 wsRender()}
 $('#wsWrap').onclick=wsWrap;$('#wsClose').onclick=wsClose;
 wsEl.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();wsClose()}});
+
+/* P1 fix: leaving the village closes the Workshop panel */
+const _trWs=travel;travel=function(to,cb){if(typeof WS!=="undefined"&&WS.open&&to!=="village")wsClose();return _trWs.apply(this,arguments)};

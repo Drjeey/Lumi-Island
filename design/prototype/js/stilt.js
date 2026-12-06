@@ -105,8 +105,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&SK.in&&!SK.busy&&!(typeof TO
 function skGo(i){const h=SKH[i];goFor('stilt',SKX+h.dx,h.dz,()=>skOpen(i))}
 let skDemoTm=0;
 function skOpen(i){const h=SKH[i];lumi.rotation.y=0;$('#skIT').textContent=h.n;$('#skIK').textContent='In the real Lumi app: '+h.t;$('#skIX').textContent=h.x;$('#skID').innerHTML='';$('#skIB').textContent=h.b;$('#skIB').onclick=()=>skDemo(i);skInfo.hidden=false;$('#skIC').focus({preventScroll:true});SK.cur=i;
- if(!SV.sk.dem.includes(h.id)){SV.sk.dem.push(h.id);save();if(typeof payOnce==='function')payOnce('skh'+i,1)}}
-function skClose(){skInfo.hidden=true;clearInterval(skDemoTm);SK.cur=-1;try{cv.focus({preventScroll:true})}catch(e){}}
+ if(!SV.sk.dem.includes(h.id)){SV.sk.dem.push(h.id);save();if(typeof payOnce==='function')payOnce('skh'+i,1);if(SV.sk.dem.length>=SKH.length&&!SV.sk.recap)SK.recapNext=true}}
+function skClose(){skInfo.hidden=true;clearInterval(skDemoTm);SK.cur=-1;try{cv.focus({preventScroll:true})}catch(e){}if(SK.recapNext){SK.recapNext=false;setTimeout(skRecap,350)}}
 $('#skIC').onclick=skClose;skInfo.addEventListener('click',e=>{if(e.target===skInfo)skClose()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!skInfo.hidden){skClose();e.stopImmediatePropagation()}},true);
 function skDemo(i){const id=SKH[i].id,D=$('#skID');clearInterval(skDemoTm);
  if(id==='post'){SK.rem=T+15;D.innerHTML='<div class="skBar">Reminder set: stretch, in 15 seconds</div>';tag('Reminder set for 15 seconds');skClose();return}
@@ -116,6 +116,10 @@ function skDemo(i){const id=SKH[i].id,D=$('#skID');clearInterval(skDemoTm);
  if(id==='cafe'){skClose();if(typeof goWorld==='function')goWorld('music');return}
  if(id==='work'){skClose();SK.ag={t0:T};tag('An agent starts: thinking...');return}
  if(id==='light'){D.innerHTML='<div class="skChips"><span>Memory 42%</span><span>Battery 80%</span><span>Online</span></div><p class="note">Example numbers. The real island shows your own.</p>';SK.lamp&&(SK.lampT=T+4);if(typeof payOnce==='function')payOnce('skg1',1)}}
+/* S3: once every house has been visited, one card sums up the five features with the real shortcut and phrases */
+const SKREC=[['Reminders','remind 20m stretch'],['Command bar','Win+Alt+Space, then focus 45 or note call mum'],['Music','next, or ask what is playing'],['Coding agents','claude fix the login bug'],['PC at a glance','click the island']];
+function skRecap(){if(!SK.in)return;SV.sk.recap=1;save();if(typeof payOnce==='function')payOnce('skr9',3);$('#skIT').textContent='You have seen it all';$('#skIK').textContent='Try these in the real Lumi';$('#skIX').textContent='Press Win+Alt+Space from anywhere on your PC, then type one of these:';
+ $('#skID').innerHTML='<div class="skRec">'+SKREC.map(r=>'<div><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div>';$('#skIB').textContent='Got it';$('#skIB').onclick=skClose;skInfo.hidden=false;$('#skIC').focus({preventScroll:true});spawnBurst('sparkle',new THREE.Vector3(S.x,1.5,S.z),0xFFD36A,{n:12,size:.2})}
 /* --- parcels and lanterns --- */
 const skDoor=i=>({x:SKX+SKH[i].dx,z:SKH[i].dz});
 SK.box=new THREE.Group();{skM(cvBox,mat(0xC98A5E,.8),0,0,0,.42,.34,.42,SK.box);skM(cvBox,mat(0xFF6FA3,.8),0,0,0,.08,.36,.44,SK.box);skM(cvBox,mat(0xFF6FA3,.8),0,0,0,.44,.36,.08,SK.box)}scene.add(SK.box);SK.box.visible=false;
@@ -143,4 +147,4 @@ const _sanSK=santaStep;santaStep=function(dt){_sanSK(dt);skStep(dt)};
 /* chips and tap targets */
 $('#skTools').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>skGo(+b.dataset.i));
 const _fTsk=fTargets;fTargets=function(){const o=_fTsk();if(SK.in&&skInfo.hidden)SKH.forEach((h,i)=>o.push({p:new THREE.Vector3(SKX+h.cx,1.1,h.cz),loc:'stilt',sz:2,fn:()=>skGo(i)}));return o};
-window.stiltDebug={enter:()=>{S.loc==='home'?skGate():tag('Go home first')},leave:()=>skLeave(),open:skOpen,go:skGo,ok:skOK,near:skNear,state:()=>({in:SK.in,par:SV.sk.par,carry:!!SK.carry,lit:skLit(),dem:SV.sk.dem.slice(),loc:S.loc,x:+(S.x-SKX).toFixed(2),z:+S.z.toFixed(2)})};
+window.stiltDebug={recap:skRecap,enter:()=>{S.loc==='home'?skGate():tag('Go home first')},leave:()=>skLeave(),open:skOpen,go:skGo,ok:skOK,near:skNear,state:()=>({in:SK.in,par:SV.sk.par,carry:!!SK.carry,lit:skLit(),dem:SV.sk.dem.slice(),loc:S.loc,x:+(S.x-SKX).toFixed(2),z:+S.z.toFixed(2)})};

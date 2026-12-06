@@ -63,7 +63,7 @@ function uxStep(dt){
  const busy=uxBusy();if(!busy&&SV.ux.w)UX.t+=dt;
  if(UX.shown&&(busy||T>UX.hideAt)){uxHint.hidden=true;UX.shown=null}
  /* the Interact button */
- if(T>(UX.iT||0)){UX.iT=T+.25;$('#bColDot').hidden=$('#advDot').hidden;const on=uxCanInteract(),b=$('#bInt');if(b.hidden===on)b.hidden=!on}
+ if(T>(UX.iT||0)){UX.iT=T+.25;$('#bColDot').hidden=$('#advDot').hidden;const on=uxCanInteract(),b=$('#bInt');if(b.hidden===on)b.hidden=!on;if(on){let lb='Use here';try{let bt=null,bd=1e9;fTargets().forEach(a=>{if(a.loc!==S.loc)return;const d=Math.hypot(a.p.x-S.x,a.p.z-S.z);if(d<bd){bd=d;bt=a}});if(bt&&bt.nm&&bd<(S.loc==='village'?4:3.2))lb=bt.nm}catch(e){}if(b.textContent!==lb){b.textContent=lb;b.setAttribute('aria-label',lb==='Use here'?'Use what is near Lumi':lb)}}}
  if(busy)return;
  if(!SV.ux.w&&UX.welcomeAt===null)UX.welcomeAt=T+.6;
  if(!SV.ux.w&&T>UX.welcomeAt&&!S.asleep){uxEl.hidden=false;return}

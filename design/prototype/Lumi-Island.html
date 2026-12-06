@@ -49,7 +49,14 @@
 .skBar{background:#2B2540;color:#fff;border-radius:14px;padding:10px 14px;font:600 15px/1.2 ui-monospace,Consolas,monospace;min-height:40px}.skBar i{opacity:.7;font-style:normal;animation:skbl 1s steps(2) infinite}@keyframes skbl{50%{opacity:0}}
 .skRes{margin:6px 2px 8px;font-size:13px;font-weight:700;color:#2a8a4a;min-height:18px}.skChips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.skChips span{background:#E2F5EA;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}
 .ppBond{height:8px;border-radius:99px;background:rgba(120,90,70,.15);overflow:hidden;margin:6px 2px 0}.ppBond i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF9FC4,#FFD36A);border-radius:99px;transition:width .6s}
-</style></head><body>
+.wFeat{margin:2px 2px 6px;font-size:12px;line-height:1.35;color:#5a4b6a;background:rgba(185,166,240,.16);border-radius:12px;padding:6px 10px}.wFeat b{color:#3d3431}.wmT .wmF{color:#6b5a8a;font-weight:600;margin-top:1px}
+.skRec{display:grid;gap:4px;margin-bottom:8px}.skRec div{display:flex;flex-direction:column;background:#F3EFFB;border-radius:12px;padding:6px 10px}.skRec b{font-size:13px}.skRec span{font:600 12px/1.3 ui-monospace,Consolas,monospace;color:#4a3a6a}
+.wmT .wmL{font-weight:700;color:#8a6a3a;margin-top:1px}.wmT .wmL.ok{color:#2a8a4a}
+</style><style>/* P1 fix: Explore and Feelings chips move to the left when the ability grid is showing, so they never cover Cool or Dash */
+body:has(#verbs:not([hidden])) #dsChip,body:has(#verbs:not([hidden])) #feChip{right:auto;left:12px}
+body:has(#verbs:not([hidden])) #dsChip{top:calc(116px + var(--sat))}
+body:has(#verbs:not([hidden])) #feChip{top:calc(160px + var(--sat))}</style>
+</head><body>
 <div id="app">
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Lumi Island, a floating island with Lumi"></canvas>
 <div id="top"><h1>Lumi Island</h1><div id="clock">Morning</div><div id="hint">Click ground: hop. Drag Lumi: pet. Drag empty ground: pan (Shift-drag: orbit). Wheel or pinch: zoom. Arrows move, Space waves, E interacts, Esc menu.</div><div id="stats"><span id="stStars">Stars: 0</span><span id="stDust">Stardust: 0</span><span id="stFl">Flowers: 0</span></div></div>
@@ -90,11 +97,11 @@
  if(!ok){window.LUMI_NO3D=1;box("<b style=\"font-size:20px\">Lumi Island needs 3D graphics</b><p style=\"max-width:320px\">Your browser could not start 3D (WebGL). Try opening this page in Chrome or Safari, or update your browser.</p>","position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#FFE9D6;color:#3d3431;font:15px/1.4 system-ui,sans-serif");return}
  var ua=navigator.userAgent||"";if(/Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|LinkedInApp/i.test(ua)&&!sessionStorage.getItem("lumiIab")){window.addEventListener("load",function(){var b=box("<span>Tip: for the smoothest play, tap the menu (&#8943;) and choose Open in browser.</span> <button type=\"button\" style=\"margin-left:8px;border:0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:700\">OK</button>","position:fixed;left:8px;right:8px;top:8px;z-index:30;background:rgba(40,20,70,.92);color:#fff;border-radius:14px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;text-align:center");b.querySelector("button").onclick=function(){sessionStorage.setItem("lumiIab","1");b.remove()}})}
 })();</script>
-<script src="js/core.js"></script>
-<script src="js/stage2.js"></script>
-<script src="js/festival-init.js"></script>
+<script src="js/core.js?v=2"></script>
+<script src="js/stage2.js?v=1"></script>
+<script src="js/festival-init.js?v=2"></script>
 <script src="js/fx.js"></script>
-<script src="js/festival.js?v=8"></script>
+<script src="js/festival.js?v=9"></script>
 <script src="js/creatures.js"></script>
 <script src="js/abilities.js"></script>
 <script src="js/feel.js"></script>
@@ -107,29 +114,33 @@
 <script src="js/advent.js?v=2"></script>
 <script src="js/boss.js"></script>
 <script src="js/wardrobe.js"></script>
-<script src="js/workshop.js"></script>
+<script src="js/workshop.js?v=2"></script>
 <script src="js/explore.js?v=2"></script>
 <script src="js/wood.js"></script>
 <script src="js/santa.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/books.js?v=4"></script>
 <script src="js/tour.js?v=12"></script>
-<script src="js/guide.js?v=6"></script>
+<script src="js/guide.js?v=8"></script>
+<script src="js/kinghint.js"></script>
+<script src="js/icefx.js"></script>
 <script src="js/music.js?v=2"></script>
 <script src="js/musicworld.js?v=18"></script>
 <script src="js/discover.js?v=8"></script>
 <script src="js/feelings.js?v=4"></script>
 <script src="js/books2.js?v=2"></script>
 <script src="js/avatar.js?v=3"></script>
-<script src="js/cove.js?v=2"></script>
-<script src="js/planet.js?v=6"></script>
-<script src="js/stilt.js?v=2"></script>
+<script src="js/cove.js?v=3"></script>
+<script src="js/planet.js?v=7"></script>
+<script src="js/stilt.js?v=4"></script>
 <script src="js/pond.js?v=1"></script>
 <script src="js/dancemoves.js?v=1"></script>
 <script src="js/rooms-config.js?v=1"></script>
 <script src="js/rooms.js?v=4"></script>
 <script src="js/party.js?v=4"></script>
-<script src="js/worlds.js?v=4"></script>
+<script src="js/worlds.js?v=8"></script>
+<script src="js/cast.js?v=5"></script>
+<script src="js/pips.js?v=2"></script>
 <script src="js/ux2.js?v=9"></script>
 <script src="js/frame.js?v=2"></script>
 <script src="js/perf.js?v=1"></script>

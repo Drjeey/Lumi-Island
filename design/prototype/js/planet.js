@@ -72,7 +72,7 @@ function plPadPos(){if(!PL.in){plPad.hidden=true;return}plPad.hidden=!!PL.busy;c
 setInterval(plPadPos,350);addEventListener('resize',plPadPos);
 const plGot=()=>PL.fl.filter(o=>o.got).length;
 function plRender(){$('#plT').textContent='Little Planet · '+plGot()+'/'+PL.fl.length+' flowers';
- $('#plHint').textContent=PL.wx==='rain'?'It is raining here. Lumi has an umbrella. Walk on to find sunshine.':PL.wx==='snow'?'Snow near the poles! Walk back toward the road to warm up.':PL.globe?'Globe view: watch the planet turn. Tap Globe view again to come back down.':'Walk all the way round: tap the ground, use the pad, or drag to look. Collect flowers, wave at the bus, and visit the cows.'}
+ $('#plHint').textContent=PL.wx==='rain'?'Rain zone. In the real app Lumi can show your local weather. Walk on to find sunshine.':PL.wx==='snow'?'Snow zone near the poles. The real Lumi also has seasonal looks. Walk back toward the road to warm up.':PL.globe?'Globe view: watch the planet turn. Tap Globe view again to come back down.':'Walk all the way round: tap the ground, use the pad, or drag to look. Rain and snow zones show the weather idea; the barn is for looks.'}
 /* --- gate, enter, leave --- */
 function plGate(){if(PL.in||PL.busy)return;if(typeof TOUR!=='undefined'&&TOUR.on){tag('Leave the tour first');return}if(KING.active||KING.cine){tag('Finish the Frost King first');return}if(SAN.active){tag('Leave the Santa fight first');return}if(S.sit||FS.mode==='focus'||FS.mode==='break'){tag('Lumi is focusing right now');return}
  tag('The Sky Boat lifts off...');PL.busy=true;bkFadeDo(()=>{PL.busy=false;plEnter()})}
@@ -115,7 +115,7 @@ function plStep(dt){PL.w+=((PL.in?1:0)-PL.w)*Math.min(1,dt*2.5);if(!PL.in)return
   const w=plWorld(o.c).multiplyScalar(PLR).add(PLG.position);spawnBurst('sparkle',w,PL_FLC[o.k],{n:8,size:.16});sfx.plink&&sfx.plink();tag(PL_FLN[o.k]+' flower '+plGot()+'/'+PL.fl.length);plRender();
   if(typeof payOnce==='function'){payOnce('plf'+o.k,1);if(plGot()===PL.fl.length){payOnce('plf99',6);card('All the flowers!',2.4)}}}});
  /* weather by where Lumi is */
- const wx=plAng(u,PL_RAIN)<.85?'rain':Math.abs(u.y)>.78?'snow':'';if(wx!==PL.wx){PL.wx=wx;plRender();if(wx==='rain')tag('It starts to rain. Lumi opens an umbrella');else if(wx==='snow')tag('Snowy! This is the top of the world');else if(PL.hist)tag('The sky clears');PL.hist=1}
+ const wx=plAng(u,PL_RAIN)<.85?'rain':Math.abs(u.y)>.78?'snow':'';if(wx!==PL.wx){PL.wx=wx;plRender();if(wx==='rain'){tag(SV.pl.rs?'It starts to rain. Lumi opens an umbrella':'Rain zone! In the real app, Lumi can show your local weather');SV.pl.rs=1;save()}else if(wx==='snow'){tag(SV.pl.ss?'Snowy! This is the top of the world':'Snow zone! Lumi also has seasonal looks in the real app');SV.pl.ss=1;save()}else if(PL.hist)tag('The sky clears');PL.hist=1}
  plUmb.visible=PL.wx==='rain';PLW.o.visible=!!PL.wx&&!RM;
  if(PLW.o.visible){const rain=PL.wx==='rain',sp=rain?6.5:1,P=PLW.p;PLW.m.color.setHex(rain?0xA8D4FF:0xFFFFFF);PLW.m.size=rain?.17:.14;PLW.m.opacity+=((rain?.7:.9)-PLW.m.opacity)*Math.min(1,dt*3);
   for(let i=0;i<PLW.n;i++){P[i*3+1]-=sp*dt;if(!rain)P[i*3]+=Math.sin(t*1.5+i)*dt*.3;if(P[i*3+1]<0){P[i*3]=PLX+(Math.random()-.5)*10;P[i*3+1]=3.5+Math.random()*1.5;P[i*3+2]=(Math.random()-.5)*10}}PLW.o.geometry.attributes.position.needsUpdate=true}
@@ -125,7 +125,7 @@ function plStep(dt){PL.w+=((PL.in?1:0)-PL.w)*Math.min(1,dt*2.5);if(!PL.in)return
 const _sanPL=santaStep;santaStep=function(dt){_sanPL(dt);plStep(dt)};
 /* --- things to tap --- */
 $('#plGlobe').onclick=()=>{PL.globe=!PL.globe;$('#plGlobe').setAttribute('aria-pressed',PL.globe?'true':'false');$('#plGlobe').textContent=PL.globe?'Back down':'Globe view';plRender()};
-function plBarnGo(){plGoTo(()=>PLA.barn,2.4,()=>{tag('The barn has outfits!');if(typeof avOpen==='function'){avOpen();SV.pl.barn=1;save();wmSeen('planet')}})}
+function plBarnGo(){plGoTo(()=>PLA.barn,2.4,()=>{tag(PL.wx==='rain'?'Rainy here! The barn is where Lumi picks a look':'The barn is where Lumi picks a look. The real app also has seasonal looks');if(typeof avOpen==='function'){avOpen();SV.pl.barn=1;save();wmSeen('planet')}})}
 function plBusGo(){plGoTo(()=>PL.bus.c,2.4,()=>{setPose('wave',1.6);flash('happy',1.8);tag('Beep beep! The bus waves back');spawnBurst('heart',plWorld(PL.bus.c).multiplyScalar(PLR).add(PLG.position).add(new THREE.Vector3(0,1,0)),0xFFFFFF,{n:5,size:.3});if(!SV.pl.bus){SV.pl.bus=1;save()}if(typeof payOnce==='function')payOnce('plb1',2)})}
 function plCowGo(i){const o=PL.cows[(i==null?Math.floor(Math.random()*PL.cows.length):i)];plGoTo(()=>o.c,1.5,()=>{setPose('cheeks',1.4);flash('happy',1.6);tag('Moo! The cow likes Lumi');spawnBurst('heart',plWorld(o.c).multiplyScalar(PLR).add(PLG.position).add(new THREE.Vector3(0,.9,0)),0xFFFFFF,{n:5,size:.3});SV.pl.cows++;save();if(typeof payOnce==='function')payOnce('plc1',1)})}
 $('#plBarnB').onclick=plBarnGo;$('#plBusB').onclick=plBusGo;$('#plCowB').onclick=()=>plCowGo();

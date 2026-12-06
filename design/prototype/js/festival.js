@@ -122,10 +122,10 @@ function greet(w){if(w.friend)return;w.friend=1;w.hop=T;SV.q.wisps[w.i]=1;setPos
 function chaseOrn(o){o.chased=true;o.ct=T;const a=Math.atan2(S.z-o.lz,S.x-o.lx),d=.95*Math.max(.6,S.sc);goFor('village',o.lx+Math.cos(a)*d,o.lz+Math.sin(a)*d,()=>catchOrn(o),o)}
 function catchOrn(o){if(!orns.includes(o)||(o.state!=='fall'&&o.state!=='landed')){return}o.state='caught';o.k=0;o.p0.copy(o.s.position);o.slot=SV.q.orn+orns.filter(q=>q!==o&&q.state==='caught').length;setPose('reach',1.1);flash('happy',1.4);hopSmall()}
 function fTargets(){const out=[];
-GIFTS.forEach(g=>{if(!g.got&&!g.anim)out.push({p:new THREE.Vector3(g.x,.5,g.z),loc:g.loc,sz:.7,fn:()=>goFor(g.loc,g.x,g.z,()=>collectGift(g))})});
-HOUSES.forEach(H=>{if(!H.lit){const p=H.pane.getWorldPosition(new THREE.Vector3());out.push({p,loc:'village',sz:.35,fn:()=>goFor('village',p.x,p.z+.6,()=>relight(H))})}});
-orns.forEach(o=>{if(o.state==='fall'||o.state==='landed')out.push({p:o.s.position.clone(),loc:'village',sz:.45,fn:()=>chaseOrn(o)})});
-wisps.forEach(w=>{if(w.sc>.5&&!w.friend)out.push({p:new THREE.Vector3(w.x,.4,w.z),loc:'village',sz:.8,fn:()=>goFor('village',w.x,w.z+.9,()=>greet(w))})});return out}
+GIFTS.forEach(g=>{if(!g.got&&!g.anim)out.push({p:new THREE.Vector3(g.x,.5,g.z),loc:g.loc,nm:'Pick up the present',sz:.7,fn:()=>goFor(g.loc,g.x,g.z,()=>collectGift(g))})});
+HOUSES.forEach(H=>{if(!H.lit){const p=H.pane.getWorldPosition(new THREE.Vector3());out.push({p,loc:'village',nm:'Relight the window',sz:.35,fn:()=>goFor('village',p.x,p.z+.6,()=>relight(H))})}});
+orns.forEach(o=>{if(o.state==='fall'||o.state==='landed')out.push({p:o.s.position.clone(),loc:'village',nm:'Catch the ornament',sz:.45,fn:()=>chaseOrn(o)})});
+wisps.forEach(w=>{if(w.sc>.5&&!w.friend)out.push({p:new THREE.Vector3(w.x,.4,w.z),loc:'village',nm:'Say hi to the wisp',sz:.8,fn:()=>goFor('village',w.x,w.z+.9,()=>greet(w))})});return out}
 function tapFest(e){if(S.loc==='bridge')return false;const r=cv.getBoundingClientRect();let b=null,bd=1e9;fTargets().forEach(t=>{_w.copy(t.p).project(cam);if(_w.z>1)return;const d=Math.hypot((_w.x+1)/2*r.width+r.left-e.clientX,(1-_w.y)/2*r.height+r.top-e.clientY);let rad=50;if(t.sz)rad=Math.max(50,t.sz/(2*cam.position.distanceTo(t.p)*Math.tan(16*PI/180))*r.height);if(d<rad&&d<bd){bd=d;b=t}});if(!b)return false;b.fn();return true}
 function festInteract(){const t=fTargets().filter(a=>a.loc===S.loc);let b=null,bd=1e9;t.forEach(a=>{const d=Math.hypot(a.p.x-S.x,a.p.z-S.z);if(d<bd){bd=d;b=a}});if(!b||bd>(S.loc==='village'?4:3.2))return false;b.fn();return true}
 $('#bFest').onclick=()=>{if(KING.cine){skipCine();return}if(KING.active)leaveKing();if(S.loc==='home')travel('village');else if(S.loc==='village')travel('home')};

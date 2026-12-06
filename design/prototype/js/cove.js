@@ -106,8 +106,8 @@ cvPad.querySelectorAll('button').forEach(b=>{const k=b.dataset.k,on=e=>{e.preven
 $('#cvHide').onclick=()=>{const m=cvEl.classList.toggle('min');$('#cvHide').textContent=m?'Show':'Hide';$('#cvHide').setAttribute('aria-expanded',m?'false':'true');cvPadPos()};
 function cvPadPos(){if(!CV.in){cvPad.hidden=true;return}cvPad.hidden=!!(CV.busy||CV.ride);const r=cvEl.getBoundingClientRect();cvPad.style.bottom=Math.max(8,innerHeight-r.top+8)+'px'}
 setInterval(cvPadPos,350);addEventListener('resize',cvPadPos);
-function cvRender(){$('#cvT').textContent='Dockside Cove · '+SV.cv.fish.length+'/'+CV_FISH.length+' fish';const f=CV.fish;$('#cvStop').hidden=!f;$('#cvTools').querySelectorAll('[data-m]').forEach(b=>b.hidden=!!f);
- $('#cvHint').textContent=f?(f.on?'Fishing: '+Math.max(0,Math.ceil(f.end-T))+' s left. Nothing can go wrong.':'Walking to the pier end...'):'Tap a plank to walk, tap a boat to ride to the next pier, or pick a fishing time (this is Lumi’s Focus feature).'}
+function cvRender(){const f=CV.fish,rem=f&&f.on?Math.max(0,Math.ceil(f.end-T)):0,mmss=Math.floor(rem/60)+':'+String(rem%60).padStart(2,'0');$('#cvT').textContent=f&&f.on?'Focus time · '+mmss:'Dockside Cove · '+SV.cv.fish.length+'/'+CV_FISH.length+' fish';$('#cvStop').hidden=!f;$('#cvTools').querySelectorAll('[data-m]').forEach(b=>b.hidden=!!f);
+ $('#cvHint').textContent=f?(f.on?'Focus: '+mmss+' left. Lumi turns amber and keeps quiet, like in a real focus session. Nothing can go wrong.':'Walking to the pier end...'):'Tap a plank to walk, tap a boat to ride to the next pier, or pick a fishing time (this is Lumi’s Focus feature).'}
 /* --- entering and leaving --- */
 function cvGate(){if(CV.in||CV.busy)return;if(typeof TOUR!=='undefined'&&TOUR.on){tag('Leave the tour first');return}if(KING.active||KING.cine){tag('Finish the Frost King first');return}if(SAN.active){tag('Leave the Santa fight first');return}if(S.sit||FS.mode==='focus'||FS.mode==='break'){tag('Lumi is focusing right now');return}
  tag('The boat sets off...');CV.busy=true;bkFadeDo(()=>{CV.busy=false;cvEnter()})}
@@ -148,8 +148,10 @@ $('#cvFire').onclick=()=>{if(CV.fish||CV.ride)return;goFor('cove',CVX+1.9,1.5,()
 const _fTcv=fTargets;fTargets=function(){const o=_fTcv();if(CV.in&&!CV.ride&&!CV.fish)CV.boats.forEach((b,i)=>{if(b.g.visible)o.push({p:new THREE.Vector3(CVX+b.bx,.2,b.bz),loc:'cove',sz:1.4,fn:()=>{const p=CV_PIERS[i];goFor('cove',CVX+p.bx-p.ux*.8,p.bz-p.uz*.8,()=>cvRideTo(i))}})});return o};
 /* --- every frame --- */
 const _sanCV=santaStep;santaStep=function(dt){_sanCV(dt);cvStep(dt)};
+function fishFocus(){return !!(CV.in&&CV.fish&&CV.fish.on)}
 function cvStep(dt){CV.w+=((CV.in?1:0)-CV.w)*Math.min(1,dt*2.5);if(!CV.in)return;const t=T,night=clamp(cur.n,0,1);
  if(CV.ride)cvRideStep();else cvFishStep();
+ if(CV.fish&&CV.fish.on&&T>(CV.tk||0)){CV.tk=T+1;cvRender()}
  /* the camera follows Lumi along the piers and keeps the whole cove in view near the middle */
  const k=1-Math.exp(-dt*2.6),lx=S.x-CVX,far=clamp(Math.hypot(lx,S.z)/9,0,1);GL.until=T+1e9;GL.y=.4;GL.x+=((CVX+lx*(.45+.2*far))-GL.x)*k;GL.z+=((S.z*(.55+.15*far)-.2)-GL.z)*k;GL.zoom=1.05;
  if(!document.querySelector('#feP:not([hidden]),#avD:not([hidden]),#srD:not([hidden]),#wmD:not([hidden])')&&t>CV.vt){CV.vt=t+.25;const sr=stage.getBoundingClientRect(),pr=cvEl.getBoundingClientRect();CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}
