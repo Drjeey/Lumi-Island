@@ -2270,3 +2270,158 @@ Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were n
 **How tested (built-in browser):** an Ember Wisp and a Frost Wisp were calmed step by step; the dots were created with the right count (4 and 5), the filled count tracked the calm value (3 of 5, and 3 of 4 before it settled), the group showed after a calm and hid after the creature settled, and a new calm showed it again. A zoomed screenshot showed the pips as a small gold smudge above the Frost Wisp. No new console errors.
 
 **Not tested:** how readable the pips are on a real phone, and with several creatures at once (they are small at the village camera distance).
+
+## W5: Shared rooms in Dockside Cove and Stilt Village (robots tested, real service not)
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/js/rooms.js` v6):**
+- The room code that only worked in Music World now runs from a small world table (`SRW`): each world has its own group, x offset, ground check and "spokes" (the lines visitors are placed on). Music World keeps its original behaviour. Cove and Stilt Village are new.
+- Visitors in the cove stand on the piers and in Stilt Village on the planks (incoming positions are moved toward the hub until they are on ground). Tapping a visitor, or "Use here" near one, opens the same sheet: wave, high-five, dance together (a little hop dance outside Music World), say a phrase, mute. The tap prompt reads "Say hi to <nickname>".
+- Real sharing is a separate opt-in per world (`SV.sr.w`): an "Others: off" button now sits in the cove and Stilt panels (shown only when a service is configured). Turning it on in Music World never shares you in another world. Each world uses its own channel (`lumi-cove`, `lumi-stilt`).
+- Robot visitors (`?robots=N`, up to 8) now work in all three worlds.
+- Music World's party activities (challenge, copy the dance, song vote, star showers) stay in Music World.
+
+**How tested (built-in browser, robots only):** Music World with 5 robots still works (5 visitors on the floor); the cove and Stilt Village each showed 5 visitors, all on valid ground, attached to the right world group, with tap targets; a high-five in the cove paid out; leaving a world removed its visitors; the new "Others: off" buttons appeared with the service configured and nothing connected. No console errors.
+
+**Performance (8 robots, test pane, so only relative):** 8 visitors add about 87 draw calls and 35,000 triangles in the cove, 82 and 34,000 in Stilt Village, and about 98 and 41,000 in Music World (already the heaviest, at about 300,000 triangles). Each visitor costs about 4,400 triangles, mostly the smooth spheres in `mwChar`. Step times were too noisy to trust (the cove 6.7 to 7.7 ms, Stilt 9.8 to 14.9 ms, Music World 18 and 11 ms in two orders), so a real-phone check is still needed.
+
+**Not tested:** the real service in the cove and Stilt Village (I did not switch it on, since that sends your nickname and position to the shared service), real phones, reduced motion, and Little Planet, Pond Planet and Book World (spheres and a different layout; not added).
+
+**Suggested follow-up:** lower the sphere detail on visitors, which would cut about two thirds of their cost.
+
+## Dragon World, Step 1: research (2026-12-06)
+
+**What changed:** added `design/dragon-world-research.md` only. No code touched.
+
+**Contents:** per-game notes (BotW/TotK, Fortnite, HTTYD, Skyrim/Elden Ring, Sky, Pokémon Arceus/Scarlet-Violet, Flight Rising, Journey, Monster Hunter Wilds) and mobile notes (Genshin, Fortnite Mobile, Alto/Subway Surfers, Pokémon GO, touch-control pitfalls), each with copy/avoid, ending in a 17-rule design list. Every claim is tagged as sourced from a search or as my own judgement.
+
+**Gaps:** searches returned little for Skyrim dragon handling, Legends: Arceus, Flight Rising, the HTTYD game controls, and camera motion sickness; those parts are marked as my own knowledge. Nothing here is tested on a device.
+
+## Dragon World, Step 2: design (2026-12-06)
+
+**What changed:** added `design/dragon-world-design.md` only. No code touched.
+
+**How:** `/ccgs:quick-design` ran but is meant for changes under a week and points whole systems to `/design-system`, which needs `.claude/docs` and `design/gdd/` (missing here). I wrote the design by hand following the brainstorm / systems / level / narrative / ux structure, then did a self-review (12 issues, fixes already in the text).
+
+**Contents:** flight config table, flight rules (take-off, landing, dismount, energy, collisions, camera), Roost layout, ring course, sky routes, five dragons with bond, Keeper Juno plus recurring cast, picker and HUD, controls (portrait, landscape, one-thumb, tilt, movable buttons, keyboard, gamepad), performance, save shape, six checkpoints.
+
+**Open:** all tuning numbers are untested guesses to be checked in play.
+
+## Dragon World, checkpoint 1: the Dragon Roost (2026-12-06)
+
+**What changed (nothing committed):**
+- New `design/prototype/js/dragon-config.js`: `DRAGON_CFG` (every flight number from the design) and `DRAGONS` (Bloop, Sunny, Zip, Plum, Ember: colours, personality, voice line, handling multipliers). Data only.
+- New `js/dragonworld.js` (v7): the Dragon Roost at `DWX=-340`, `S.loc='roost'`. A round island on a sea of clouds with a small volcano (lava glow, puffs), stream and waterfall off the rim, a tower, Juno's hut, a nest with five moss mounds and a sleeping dragon on each, a ring-course arch, the sky-route gate, four launch pads, lantern posts, bushes, far islets. Panel (Hide, Worlds, Leave, chips for Juno, each dragon, The view), walk pad, speech bubble, camera that follows Lumi, warm peach sky. Tapping a dragon walks Lumi up, wakes it (head lifts, eyes open, tail glows), shows its voice line and a heart burst; first time per dragon pays 1 stardust, all five pays a bonus. Saved in `SV.dw` (met list, chosen dragon).
+- `worlds.js` (v9): "Dragon World" card in the World Map, `wmWhere`, feature line, arrival hint. `cast.js` (v6): Juno the keeper (new), Pip and Old Bram also appear at the Roost; scarf prop. `festival.js` (v10): `groundOK` knows the Roost. `Lumi-Island.html`: new script tags and version bumps.
+- The sky gate and ring arch only show a one-line "opens once you can fly" note for now (flying is checkpoint 3).
+
+**How tested (built-in browser, manual frame stepping):** enter and leave through the World Map; leave straight to Stilt Village from the Roost (the Roost hides, Stilt shows); walk to a dragon and see its line and the "Say hi to" prompt; Juno talks and is added to the Neighbours; saves persist across reload; no console errors from the current code (the pane's `_ds/styles.css` 404 is the test harness, not the game). Phone portrait 375x812 and landscape 812x375 checked: the island fits, the panel and walk pad stay inside the screen, and in landscape the panel starts minimised.
+- Found and fixed while testing: a dragon property named `z` clashed with its z-position, which broke the frame loop (nothing rendered); a duplicate `let _cw` was avoided by renaming; camera zoom tuned (1.35 wide, 1.5 narrow screens).
+- Draw cost in the Roost: about 85,000 triangles in the test pane (the home island is similar), so cheap, but real-phone speed is untested.
+
+**Not tested:** real touch, real phone speed, reduced-motion by eye (code stops all idle motion), night look, the Roost inside the guided tour.
+
+## Dragon World, art pass: five redesigned dragons (2026-12-06)
+
+Redesigned the five Roost dragons using the six reference images as direction (anatomy, silhouette, heads, wings, scale and glow patterns), not as copies. Style decision: friendly-majestic, not aggressive, to match Lumi's soft clay world and a kid-safe tone. Everything is drawn in code.
+
+**What changed (nothing committed):**
+- New `design/prototype/js/dragonmodel.js` (v9): a procedural dragon rig. Canvas scale texture, vertex-colour gradients, segmented neck and tail chains, bone-and-membrane wings rebuilt from joint points, three poses (sleep, wake, fly), one recipe per dragon. Functions use the `dg*` prefix because `dancemoves.js` already owns `dm*`.
+- Each dragon now has its own silhouette and identity: Bloop (leaf-green, big soft head, small rounded wings), Sunny (golden, sun-ray crest), Zip (sky-blue feather wings, fins, slim and fast), Plum (violet crystal-membrane wings, cloud-fluff tail tip), Ember (coral, tall spined crest, lava-glow marks).
+- `dragonworld.js` (v12) builds the dragons through `dgBuild` and drives them with `dgStep`; sleeping dragons fit their moss mounds at the default camera.
+- Review rounds: audit, redesign, detail, visual check at gameplay distance with a debug camera (`dragonDebug.shot/all/look`), final polish. Fixed along the way: folded wings sticking up like sticks, floating nostril dots, bead-like necks, tiny heads, near-invisible crystal membranes.
+- Performance: first build was about 15,000 triangles and 100+ meshes per dragon. Dropping the shared sphere from 14x10 to 9x6 segments cut it to about 6,000 to 7,300 per dragon with no visible change at gameplay distance. Whole Roost frame is about 99,000 triangles in the test pane (was about 139,000). Still above the 3,000 target; merging neck and tail chains into single meshes is the next saving if phones struggle.
+
+**How tested (built-in browser, manual frame stepping):** all five in sleep and wake poses at the default camera and with the debug camera, tap-to-wake flow, no console errors from current code.
+
+**Not tested:** real phone frame rate, reduced-motion by eye, fly pose in actual flight (checkpoint 3), night look.
+
+## Dragon World, checkpoint 2: the dragon picker (2026-12-06)
+
+**What changed (nothing committed):** `dragonworld.js` (v17), `Lumi-Island.html` (version bump).
+- A picker sheet with a swipe row of five cards (name, personality, three handling bars for Speed, Turn and Glide worked out from each dragon's multipliers, three bond hearts, a "your dragon" badge), arrow buttons, a big "Ride [name]" button (56 px) and Close. Swipe, tap a side card, the arrows, or Left/Right keys all move focus; Escape closes it; the arrow and WASD keys no longer walk Lumi while it is open.
+- Instead of a mini 3D viewer (a second renderer would cost phones), the real dragon in the nest wakes, turns to face the camera and sways gently (still under reduced motion), with its voice line in a bubble. The camera frames it above the sheet. On short landscape screens the sheet becomes a right-hand panel and the dragon sits in the free left half.
+- Ways in: the "Choose a dragon" chip, a new "Choose a dragon" board beside Juno's hut (tap target "Choose a dragon"), and talking to Juno (opens it once per visit). Browsing counts as meeting a dragon (same 1 stardust per first meeting).
+- Ride saves the chosen dragon in `SV.dw.dragon` and shows a note that flying opens next. `SV.dw.bond` (0 to 3 per dragon, validated on load) is saved; hearts show 0 until flying exists because bond only grows from flight (checkpoints 3 and 4).
+
+**How tested (built-in browser):** open from chip and from Juno; arrows and keyboard; Escape closes the picker without leaving the Roost; Ride saves (checked in localStorage); desktop 1280x800, phone portrait 375x812 and landscape 812x375 (sheet fits, dragon visible, nothing overlaps). No console errors. Found and fixed: pips drawn grey (bad markup), Explore and Feelings chips over the sheet, the sky gate blocking the camera for southern dragons (higher angle).
+
+**Not tested:** real touch swiping and momentum, tablet size, screen readers, bond hearts filling (no bond source yet).
+
+## Dragon World, checkpoint 3: take-off, flying, landing and the chase camera (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/dragonfly.js` (v4); `dragonworld.js` (v19: obstacle heights, riding hook, a few guards, the Ride button now starts a ride, `SV.dw.fl` flight count); `Lumi-Island.html` (new script tag, version bumps).
+- **Ride flow:** Ride [name] in the picker makes Lumi walk to that dragon, hop on (0.7 s), and the dragon takes off from its own mound (1.7 s climb to about 9 units), then you fly. This differs from the design (take-off from the launch pads): it needs no extra walking and lets landing return to the same mound. The pads stay as decoration for now.
+- **Steering:** floating stick (appears under the first touch on the left 60% of the screen; a faint ghost stick shows before the first touch), or arrows / WASD. Flap button or Space climbs, Dive button or C swoops, Land button or L lands. Banking into turns, no camera roll. Speed, turn rate, climb and sink come from `DRAGON_CFG` times each dragon's handling multipliers.
+- **Landing:** a tap on Land starts an autopilot that flies back to the dragon's mound, slows and settles; tapping again ("Keep flying") cancels. Lumi hops off to the plaza and the panel returns. There is no way to land badly or in the wrong place.
+- **Soft rules:** no energy, no fail. Tower, volcano, hut, arch and gate nudge you around them (they have heights now; fly above about 10 units and nothing is in the way). Past 100 units from the Roost the dragon is gently turned back. Ceiling 70 units, floor 2.2.
+- **Camera:** third-person chase, smoothed (0.18 s; 0.35 s with reduced motion), 9 units back and 3.2 up, field of view 32 to 62 blended in over about 1.2 s and back out on landing. Soft shadow under the dragon to read height. Lumi sits on the dragon's back, scaled to a fixed size, and faces the camera.
+- **Bond:** flying time now fills hearts (about 3, 8 and 15 minutes per heart, saved every 15 s and on landing, a card and hearts when one is earned).
+- **Guards:** Leave and the World Map are refused while flying or walking to a dragon ("Land first"); Roost tap targets are off while flying; the keyboard walk keys are captured while flying.
+
+**How tested (built-in browser, manual frame stepping with `flyDebug`/`dragonDebug`):** all phases (mount, take-off, fly, land, dismount) on Sunny, Zip and Ember; the Ride button path through the picker; right turn confirmed to turn right; pitch, flap and Dive change height; autopilot lands on the mound; a synthetic touch drag on the stick steers; desktop 1280x800, phone portrait 375x812 and landscape 812x375 (buttons fit, nothing overlaps); no console errors. Found and fixed: Lumi far too large on tall screens (scale now fixed in world units).
+
+**Not tested:** real touch and multi-touch (stick plus buttons at once), real phone frame rate in flight, reduced motion by eye, tablet size, the far edge of the sky, flying with the menu open.
+**Not built yet (later checkpoints):** boost and energy, trick roll, rings, wind streams and the ring course (checkpoint 4); sky routes to other worlds and the Fly-home rings (5); wing and trail particles, wind sound, one-thumb auto-fly and tilt, movable buttons (6). The sky and ring-course signs still say "opens once you can fly"; they will be updated in checkpoint 4/5.
+
+## Dragon World, checkpoint 4: boost, energy, trick, rings, ring course and wind streams (2026-12-06)
+
+**What changed (nothing committed):** `dragonfly.js` (v5), new `dragonrings.js` (v2), `dragonworld.js` (v20: saved `cd` courses done and `tips` skipped; Roost sign texts), `Lumi-Island.html`.
+- **Energy:** a round glowing ring top-left (no number). Each dragon's maximum is 100 times its energy multiplier (Bloop 120, Zip 80). Flap costs 8 per second, boost 22 per second; gliding gives 2 per second back, landing 30 per second. When it runs out, boost and flap stop and the dragon glides down gently (about 1 unit per second, scaled by the dragon), the ring pulses, and near the ground (5 units) the dragon lands itself at the nest and refills. Never a fall, never a penalty.
+- **Boost:** Boost button or Shift, speed 26 times the dragon's boost multiplier, camera pulls back a little and widens 62 to 68 degrees (neither under reduced motion; boost also 20% slower then).
+- **Trick:** Trick button or F, a barrel roll (0.8 s, cooldown 1.2 s times the dragon's trick multiplier, so Ember rolls more often), sparkles, small bond gain. Under reduced motion it only sparkles and does not roll.
+- **Rings:** twelve big soft rings around the Roost; the first is the golden arch. Only the next ring glows (strong orange with a halo); the others wait pale, passed ones turn green. Flying through the glowing ring gives +15 energy, sparkles and a small bond gain. Missing a ring is fine: a message says so and the next lights up. Finishing gives stardust once (3), a card, bond, and restarts the course for replay.
+- **Tips:** one line per ring (high ring: Flap, low ring: Dive, long straight: Boost, ring in a wind stream, barrel roll ring, last ring), shown in a pill with a Skip tips button (remembered). Wording follows the input (Tap or Hold vs Space, C, Shift, F). An arrow chip points toward the next ring and says near or far, up or down.
+- **Wind streams:** four visible swirls (two near the Roost, one beside ring 6, one at ring 10): scrolling streaks plus drifting rings. Inside, energy refills at 35 per second and you rise gently.
+- **Controls cluster** now Boost (largest), Flap, Dive, Trick and Land, all 48 px or bigger, rearranged to fit the short landscape screen too.
+
+**How tested (built-in browser, manual frame stepping with `flyDebug` and `ringDebug`):** boost speed (25.6 u/s), field of view 67.5, energy drain; trick roll starts; teleported through all twelve rings in order with one deliberate miss (ring skipped, next lit, course finished, `cd` saved); energy ring, arrow, tips pill; running out of energy then gliding then auto-landing and refilling; phone portrait 375x812 and landscape; no console errors. Made the lit ring stronger after seeing it was too faint against the pale sky.
+
+**Not tested:** real flying through the whole course by hand with touch, real phone frame rate with the streams (about 35 extra transparent meshes), reduced motion by eye, wind streams by eye in a full flight (only seen from the side), sound.
+**Still to come:** sky routes and Fly-home rings (checkpoint 5); wing and trail particles, wind sound, calls, streak counter, collectibles and photo mode, one-thumb auto-fly and tilt, movable buttons (checkpoint 6). The sky-route gate still only says routes open later.
+
+## Dragon World, checkpoint 5: sky routes and Fly-home rings (2026-12-06)
+
+**What changed (nothing committed):** new `dragonroutes.js` (v1, loaded after `cast.js`), `dragonfly.js` (v6: flight limit and input lock hooks, far plane 420 and fog 90/330 while flying), `dragonrings.js` (v3: the guide chip follows the chosen route), `dragonworld.js` (v21: bigger sea of clouds, new sign texts), `Lumi-Island.html`.
+- **Six sky routes** leave the Roost: Stilt Village, Dockside Cove, Pond Planet, Little Planet, Music Stage, Book World. Each has eight thin rings (+10 energy, 8 s cooldown), a soft landing ring at 198 units, a simple low-poly silhouette of the destination and a floating name label.
+- **Guide chip:** tap it (or press G) to cycle: ring course, then each route. It says "To <world> · about N s" with an arrow.
+- **Fast travel:** flying through the landing ring fades out, lands the dragon quietly and drops Lumi in that world ("<dragon> dropped you off"). First visit of each world gives 1 stardust once; visited routes are saved.
+- **Fly-home rings:** an orange ring (with label) in Home, Music, Book World, Dockside Cove and Stilt Village once you have flown; also a bottom-bar target "Fly home to the Dragon Roost".
+- Flight is locked during the fade so nothing drifts; camera, field of view, far plane and fog reset on arrival.
+
+**How tested (built-in browser, `routeDebug`):** route to the Cove (guide text, far plane, fog), landing-ring crossing triggers travel, Fly-home from the Cove returns to the Roost, then all six routes completed end to end (all saved in `SV.dw.rt`). Silhouette seen from 45 units on the Little Planet route: reads clearly with its label. No console errors.
+
+**Not tested:** real touch, phone frame rate (about 75 extra meshes plus the longer fog), reduced motion by eye, phone portrait/landscape look of the route chip and labels, Fly-home rings by eye in Music, Book World and Stilt.
+**Not built:** no Fly-home ring in Little Planet or Pond Planet (sphere worlds; use the World Map). The Roost gate only shows a tag, there is no on-ground Sky Routes card. Silhouettes are simple proxies.
+**Still to come (checkpoint 6):** wing and trail particles, wind sound, calls, streak counter, collectibles and photo mode, one-thumb auto-fly and tilt, movable buttons.
+
+## Dragon World, checkpoint 6: polish and comfort options (2026-12-06)
+
+**What changed (nothing committed):** new `dragonpolish.js` (v3); small edits in `dragonfly.js` (v7: stick zone follows the chosen side, tip pill moved lower), `dragonworld.js` (v22: saved `sw` side, `bs` best streak, `st` best star count), `dragonroutes.js` (v2: route rings count toward the streak), `Lumi-Island.html`.
+- **Trail sparkles:** soft sparkles stream from both wing tips (every 0.075 s, 0.035 s when boosting, warmer colour); under reduced motion fewer, smaller, no drift. One pool of 36 sprites.
+- **Wind sound:** a quiet filtered-noise whoosh that follows speed. Only plays when Sound is on (off by default); fades out and is torn down after landing.
+- **Call:** Tools > Call (or V): the dragon sings back, hearts, tiny bond gain, 1.6 s cooldown.
+- **Sky stars:** 14 glowing stars scattered around the Roost, they come back every flight. Each gives +6 energy; all 14 gives a card and 2 stardust once. A counter pill shows "★ 3/14".
+- **Streak:** rings, route rings and stars chain if each comes within 10 s of the last; "Streak ×N" pill, cards at 3, 5, 8, 12 and 20; best streak saved. A missed course ring resets it. Never punishing.
+- **Photo mode:** Tools > Photo (or P) hides all controls and the dragon cruises straight, hands-off. Snap flashes and saves `lumi-dragon.png` through the browser; Done returns.
+- **Auto-fly:** Tools > Auto-fly steers toward the guide target (ring course or chosen route) so one thumb on Boost is enough; any steering input takes over. Turns off on landing.
+- **Tilt steering:** shown only on touch devices that have motion sensors; opt-in per flight, asks for motion access on iOS.
+- **Swap sides:** mirrors the controls cluster and the stick zone for left-handed play; saved.
+- **Tools** is one small button (bottom corner) that opens a panel; the panel hides the tip pill while open, and sits in a single row in landscape.
+
+**How tested (built-in browser, `plDebug`):** trail and stars appear on take-off; call cooldown; teleported through 3 stars (counter, streak ×4, best saved); auto-fly turned the dragon about 2.5 rad toward the ring; side swap mirrors correctly (text not mirrored) and saves; photo mode hides controls and the dragon keeps a straight line; synthetic tilt events steer; wind source starts when Sound is on; landing cleans everything up (tools, stars, trail, pill); phone portrait 375x812 and landscape 812x375 (landscape overlap found and fixed). No console errors.
+
+**Not tested / needs a real device:** real tilt (axis signs in landscape are a best guess, iOS permission prompt), hearing the wind and call sounds, touch with Tools and the stick together, the Snap download on phones, frame rate with trail plus stars, reduced motion by eye, photo save on iOS Safari.
+**Not built:** movable buttons by dragging (only the left/right swap), a Sky Routes card at the gate, extra dragon animations beyond the call burst.
+
+## Dragon World, QA pass (2026-12-06)
+
+**Checked by hand in the built-in browser** (phone 375x812, 812x375, tablet 768x1024, desktop 1280-ish; flight, picker, rings, routes, Fly-home, polish tools, landing cleanup):
+- **Performance found and fixed:** in the Roost the five dragons are about 100 to 140 meshes each, so a flight frame drew about 850 to 1,200 calls (12.5 ms per step+render on this desktop, which would be far worse on a phone). `dragonpolish.js` (v5) now hides the four resting dragons while the rider is more than 70 units away and shows them again on landing. Result: about 250 draw calls over the Roost, about 175 away from it, 5.7 ms per frame. Checked two flights back to back that all five dragons come back after each landing (an early version forgot to restore them on the second flight; fixed).
+- **Layouts:** controls, Tools panel, guide chip, tip pill and streak pill fit on portrait, landscape, tablet and desktop; the landscape Tools panel overlap was fixed earlier. Swap sides mirrors correctly.
+- **No console errors** beyond the pane's own `_ds/styles.css` 404.
+- **Save data:** new fields `sw`, `bs`, `st` are validated as small integers on load, so a damaged save falls back to 0.
+- **Rules kept:** nothing can fail or punish (running out of energy glides, a missed ring just resets a streak), sound is off by default and the wind only plays with Sound on, no network calls were added, nothing is committed.
+
+**Still needs a real device (cannot be proven here):** frame rate on a mid-range phone with the longer fog and 14 stars plus trail sprites (the Roost group is still about 840 meshes; merging each dragon's parts would be the next saving if it is slow), multi-touch (stick plus buttons plus Tools), real tilt including landscape axis signs and the iOS motion prompt, how the wind and call sounds sound, the Snap download on iOS and Android, reduced motion by eye (the `RM` branches are in place but the preference could not be switched in this pane), flying with the menu open, long play sessions.
+**Known gaps:** buttons can only swap sides (no dragging), no Sky Routes card at the gate, Little Planet and Pond Planet have no Fly-home ring (use the World Map), route silhouettes are simple proxies, dragon animation extras beyond the call are not built.

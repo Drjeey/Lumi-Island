@@ -11,7 +11,8 @@ const WM_DEF=[
  {id:'cove',n:'Dockside Cove',d:'Piers, boats and a campfire. Fish to focus.',c:'#2EC4B6',e:'\u{1F3A3}',go:()=>cvGate()},
  {id:'stilt',n:'Stilt Village',d:'Houses on planks over the water.',c:'#E4572E',e:'\u{1F3E0}',go:()=>skGate()},
  {id:'planet',n:'Little Planet',d:'Walk all the way round a tiny green world.',c:'#6FD36F',e:'\u{1F30D}',go:()=>plGate()},
- {id:'pond',n:'Pond Planet',d:'A quiet planet with a pond and sheep.',c:'#4FA3FF',e:'\u{1F411}',go:()=>ppGate()}
+ {id:'pond',n:'Pond Planet',d:'A quiet planet with a pond and sheep.',c:'#4FA3FF',e:'\u{1F411}',go:()=>ppGate()},
+ {id:'roost',n:'Dragon World',d:'A volcano roost above the clouds. Meet five sleepy dragons.',c:'#FF7A59',e:'\u{1F409}',go:()=>dwGate()}
 ];
 /* S5: what the player has actually tried, per world (a tick appears on its card) */
 const WM_LEARN={
@@ -37,7 +38,7 @@ const WMB=new THREE.Group();WMB.position.set(WM_BOAT.x,0,WM_BOAT.z);island.add(W
 /* the World Map sheet */
 const wmEl=document.createElement('div');wmEl.id='wmD';wmEl.hidden=true;wmEl.setAttribute('role','dialog');wmEl.setAttribute('aria-label','World Map');
 wmEl.innerHTML='<div class="p"><h2>World Map</h2><p class="note" id="wmN"></p><div id="wmL"></div><div class="avR"><button type="button" class="b" id="wmX">Close</button></div></div>';document.body.appendChild(wmEl);
-function wmWhere(){return S.loc==='concert'?'music':S.loc==='books'?'books':S.loc==='cove'?'cove':S.loc==='planet'?'planet':S.loc==='stilt'?'stilt':S.loc==='pond'?'pond':'home'}
+function wmWhere(){return S.loc==='concert'?'music':S.loc==='books'?'books':S.loc==='cove'?'cove':S.loc==='planet'?'planet':S.loc==='stilt'?'stilt':S.loc==='pond'?'pond':S.loc==='roost'?'roost':'home'}
 function wmRender(){const L=$('#wmL'),here=wmWhere(),seen=SV.wm.seen;const fl=Object.keys(WM_LEARN),left=fl.filter(k=>!WM_LEARN[k].ok());$('#wmN').textContent=seen.length+' of '+WM_DEF.length+' worlds visited. Features tried: '+(fl.length-left.length)+' of '+fl.length+(left.length?'. Still to try: '+left.map(k=>WM_LEARN[k].n).join(', ')+'.':'. You have tried them all!')+' Tap Go and the Sky Boat takes you there.';L.innerHTML='';
  WM_DEF.forEach(w=>{const r=document.createElement('div');r.className='wmC'+(w.soon?' soon':'');r.innerHTML='<i class="wmI" style="background:'+w.c+'">'+w.e+'</i><span class="wmT"><b>'+w.n+(seen.includes(w.id)?' <em>visited</em>':'')+'</b><small>'+w.d+'</small><small class="wmF">Teaches: '+(WM_FEAT[w.id]||{}).t+'</small>'+wmTry(w.id)+'</span>';
   const b=document.createElement('button');b.type='button';b.className='b';if(w.soon){b.textContent='Soon';b.disabled=true}else if(here===w.id){b.textContent='You are here';b.disabled=true}else{b.textContent='Go';b.onclick=()=>goWorld(w.id)}
@@ -78,10 +79,11 @@ const WM_FEAT={
  cove:{t:'Focus sessions',r:'Focus sessions: pick 15, 25, 45 or 60 minutes. The countdown stays on the island, and Lumi turns amber and keeps quiet.',f:'Walk to a pier end and tap "Fish: try 30 s".',p:'#cvd'},
  stilt:{t:'Command bar, reminders, music, agents and PC at a glance',r:'Five houses, five things Lumi can do: reminders, the command bar, music, coding agents and your PC at a glance.',f:'Tap the Post Office chip, then visit each house.',p:'#skd'},
  planet:{t:'Weather, seasonal looks and skins',r:'Lumi can show your local weather, and wears skins and seasonal looks (Settings, "Lumi").',f:'Walk with the pad or tap the ground. The barn has outfits.',p:'#pld'},
+ roost:{t:'An island extra: a dragon to fly with (flying is coming)',f:'Say hi to a sleeping dragon, then meet Juno the keeper.'},
  pond:{t:'Playing together and your friendship',r:'Play with Lumi: rub to pet, double-click for a giggle, hold to squish. Playing together makes you closer, and being away never costs anything.',f:'Tap "Sit by the pond", then try "Play with Lumi".',p:'#ppd'}};
 Object.keys(WM_FEAT).forEach(k=>{const F=WM_FEAT[k];if(!F.r||!F.p)return;const el=$(F.p);if(!el)return;const hd=el.querySelector('.bkHd'),p=document.createElement('p');p.className='wFeat';p.innerHTML='<b>In the real Lumi app:</b> ';p.appendChild(document.createTextNode(F.r));if(hd)hd.after(p);else el.prepend(p)});
 function wmArrive(id){const F=WM_FEAT[id];if(F&&F.f)setTimeout(()=>{if(wmWhere()===id)tag(F.f)},RM?600:2300)}
-[['mwEnter','music'],['bkEnter','books'],['cvEnter','cove'],['skEnter','stilt'],['plEnter','planet'],['ppEnter','pond']].forEach(([fn,id])=>{const o=window[fn]||eval(fn);if(typeof o!=='function')return;const w=function(){const r=o.apply(this,arguments);wmArrive(id);return r};eval(fn+'=w')});
+[['mwEnter','music'],['bkEnter','books'],['cvEnter','cove'],['skEnter','stilt'],['plEnter','planet'],['ppEnter','pond'],['dwEnter','roost']].forEach(([fn,id])=>{const o=window[fn]||eval(fn);if(typeof o!=='function')return;const w=function(){const r=o.apply(this,arguments);wmArrive(id);return r};eval(fn+'=w')});
 /* S6: an early hint that the Sky Boat opens the World Map (shown once, after the player has walked around a little) */
 if(typeof UX_HINTS!=='undefined'){const at=UX_HINTS.findIndex(h=>h.id==='village');UX_HINTS.splice(at<0?UX_HINTS.length:at+1,0,{id:'boat',ok:()=>S.loc==='home'&&UX.moved&&UX.t>50&&wmEl.hidden,msg:()=>'See the little Sky Boat with the balloon? '+(UXT?'Tap':'Click')+' it to open the World Map and visit new worlds.'})}
 window.worldsDebug={open:wmOpen,go:goWorld,seen:()=>SV.wm.seen.slice()};

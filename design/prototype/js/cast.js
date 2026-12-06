@@ -5,20 +5,22 @@
    the bobbing, he never moves during Focus or a boss fight, and he is never needed for progress.
    Memory: SV.npc = { met:[ids], n:{ id:{ world:count } }, last:{ id:world } }.
    Reuses mwChar (the Music World and Book World character builder). */
-const CAST_NAMES={home:'the home island',cove:'Dockside Cove',stilt:'Stilt Village',planet:'Little Planet',pond:'Pond Planet',books:'Book World',music:'Music World',village:'the Frozen Village'};
+const CAST_NAMES={home:'the home island',cove:'Dockside Cove',stilt:'Stilt Village',planet:'Little Planet',pond:'Pond Planet',books:'Book World',music:'Music World',village:'the Frozen Village',roost:'the Dragon Roost'};
 const CAST=[{id:'pip',n:'Pip',col:0xF2A04A,acc:'frog',
  prop:'parcel',
- where:{home:{x:3.9,z:7.1,y:0},cove:{x:CVX+.4,z:6.7,y:.3},stilt:{x:SKX-1.5,z:1.2,y:.1}},
+ where:{home:{x:3.9,z:7.1,y:0},cove:{x:CVX+.4,z:6.7,y:.3},stilt:{x:SKX-1.5,z:1.2,y:.1},roost:{x:DWX+3.6,z:10.2,y:0}},
  hi:'Hi! I am Pip, the courier. I get around.',
  lines:{
   home:['Parcels for every world! Tap the Sky Boat to see where you can go.','Nobody ever loses a parcel on my watch.','I hear a traveller collects postcards. Maybe you will bump into her.'],
   cove:['Fishing makes time slow down on purpose. That is Focus: pick 15, 25, 45 or 60 minutes.','While you focus, Lumi turns amber and keeps quiet.','Wrong cove for my next parcel. I get lost a lot.'],
+  roost:['Parcels will go by dragon soon. Dragons are faster than boats and much fluffier.','Do not tell the Sky Boat I said that.','I have never lost a parcel on a dragon. Yet.'],
   stilt:['Five houses, five jobs: reminders, the command bar, music, coding agents and your PC at a glance. Start at the Post Office.','Reminders live in the Post Office. I just deliver them.','I know every plank in this village.']}},
 {id:'bram',n:'Old Bram',col:0x9A7455,acc:'bear',prop:'lantern',
- where:{village:{x:VX-3.0,z:-3.6,y:.12},stilt:{x:SKX+1.6,z:-1.0,y:.1}},
+ where:{village:{x:VX-3.0,z:-3.6,y:.12},stilt:{x:SKX+1.6,z:-1.0,y:.1},roost:{x:DWX-8.4,z:2.2,y:0}},
  hi:'Hello, little one. They call me Old Bram.',
  lines:{
   village:['A dark window is just a window waiting for you. Tap one to light it up.','The Frost King is not angry. He is cold.','Ice is for sliding. Try the pond.'],
+  roost:['The pads face the sunset. Sit there when the sky turns orange.','Dragons remember who is kind to them.','Slow down. The clouds are not going anywhere.'],
   stilt:['Houses are friendlier than they look. Each one does a different job for Lumi.','Slow down. The planks hold.','Reminders ring even when you are busy with something else.']}},
 {id:'mira',n:'Mira',col:0xB59AE8,acc:'cat',prop:'pack',
  where:{home:{x:-6.2,z:5.4,y:0},village:{x:VX+3.1,z:2.9,y:0},books:{x:BX+4.6,z:3.8,y:0}},
@@ -27,6 +29,11 @@ const CAST=[{id:'pip',n:'Pip',col:0xF2A04A,acc:'frog',
   home:['I am collecting a postcard from every world. The World Map shows which ones I have missed.','Pip has my parcels. Probably.','Every world teaches Lumi something new.'],
   village:['Lumi wears seasonal looks, even in winter. The barn on Little Planet has outfits.','The village is cold, but the windows are warm once they are lit.','I wrote a postcard here. The ink froze.'],
   books:['Stories are a quiet break. Walk up to a reader and say hi.','I trade postcards for stories.','Ollie says dragons are shy.']}},
+{id:'juno',n:'Juno',col:0x3FB8AF,acc:'bear',prop:'scarf',
+ where:{roost:{x:DWX+2.4,z:-8.6,y:0}},
+ hi:'Hi, I am Juno. I keep the roost.',
+ lines:{
+  roost:['Five dragons live here. Tap one to say hello. They like it.','Dragons nap a lot. That is their job.','Soon you will fly with one. Slow and steady first, I promise.']}},
 {id:'rook',n:'Rook',col:0x3D4F7A,acc:'penguin',prop:'none',
  where:{cove:{pier:1,t:.55,off:.35,y:.3},village:{x:VX+.2,z:3.4,y:0}},
  hi:'I am Rook. Friendly rivals, you and me.',
@@ -50,6 +57,7 @@ const castPos=p=>{if(p.pier==null)return p;const q=CV_PIERS[p.pier],L=q.L*p.t;re
 CAST.forEach(c=>Object.keys(c.where).forEach(w=>{const p=castPos(c.where[w]),ch=mwChar({col:c.col,acc:c.acc}),g=new THREE.Group();ch.g.scale.setScalar(.8);g.add(ch.g);
  if(c.prop==='parcel'){const box=new THREE.Mesh(GBOX,mat(0xE8C9A0,.8));box.scale.set(.3,.24,.3);box.position.set(0,.55,.5);g.add(box);const rib=new THREE.Mesh(GBOX,mat(0xE0719A,.7));rib.scale.set(.32,.05,.1);rib.position.set(0,.68,.5);g.add(rib)}
  if(c.prop==='pack'){const bp=new THREE.Mesh(GBOX,mat(0xE0719A,.8));bp.scale.set(.34,.4,.2);bp.position.set(0,.5,-.5);g.add(bp)}
+ if(c.prop==='scarf'){const sc=new THREE.Mesh(new THREE.TorusGeometry(.3,.09,8,18),mat(0xFFD36A,.8));sc.rotation.x=PI/2;sc.position.set(0,.62,0);g.add(sc)}
  if(c.prop==='lantern'){const st=new THREE.Mesh(GBOX,mat(0x6B4F3A,.8));st.scale.set(.04,.7,.04);st.position.set(.55,.4,.35);g.add(st);const lm=new THREE.Mesh(GSPH,mat(0xFFE08A,.4));lm.scale.setScalar(.12);lm.position.set(.55,.85,.35);g.add(lm)}
  g.position.set(p.x,p.y,p.z);g.visible=false;scene.add(g);obst.push({x:p.x,z:p.z,r:.5,loc:w});
  CASTN.push({c,w,g,body:ch.body,x:p.x,z:p.z,y:p.y,on:castToday(c).includes(w),ph:Math.random()*6,bub:0})}));
@@ -57,7 +65,7 @@ const castNow=n=>n.on&&S.loc===n.w&&!(typeof KING!=='undefined'&&(KING.active||K
 function castLine(n){const c=n.c,id=c.id,w=n.w,N=SV.npc.n[id],k=N[w]||0,met=SV.npc.met.includes(id),lw=SV.npc.last[id],ls=c.lines[w];let t;
  if(k===0)t=(met?'':c.hi+' ')+ls[0];
  else if(lw&&lw!==w)t='Fancy meeting you here! Last time we talked was at '+CAST_NAMES[lw]+'.';
- else{const seen=SV.wm.seen,miss=['music','books','cove','stilt','planet','pond'].filter(x=>!seen.includes(x)&&x!==w);
+ else{const seen=SV.wm.seen,miss=['music','books','cove','stilt','planet','pond','roost'].filter(x=>!seen.includes(x)&&x!==w);
   if(k%4===3&&miss.length)t='Have you been to '+CAST_NAMES[miss[k%miss.length]]+' yet? Lovely this time of day.';else t=ls[k%ls.length]}
  N[w]=k+1;SV.npc.last[id]=w;if(!met)SV.npc.met.push(id);castSave();return t}
 function castTalk(n){const t=castLine(n);n.bub=T+(RM?6:5);castBub.textContent=n.c.n+': '+t;castBub.hidden=false;n.said=n.c.n+': '+t;
