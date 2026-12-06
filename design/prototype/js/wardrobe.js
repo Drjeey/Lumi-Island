@@ -7,11 +7,12 @@ const WDR_ITEMS=[
 {id:'star',slot:'head',n:'Star Topper',c:18},{id:'wreath',slot:'head',n:'Holly Wreath',c:15},{id:'fox',slot:'head',n:'Fox Ears',c:0,secret:1},
 {id:'scarf',slot:'neck',n:'Winter Scarf',c:8},{id:'candy',slot:'neck',n:'Candy Scarf',c:12},
 {id:'coat',slot:'body',n:'Santa Coat',c:0,secret:1,tint:0xD94B4B},{id:'ginger',slot:'body',n:'Gingerbread',c:25,tint:0xD9A066},{id:'frosty',slot:'body',n:'Frosty',c:20,tint:0xE3F0FF}];
-const WDR={own:[],eq:{head:'',neck:'',body:''},tryId:'',nodes:{}};
+const WDR_SLOTS=['head','face','neck','body','back','feet'],WDR_SL={head:'Head',face:'Face',neck:'Neck',body:'Body',back:'Back',feet:'Shoes'};
+const WDR={own:[],eq:{head:'',face:'',neck:'',body:'',back:'',feet:''},tryId:'',nodes:{}};
 (function(){const raw=RAW_SAVE;
 const w=raw.wd||{},ok=id=>WDR_ITEMS.some(i=>i.id===id);
 WDR.own=Array.isArray(w.own)?w.own.filter(ok).filter((v,i,a)=>a.indexOf(v)===i):[];
-['head','neck','body'].forEach(s=>{const id=w.eq&&w.eq[s];const it=WDR_ITEMS.find(i=>i.id===id);WDR.eq[s]=it&&it.slot===s&&WDR.own.includes(id)?id:''});
+WDR_SLOTS.forEach(s=>{const id=w.eq&&w.eq[s];const it=WDR_ITEMS.find(i=>i.id===id);WDR.eq[s]=it&&it.slot===s&&WDR.own.includes(id)?id:''});
 SV.wd={own:WDR.own,eq:WDR.eq}})();
 const wdM=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r}),WSH={};
 function wdMesh(g,m,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o}
@@ -29,17 +30,17 @@ coat(){const g=new THREE.Group(),w=wdM(0xFFFFFF,.95),k=wdM(0x2A2630,.6);const b=
 frosty(){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xFFFFFF});[[-.55,-.2],[.5,-.35],[-.15,-.62]].forEach(([x,y])=>{const o=wdMesh(new THREE.CircleGeometry(.07,10),m);place(o,x,y,.02);g.add(o)});return g}};
 function wdShown(){const s={...WDR.eq};if(WDR.tryId){const it=WDR_ITEMS.find(i=>i.id===WDR.tryId);if(it)s[it.slot]=it.id}return s}
 function wdApply(){const sh=wdShown();WDR_ITEMS.forEach(it=>{let n=WDR.nodes[it.id];const on=sh[it.slot]===it.id;if(on&&!n){n=WDR.nodes[it.id]=WDR_BUILD[it.id]();tiltG.add(n)}if(n)n.visible=on});
-const bd=WDR_ITEMS.find(i=>i.id===sh.body);PEACH.setHex(bd?bd.tint:0xFFD9C4);
+const bd=WDR_ITEMS.find(i=>i.id===sh.body);PEACH.setHex(bd&&bd.tint?bd.tint:0xFFD9C4);
 if(sh.head)lcrown.visible=false;else if(typeof crownUI==='function')crownUI()}
 const _crownUI=crownUI;crownUI=function(){_crownUI();if(wdShown().head)lcrown.visible=false};
 function wdRender(){const el=$('#wdBody');if(!el)return;const it=WDR_ITEMS.find(i=>i.id===WDR.tryId);let h='<div class="advHd">Dress-up · Stardust '+SV.dust+'</div>';
 if(it)h+='<div class="wdTry"><span>Trying <b>'+it.n+'</b></span><span><button type="button" class="b" id="wdBuy"'+(SV.dust<it.c?' aria-disabled="true"':'')+'>Buy '+it.c+'</button> <button type="button" class="b" id="wdNo">Cancel</button></span></div>';
-[['head','Head'],['neck','Neck'],['body','Body']].forEach(([s,l])=>{h+='<h3>'+l+'</h3><div class="wdGrid">'+WDR_ITEMS.filter(i=>i.slot===s&&(!i.secret||WDR.own.includes(i.id))).map(i=>{const own=WDR.own.includes(i.id),on=WDR.eq[s]===i.id;return '<button type="button" class="b wdI" data-i="'+i.id+'" aria-pressed="'+(on?'true':'false')+'">'+i.n+'<small>'+(on?'Wearing':own?'Owned':i.c+' stardust')+'</small></button>'}).join('')+'</div>'});
+WDR_SLOTS.filter(s=>s!=='feet').map(s=>[s,WDR_SL[s]]).forEach(([s,l])=>{h+='<h3>'+l+'</h3><div class="wdGrid">'+WDR_ITEMS.filter(i=>i.slot===s&&!i.nk&&(!i.secret||WDR.own.includes(i.id))).map(i=>{const own=WDR.own.includes(i.id),on=WDR.eq[s]===i.id;return '<button type="button" class="b wdI" data-i="'+i.id+'" aria-pressed="'+(on?'true':'false')+'">'+i.n+'<small>'+(on?'Wearing':own?'Owned':i.c+' stardust')+'</small></button>'}).join('')+'</div>'});
 h+='<div class="g"><button type="button" class="b" id="wdOff">Take everything off</button></div><div class="note">Tap an item to try it on. Buy it to keep it. A hat replaces the Frost Crown while worn.</div>';
 el.innerHTML=h;
 el.querySelectorAll('.wdI').forEach(b=>b.onclick=()=>wdTap(b.dataset.i));
 const buy=$('#wdBuy');if(buy)buy.onclick=wdBuy;const no=$('#wdNo');if(no)no.onclick=()=>{WDR.tryId='';wdApply();wdRender()};
-$('#wdOff').onclick=()=>{WDR.eq.head=WDR.eq.neck=WDR.eq.body='';WDR.tryId='';wdSave();tag('All outfits off')}}
+$('#wdOff').onclick=()=>{WDR_SLOTS.forEach(k=>WDR.eq[k]='');WDR.tryId='';wdSave();tag('All outfits off')}}
 function wdSave(){SV.wd={own:WDR.own,eq:WDR.eq};save();wdApply();wdRender()}
 function wdTap(id){const it=WDR_ITEMS.find(i=>i.id===id);if(!it)return;
 if(WDR.own.includes(id)){WDR.tryId='';WDR.eq[it.slot]=WDR.eq[it.slot]===id?'':id;wdSave();if(WDR.eq[it.slot]){setPose('cheerUp',1);flash('happy',1.4);kick(.4);sfx.plink()}}

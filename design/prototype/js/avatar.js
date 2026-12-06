@@ -20,7 +20,7 @@ function avBuild(){const g=new THREE.Group(),sk=new THREE.Color(AV.c).multiplySc
  else if(a==='halo'){const t=wdMesh(new THREE.TorusGeometry(.32,.04,8,28),new THREE.MeshStandardMaterial({color:0xFFE9A0,emissive:0xFFD36A,emissiveIntensity:.7,roughness:.4}),0,.42,0);t.rotation.x=PI/2;g.add(t)}
  else if(a==='phones'){g.position.set(0,0,0);const band=wdMesh(new THREE.TorusGeometry(1.28,.09,10,32,PI),wdM(0xFF8FB8,.5));g.add(band);[-1,1].forEach(s=>{const cp=wdMesh(new THREE.CylinderGeometry(.36,.36,.26,16),wdM(0xFFB6D0,.5),s*1.32,0,0);cp.rotation.z=PI/2;g.add(cp)})}
  return g}
-function avApply(){if(AV.node){tiltG.remove(AV.node);AV.node=null}if(AV.a!=='none'){AV.node=avBuild();tiltG.add(AV.node)}PEACH.setHex(WDR_ITEMS.find(i=>i.id===wdShown().body)?WDR_ITEMS.find(i=>i.id===wdShown().body).tint:AV.c)}
+function avApply(){if(AV.node){tiltG.remove(AV.node);AV.node=null}if(AV.a!=='none'){AV.node=avBuild();tiltG.add(AV.node)}{const bi=WDR_ITEMS.find(i=>i.id===wdShown().body);PEACH.setHex(bi&&bi.tint?bi.tint:AV.c)}}
 const _wdApplyAv=wdApply;wdApply=function(){_wdApplyAv();avApply()};
 /* the accessory steps aside for hats, costumes and the concert headphones */
 let avVt=0,avWas=false;const _sanAv=santaStep;santaStep=function(dt){_sanAv(dt);if(!avEl.hidden){avWas=true;if(T>avVt){avVt=T+.25;const sr=stage.getBoundingClientRect(),pr=avEl.firstChild.getBoundingClientRect();CAM.voT=Math.max(0,(sr.height-78-(pr.top-sr.top))/2)}}else if(avWas){avWas=false;shift()}if(AV.node)AV.node.visible=!wdShown().head&&!BK.costumeOf&&!(typeof MW!=='undefined'&&MW.in)};
@@ -40,6 +40,6 @@ avEl.addEventListener('click',e=>{if(e.target===avEl)avClose()});addEventListene
 /* Menu > My Lumi */
 const avB=document.createElement('button');avB.type='button';avB.className='b';avB.id='mAv';avB.textContent='My Lumi';$('#mWave').before(avB);avB.onclick=avOpen;
 /* first visit: offer it once the island has settled and nothing else is going on */
-if(!RAW_SAVE.av){let tries=0,calm=0;const t=setInterval(()=>{tries++;if(tries>80){clearInterval(t);return}if(!SV.ux.w||!uxEl.hidden||(typeof TOUR!=='undefined'&&TOUR.on)||S.menu||BK.in||MW.in||KING.active||SAN.active||document.body.classList.contains('dlgOpen')){calm=0;return}if(++calm<2)return;clearInterval(t);avOpen()},1500)}
+if(!RAW_SAVE.av){let tries=0,calm=0;const t=setInterval(()=>{tries++;if(tries>80){clearInterval(t);return}if(!SV.ux.w||!uxEl.hidden||(typeof TOUR!=='undefined'&&TOUR.on)||S.menu||BK.in||MW.in||KING.active||SAN.active||document.body.classList.contains('dlgOpen')){calm=0;return}if(++calm<2)return;clearInterval(t);tag('Tip: Menu, then My Lumi, to pick her name and colour')},1500)}
 wdApply();
 window.avatarDebug={open:avOpen,get:()=>({n:AV.n,c:AV.c.toString(16),a:AV.a,done:AV.done}),set:(c,a)=>{AV.c=c;AV.a=a;wdApply()}};

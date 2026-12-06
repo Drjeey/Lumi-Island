@@ -50,9 +50,9 @@ const DRW=[...document.querySelectorAll('#side details')];
 const fitCam=new THREE.PerspectiveCamera(32,1,.1,900),_fv=new THREE.Vector3();
 function fitD(pts,ty,tz,sx,sy,el){fitCam.aspect=cam.aspect;fitCam.updateProjectionMatrix();let lo=6,hi=700;for(let i=0;i<24;i++){const d=(lo+hi)/2;fitCam.position.set(0,ty+d*Math.sin(el),tz+d*Math.cos(el));fitCam.lookAt(0,ty,tz);fitCam.updateMatrixWorld(true);let mx=0,my=0;for(const p of pts){_fv.set(p[0],p[1],p[2]).project(fitCam);mx=Math.max(mx,Math.abs(_fv.x));my=Math.max(my,Math.abs(_fv.y))}if(mx<=sx&&my<=sy)hi=d;else lo=d}return hi}
 const ringPts=(R,n=28)=>Array.from({length:n},(_,i)=>[Math.cos(i/n*PI*2)*R,0,Math.sin(i/n*PI*2)*R]);
-function fitView(){tagPos();if(S.loc==='bridge')return;if(cam.aspect<.7&&!CAM.elSet){CAM.elSet=1;CAM.tEl=1.15}const sh=Math.max(1,stage.clientHeight),bot=52,top=KING.cam?bossTop():64,free=clamp((sh-bot-top)/sh,.2,1),vl=S.loc==='village',base=vl?CAM.d0v:CAM.d0,el=CAM.tEl;let d;
+function fitView(){tagPos();if(S.loc==='bridge')return;if(cam.aspect<.7&&!CAM.elSet){CAM.elSet=1;CAM.tEl=1.15}const sh=Math.max(1,stage.clientHeight),hb=S.loc==='home'&&typeof BRG_R1!=='undefined',bot=hb?80:52,top=KING.cam?bossTop():(hb?92:64),free=clamp((sh-bot-top)/sh,.2,1),vl=S.loc==='village',base=vl?CAM.d0v:CAM.d0,el=CAM.tEl;let d;
 if(KING.cam){const dW=fitD(ringPts(VR),1.1,-2.3,.4,9,el),dH=fitD(ringPts(VR).concat([[0,5.8,KZ],[-1.7,3.2,KZ],[1.7,3.2,KZ]]),1.1,-2.3,9,free,el);d=Math.max(dW,dH)}
-else d=vl?fitD(ringPts(VR),.4,0,.85,.95*free,el):fitD(ringPts(HR),-.5,0,.85,.95*free,el);
+else d=vl?fitD(ringPts(VR),.4,0,.85,.95*free,el):fitD(ringPts(typeof BRG_R1!=='undefined'&&S.loc==='home'?BRG_R1-(cam.aspect<.7?1.8:.6):HR),-.5,0,.85,.95*free,el);
 CAM.tZ=CAM.zf=clamp(d/base,.2,4);CAM.zMax=Math.max(1.2,CAM.tZ)}
 function frameVillage(){fitView()}
 function shift(){CAM.voT=(($('#side').offsetHeight+8)-(KING.cam?bossTop():78))/2}
