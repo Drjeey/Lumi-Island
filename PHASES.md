@@ -2091,3 +2091,21 @@ Wrote `design/multiplayer-plan.md`: what visitors would see, a small message des
 - **Robots** join in: they copy challenges, vote, join your conga, run after the stars, and sometimes start a challenge or conga themselves, so a lone tester sees the invitations.
 **Bug found while testing:** the first version forgot to label its messages, so every one was rejected; fixed and re-tested.
 **How tested (robots, phone size):** a challenge with 5 of 5 copying gave combo x1 with fireworks; a conga of 4 robots followed in a chain, the button counted 5 and stardust was paid once; a song vote switched the song; a star shower spawned and robots caught stars with the banner counting; the group photo used the wide view with the "friends" caption. **Not tested:** two real phones, clock differences between phones for the star showers, frame rate with 8 people, the shared circle ring with real friends.
+
+## W0: Sky Boat and World Map
+
+**Request:** add four new worlds (dock island, stilt village, two little planets) with careful navigation. Chosen: start with the World Map and Dockside Cove, in Lumi's soft pastel clay style. The plan is in `design/worlds-plan.md` (original designs, not copies of the pictures).
+**What changed:** new `design/prototype/js/worlds.js`; `js/ux2.js` (the map sheet closes like the other sheets); `Lumi-Island.html` (script and sheet styles).
+- **Sky Boat:** a little sailboat with a balloon on the home island (it rocks gently; still with reduced motion). Tap it and Lumi walks over and the **World Map** sheet opens.
+- **World Map:** a card per world (Music, Book, Dockside Cove, plus greyed "Soon" cards for Stilt Village, Little Planet and Pond Planet), a "visited" mark saved in the game, and a **Go** button that takes you straight there, even from inside another world (it leaves the current world first). Close with the button, outside tap or Escape.
+- **Worlds** button added to the Music World, Book World and Cove panels, and **World Map** to the Menu. Two new Explore lines.
+**How tested:** map opened with six cards; Go from the island to the cove worked, then Worlds to Music World from inside the cove worked, and both were ticked as visited. Not tested: tapping the boat on a real phone, landscape, screen readers.
+
+## W1: Dockside Cove
+
+**What changed:** new `design/prototype/js/cove.js`; `js/festival.js` (ground check knows the cove); `Lumi-Island.html` (script, panel and pad styles).
+- A round sand islet with a campfire, a snack stall, a "Today's catch" board, hammock, umbrella, palms, lanterns, a flamingo float, three wooden piers with moored boats and a ferry, distant islets and a sailboat. Soft teal water with gentle shallows.
+- **Walking:** Lumi walks only on sand and planks; tapping a far spot makes her follow the planks (including between piers). Pad and arrow keys work; the pad sits at the right above the panel.
+- **Fishing = Focus:** stand at a pier end and pick 30 s (try), 5, 15 or 25 minutes. A bite is always caught; eight kinds of fish are collectable and counted on the board; stardust on first catches. **Stop fishing** any time.
+- **Boats:** tap a boat to be rowed to the next mooring. The campfire button warms Lumi up. The lanterns glow more as your catch grows.
+**How tested:** entered from the Sky Boat map; Lumi walked down a pier by herself to fish, a fish was caught and saved, the boat ride ran and Leave brought her home. The browser pane in my test setup ran at only a few frames a second (home island too, measured on the GPU/render side at about 6 ms, so not a regression), so the 60 fps goal was NOT measured on a real device. Not tested: real phone, landscape, reduced motion, shared-room walking on the piers (comes in W5).
