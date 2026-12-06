@@ -10,7 +10,7 @@ const WM_DEF=[
  {id:'books',n:'Book World',d:'Open a storybook and wander into its pages.',c:'#FF9A3D',e:'\u{1F4D6}',go:()=>bkGate()},
  {id:'cove',n:'Dockside Cove',d:'Piers, boats and a campfire. Fish to focus.',c:'#2EC4B6',e:'\u{1F3A3}',go:()=>cvGate()},
  {id:'stilt',n:'Stilt Village',d:'Houses on planks over the water.',c:'#E4572E',e:'\u{1F3E0}',soon:1},
- {id:'planet',n:'Little Planet',d:'Walk all the way round a tiny green world.',c:'#6FD36F',e:'\u{1F30D}',soon:1},
+ {id:'planet',n:'Little Planet',d:'Walk all the way round a tiny green world.',c:'#6FD36F',e:'\u{1F30D}',go:()=>plGate()},
  {id:'pond',n:'Pond Planet',d:'A quiet planet with a pond and sheep.',c:'#4FA3FF',e:'\u{1F411}',soon:1}
 ];
 function wmSeen(id){if(!SV.wm.seen.includes(id)){SV.wm.seen.push(id);save();if(typeof wmRender==='function'&&!wmEl.hidden)wmRender()}}
@@ -29,7 +29,7 @@ const WMB=new THREE.Group();WMB.position.set(WM_BOAT.x,0,WM_BOAT.z);island.add(W
 /* the World Map sheet */
 const wmEl=document.createElement('div');wmEl.id='wmD';wmEl.hidden=true;wmEl.setAttribute('role','dialog');wmEl.setAttribute('aria-label','World Map');
 wmEl.innerHTML='<div class="p"><h2>World Map</h2><p class="note" id="wmN"></p><div id="wmL"></div><div class="avR"><button type="button" class="b" id="wmX">Close</button></div></div>';document.body.appendChild(wmEl);
-function wmWhere(){return S.loc==='concert'?'music':S.loc==='books'?'books':S.loc==='cove'?'cove':'home'}
+function wmWhere(){return S.loc==='concert'?'music':S.loc==='books'?'books':S.loc==='cove'?'cove':S.loc==='planet'?'planet':'home'}
 function wmRender(){const L=$('#wmL'),here=wmWhere(),seen=SV.wm.seen;$('#wmN').textContent=seen.length+' of '+WM_DEF.filter(w=>!w.soon).length+' worlds visited. Tap Go and the Sky Boat takes you there.';L.innerHTML='';
  WM_DEF.forEach(w=>{const r=document.createElement('div');r.className='wmC'+(w.soon?' soon':'');r.innerHTML='<i class="wmI" style="background:'+w.c+'">'+w.e+'</i><span class="wmT"><b>'+w.n+(seen.includes(w.id)?' <em>visited</em>':'')+'</b><small>'+w.d+'</small></span>';
   const b=document.createElement('button');b.type='button';b.className='b';if(w.soon){b.textContent='Soon';b.disabled=true}else if(here===w.id){b.textContent='You are here';b.disabled=true}else{b.textContent='Go';b.onclick=()=>goWorld(w.id)}
@@ -56,5 +56,7 @@ wmBtn('#mwLeave','mwWorlds');wmBtn('#bkLeave','bkWorlds');if($('#cvWorlds'))$('#
 /* a little life for the boat: it rocks, the balloon bobs */
 const _santaWm=santaStep;santaStep=function(dt){_santaWm(dt);if(S.loc==='home'&&!RM){const t=T;WMB.rotation.z=Math.sin(t*1.2)*.035;WMB.position.y=Math.sin(t*1.6)*.04;WMB.userData.bal.position.y=2.9+Math.sin(t*1.1)*.08}};
 if(typeof DS!=='undefined'){DS.push({id:'wmap',t:'Open the World Map',h:'Tap the little Sky Boat on the home island',ok:()=>SV.wm.seen.length>0||!wmEl.hidden,pos:{loc:'home',x:WM_BOAT.x,z:WM_BOAT.z},go:()=>{goFor('home',WM_BOAT.x-1.3,WM_BOAT.z-.6,wmOpen)}},
+ {id:'planet',t:'Visit the Little Planet',h:'Take the Sky Boat and walk all the way round',ok:()=>SV.wm.seen.includes('planet'),go:()=>{goFor('home',WM_BOAT.x-1.3,WM_BOAT.z-.6,wmOpen)}},
+ {id:'plflower',t:'Pick all the planet flowers',h:'Walk over flowers on the Little Planet',ok:()=>SV.pl&&SV.pl.fl.length>=24,go:()=>{S.loc==='planet'?tag('Walk over the flowers'):goFor('home',WM_BOAT.x-1.3,WM_BOAT.z-.6,wmOpen)}},
  {id:'cove',t:'Visit Dockside Cove',h:'Take the Sky Boat to the cove and catch a fish',ok:()=>SV.wm.seen.includes('cove'),go:()=>{goFor('home',WM_BOAT.x-1.3,WM_BOAT.z-.6,wmOpen)}})}
 window.worldsDebug={open:wmOpen,go:goWorld,seen:()=>SV.wm.seen.slice()};
