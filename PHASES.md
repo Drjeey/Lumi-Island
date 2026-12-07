@@ -2626,3 +2626,10 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - **Sideways slide (real phone, Music World):** a panel header was wider than the screen, and focusing one of its buttons scrolled the scene sideways. Panel headers now wrap, the stage is clipped and stray scroll is reset (`layout.js`).
 - **Also fixed:** smaller "Fly home" ring; Explore/Feelings chips clear the star counters; on phones the short message shows as a top banner; shorter Music World panel on sideways phones (arrow pad was off-screen) and short PC windows; action button sits above an open world panel; support card stays above the dock in landscape.
 - **Testing:** emulated 360x680, 800x360, about 801x537 and 1280x720 (not every world re-run at every size after the last edits); popups checked at 360x680 and 800x360. Not yet tested on a real phone.
+
+## Release 1.1.0 (7 Dec 2026)
+- `VERSION` in `lumi/config.py` and `AppVersion` in `installer/LumiIsland.iss` set to 1.1.0. The README's hash example names the new file.
+- Built with PyInstaller 6.22.3 (185 MB folder) and Inno Setup: `LumiIsland-Setup-1.1.0.exe`, SHA-256 `eefde72b645e1ba0008c8f15db156169932200a649958c455cea992fb4ee910e`. Published as GitHub release v1.1.0 (marked latest), tagged on this branch.
+- Includes everything since 1.0: AI setup, focus beside agents, the companion features, reminders, and the island flash fixes.
+- **Tested:** the built `LumiIsland.exe` launched 20 times while the top of the screen was recorded: no light frames, and it was still running each time. The island and Lumi drew correctly over a bright background.
+- **Not tested:** running the Setup.exe itself (it would upgrade the copy of Lumi already installed and running on this PC), a clean PC, and Windows 10.
