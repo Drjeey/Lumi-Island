@@ -73,13 +73,13 @@
             <div class="card">
                 <div class="row friendship"><div class="label"><b id="bond-level">New friends</b><span id="bond-next"></span>
                     <div class="bond-bar" role="progressbar" id="bond-bar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
-                <div class="row"><div class="label"><b>Name</b><span>What it calls itself in chat and in the getting-started guide</span></div>
+                <div class="row"><div class="label"><b>Name</b><span>Used in chat, guides, Settings and the command bar</span></div>
                     <form class="inline" id="form-name"><input type="text" id="pet_name" aria-label="Your Lumi's name" maxlength="20" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
                 <div class="row"><div class="label"><b>Personality</b><span>How your Lumi reacts when you play, what it says, and its tone in chat</span></div>
                     <select id="personality" aria-label="Personality"></select></div>
                 <div class="row"><div class="label"><b>Wearing</b><span>Things to wear unlock as you become closer</span></div>
                     <select id="accessory" aria-label="Accessory"></select></div>
-                <div class="row"><div class="label"><b>Moves</b><span id="moves-help">Press one to see it</span></div>
+                <div class="row" id="row-moves"><div class="label"><b>Moves</b><span id="moves-help">Press one to see it</span></div>
                     <div class="chips" id="bond-moves"></div></div>
                 <p class="message" id="msg-bond" role="status"></p>
             </div>
@@ -194,7 +194,7 @@
             <div class="card prose">
                 <p><b>Lumi Island</b> shows a small black island at the top of your screen with Lumi, a character you can talk to.</p>
                 <p><b>Using it:</b> click the island for your PC at a glance, scroll on it for volume, right-click it for this menu, hover Lumi for the mic, and use the command bar shortcut to search apps or start a focus session.</p>
-                <p><b>Your data:</b> settings live in <code>config.json</code>, your note in <code>notes.txt</code> and your focus history in <code>focus_log.json</code>, all in <code id="data-dir">the app's data folder</code>. API keys are kept in Windows Credential Manager. Nothing is sent anywhere except your town's name to open-meteo.com if you enter one for the umbrella, and what you say when you talk to Lumi: typed chat goes to the AI provider you chose (Gemini, Claude, OpenAI, or your own server); in standard voice mode your voice goes to Google to become text and your words go to that provider; in live mode your voice streams to Gemini while the mic is on.</p>
+                <p><b>Your data:</b> settings live in <code>config.json</code>, your note in <code>notes.txt</code>, your reminders in <code>reminders.json</code> and your focus history in <code>focus_log.json</code>, all in <code id="data-dir">the app's data folder</code>. API keys are kept in Windows Credential Manager. Nothing is sent anywhere except your town's name to open-meteo.com if you enter one for the umbrella, and what you say when you talk to Lumi: typed chat goes to the AI provider you chose (Gemini, Claude, OpenAI, or your own server); in standard voice mode your voice goes to Google to become text and your words go to that provider; in live mode your voice streams to Gemini while the mic is on.</p>
             </div>
         </section>
     </main>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumi 3D character model sheet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Real skin art from the app, given a soft 3D finish and small floating hands -->
+<link rel="stylesheet" href="../../ui/lumi-skins.css">
+<script src="../../ui/lumi-skins.js"></script>
+<style>
+:root { --ink:#1C1C1E; --grey:#6B6B73; --font:"Segoe UI Variable Display","Segoe UI",Inter,Arial,sans-serif; }
+* { box-sizing:border-box; margin:0; }
+html,body { background:#EDE9E4; font-family:var(--font); color:var(--ink); }
+.sheet { width:2400px; height:1700px; position:relative; padding:56px 64px; }
+h1 { font-size:56px; font-weight:700; letter-spacing:-.02em; } h1 small { font-size:26px; font-weight:400; color:var(--grey); margin-left:14px; }
+.rule { height:2px; background:#CFC9C2; margin:22px 0; }
+.lab { position:absolute; font-size:21px; letter-spacing:.08em; text-transform:uppercase; color:var(--grey); font-weight:600; }
+.cap { position:absolute; text-align:center; font-size:23px; font-weight:600; width:230px; }
+.cap small { display:block; font-weight:400; color:var(--grey); font-size:18px; margin-top:2px; }
+.text { position:absolute; font-size:22px; line-height:1.5; }
+.text b { font-weight:700; }
+
+.lumi { position:absolute; width:60px; height:50px; --body:#FFD9C4; --eye:#1C1C1E; }
+.lumi .lumi-shape { position:absolute; inset:0;
+  --shade: inset 5px 7px 12px rgba(255,255,255,.6), inset -6px -9px 14px rgba(150,70,30,.2), inset 0 0 0 1px rgba(0,0,0,.08), 0 3px 5px rgba(120,60,20,.12); }
+.lumi svg.face { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.lumi svg.hands { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.gloss { position:absolute; left:11%; top:9%; width:34%; height:17%; border-radius:50%; transform:rotate(-16deg); background:radial-gradient(ellipse at 40% 40%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%); }
+.gshadow { position:absolute; left:8px; top:50px; width:44px; height:6px; border-radius:50%; background:radial-gradient(ellipse,rgba(60,30,10,.28),rgba(60,30,10,0) 70%); }
+.eye-open { fill:var(--eye); } .eye-glint { fill:#fff; opacity:.95; }
+.eye-happy,.eye-closed { fill:none; stroke:var(--eye); stroke-width:2.4; stroke-linecap:round; opacity:0; }
+.lumi.happy .eye-open,.lumi.happy .eye-glint { opacity:0; } .lumi.happy .eye-happy { opacity:1; }
+.lumi.sleepy .eye-open,.lumi.sleepy .eye-glint { opacity:0; } .lumi.sleepy .eye-closed { opacity:1; }
+.eye-g { transform-box:fill-box; transform-origin:center; }
+.lumi.wide .eye-g { transform:scale(1.2); }
+.lumi.thinking #lumi-eyes { transform:translate(-2px,-3px); } .lumi.thinking .eye-g { transform:scaleY(.85); }
+.lumi.shy #lumi-eyes { transform:translate(3px,2px); }
+.mouth { fill:var(--eye); opacity:0; } .lumi.oh .mouth { opacity:1; transform-box:fill-box; transform-origin:center; transform:scale(.6,.9); }
+.cheeks ellipse { fill:#FF8FA3; opacity:.3; } .lumi.happy .cheeks ellipse,.lumi.shy .cheeks ellipse { opacity:.6; }
+[data-skin="robot"] .cheeks ellipse,[data-skin="pixel"] .cheeks ellipse,[data-skin="star"] .cheeks ellipse { opacity:0 !important; }
+.hand ellipse.h { fill:var(--body); stroke:rgba(0,0,0,.12); stroke-width:.5; }
+.hand ellipse.s { fill:url(#hg); }
+.spark { position:absolute; font-size:44px; line-height:1; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <radialGradient id="hg" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#8A4A20" stop-opacity=".22"/></radialGradient>
+</defs></svg>
+
+<div class="sheet" id="sheet">
+  <h1>Lumi <small>3D character model sheet, with hands</small></h1>
+  <div class="rule"></div>
+
+  <div class="lab" style="left:64px;top:168px">Main pose: hello</div>
+  <div class="lab" style="left:940px;top:168px">Hand poses and what triggers them</div>
+
+  <div class="text" style="left:64px;top:1070px;width:760px">
+    <b>Shape.</b> The same soft, slightly lopsided blob, 6 : 5, now a real volume: soft clay-and-gel, a little squishy. No neck, arms, legs, ears, nose or outline.<br>
+    <b>Eyes.</b> Two tall dark pills, one eye width apart, big glint top right, tiny glint bottom left. Glossy, slightly raised. Never change their shape or spacing.<br>
+    <b>Blush.</b> Two faint pink ovals under and outside the eyes. Deeper when happy or shy.<br>
+    <b>Light.</b> Soft key from the top left, a gentle gloss on the upper left, warm shade at the bottom right, a thin darker rim and a small soft contact shadow.
+  </div>
+
+  <div class="text" style="left:940px;top:1070px;width:620px">
+    <b>Hands.</b> Two small floating mittens, about 1/6 of Lumi's width each: a rounded palm and one thumb, no fingers, no arms, no wrists. Same colour and material as the body, so they tint with every mood and skin. They appear when needed, drift in, and tuck back into the body when idle.<br><br>
+    <b>Motion.</b> Squash and stretch on every pose. Hands lag the body by a few frames and settle with a small overshoot.
+  </div>
+
+  <div class="text" style="left:1640px;top:1070px;width:690px">
+    <b>Keep.</b> The 6 : 5 blob, the pill eyes with glints, the faint blush, light from the top left, hands as small mittens, plenty of empty space around Lumi.<br><br>
+    <b>Avoid.</b> Arms, fingers, outlines, noses, eyebrows, teeth, realistic textures, dark body colours, big hands, and any change to the eye shape or spacing.
+  </div>
+
+  <div class="lab" style="left:64px;top:1390px">Same hands, every skin</div>
+  <div class="lab" style="left:1480px;top:1390px">Colours</div>
+  <div id="swatches"></div>
+</div>
+
+<script>
+const COLORS = { classic:'#FFD9C4', cat:'#F4B183', bunny:'#F1ECF6', bear:'#CDA782', robot:'#BFD0DE', pixel:'#9FE3A2', hologram:'#7FE9E2',
+  cloud:'#E6F0FF', slime:'#A5E57C', sprout:'#EADBB8', santa:'#FBEFE6', reindeer:'#A9805E', snowman:'#F7FBFF', gingerbread:'#C9874F',
+  elf:'#FFE0C7', star:'#FFD45C', jumper:'#FFE7D1', pumpkin:'#F6A23F', party:'#FFD7E8' };
+const MOODS = { listening:'#4C8DFF', speaking:'#34C77B', focus:'#F5B83D', music:'#B98CFF' };
+
+/* A mitten: rounded palm + one thumb. Drawn at the origin, facing right; mirror with s=-1 */
+function hand([x,y,rot=0,s=1,thumb='side']){
+  const t = thumb==='up' ? '<ellipse class="h" cx="0" cy="-5.4" rx="2.2" ry="3.6"/><ellipse class="s" cx="0" cy="-5.4" rx="2.2" ry="3.6"/>'
+          : '<ellipse class="h" cx="-4.4" cy="-1.6" rx="2.2" ry="3.2" transform="rotate(-28 -4.4 -1.6)"/><ellipse class="s" cx="-4.4" cy="-1.6" rx="2.2" ry="3.2" transform="rotate(-28 -4.4 -1.6)"/>';
+  return `<g class="hand" transform="translate(${x} ${y}) rotate(${rot}) scale(${(s<0?-Math.abs(s):s)*1.3} ${Math.abs(s)*1.3})">${t}<ellipse class="h" rx="5.2" ry="4.7"/><ellipse class="s" rx="5.2" ry="4.7"/></g>`;
+}
+function markup(skin,hands,gloss){
+  const g = (skin==='classic') ? '' : (LUMI_SKIN_ART[skin]||'');
+  return `<div class="gshadow"></div><div class="lumi-shape">${gloss?'<i class="gloss"></i>':''}<svg class="face" viewBox="0 0 60 50"><g>${g}</g>
+  <g id="lumi-eyes"><g class="eye-g"><rect class="eye-open" x="17" y="15" width="8" height="12" rx="4"/><circle class="eye-glint" cx="22.4" cy="17.8" r="1.6"/><circle class="eye-glint" cx="19.3" cy="23.6" r=".75"/><path class="eye-happy" d="M16.5 23 Q21 16.5 25.5 23"/><path class="eye-closed" d="M16.5 21.5 Q21 25 25.5 21.5"/></g>
+  <g class="eye-g"><rect class="eye-open" x="35" y="15" width="8" height="12" rx="4"/><circle class="eye-glint" cx="40.4" cy="17.8" r="1.6"/><circle class="eye-glint" cx="37.3" cy="23.6" r=".75"/><path class="eye-happy" d="M34.5 23 Q39 16.5 43.5 23"/><path class="eye-closed" d="M34.5 21.5 Q39 25 43.5 21.5"/></g></g>
+  <ellipse class="mouth" cx="30" cy="34" rx="3.2" ry="2.4"/>
+  <g class="cheeks"><ellipse cx="13" cy="30" rx="3.2" ry="1.9"/><ellipse cx="47" cy="30" rx="3.2" ry="1.9"/></g></svg></div>
+  <svg class="hands" viewBox="0 0 60 50">${hands.map(hand).join('')}</svg>`;
+}
+const sheet=document.getElementById('sheet');
+function lumi(o){
+  const d=document.createElement('div'); d.className='lumi '+(o.face||''); d.dataset.skin=o.skin||'classic';
+  d.style.setProperty('--body', MOODS[o.mood]||COLORS[o.skin||'classic']);
+  d.style.left=(o.x/o.size-30)+'px'; d.style.top=(o.y/o.size-25)+'px'; d.style.zoom=o.size;
+  d.innerHTML=markup(o.skin||'classic',o.hands||[],o.gloss!==false); sheet.appendChild(d);
+}
+function cap(x,y,t,s){ const c=document.createElement('div'); c.className='cap'; c.style.left=(x-115)+'px'; c.style.top=y+'px'; c.innerHTML=t+(s?`<small>${s}</small>`:''); sheet.appendChild(c); }
+function spark(x,y,t,c){ const e=document.createElement('div'); e.className='spark'; e.style.cssText=`left:${x}px;top:${y}px;color:${c||'#F5B83D'}`; e.textContent=t; sheet.appendChild(e); }
+
+/* Main pose: happy, waving with the right hand, left hand resting */
+lumi({x:440,y:690,size:7.4,face:'happy',hands:[[63,6,-18,1,'side'],[-1,41,10,-1,'side']]});
+spark(760,260,'✦','#F5B83D');
+/* wave arcs */
+const arcs=document.createElement('div'); arcs.style.cssText='position:absolute;left:800px;top:330px;font-size:60px;color:#C9B8A8;transform:rotate(20deg)'; arcs.textContent='))'; sheet.appendChild(arcs);
+cap(440,930,'Hello','happy eyes, right hand waves');
+
+/* Eight hand poses, 4 x 2 */
+const poses=[
+ ['Wave','Hello, welcome back','happy',[[63,8,-18,1],[-1,41,10,-1]],null],
+ ['Clap','A focus session ends','happy',[[24,38,-12,1],[36,38,12,-1]],'✦'],
+ ['Thumbs up','An agent finished','happy',[[61,32,0,1,'up'],[-1,42,10,-1]],null],
+ ['Cover eyes','Peekaboo, shy','shy',[[21,21,0,1],[39,21,0,-1]],null],
+ ['Cheeks','Blushing at a compliment','shy',[[8,32,-10,-1],[52,32,10,1]],null],
+ ['Cheer','Celebrating a streak','happy',[[-2,10,-30,-1],[62,10,30,1]],'✦'],
+ ['Chin','Thinking, working it out','thinking',[[36,39,-10,1],[-1,42,10,-1]],null],
+ ['Hold','Carrying the timer or a gift','open',[[16,41,10,-1],[44,41,-10,1]],null],
+];
+poses.forEach(([n,w,face,hands,sp],i)=>{
+  const cx=1080+(i%4)*340, cy=420+Math.floor(i/4)*430;
+  lumi({x:cx,y:cy,size:3.0,face,hands});
+  if(sp) spark(cx+60,cy-95,sp,'#F5B83D');
+  cap(cx,cy+100,n,w);
+});
+
+/* Skins with a waving hand */
+const sk=['cat','bunny','bear','robot','slime','santa'];
+sk.forEach((s,i)=>{ lumi({x:200+i*215,y:1560,size:1.9,face:i%2?'happy':'',skin:s,hands:[[63,8,-18,1],[-1,41,10,-1]]}); });
+
+/* Colours */
+const sw=[['Peach','#FFD9C4'],['Cloud','#F2F2F7'],['Eyes','#1C1C1E'],['Blush','#FF8FA3'],['Listening','#4C8DFF'],['Speaking','#34C77B'],['Focus','#F5B83D'],['Music','#B98CFF']];
+const wrap=document.getElementById('swatches');
+sw.forEach(([n,c],i)=>{ const d=document.createElement('div'); d.style.cssText=`position:absolute;left:${1480+(i%4)*220}px;top:${1440+Math.floor(i/4)*110}px;width:200px`;
+  d.innerHTML=`<div style="width:200px;height:56px;border-radius:14px;background:${c};border:1px solid rgba(0,0,0,.1)"></div><div style="font-size:19px;font-weight:600;margin-top:6px">${n} <span style="font-weight:400;color:#6B6B73;font-family:Consolas,monospace;font-size:16px">${c}</span></div>`; wrap.appendChild(d); });
+</script>
+</body>
+</html>

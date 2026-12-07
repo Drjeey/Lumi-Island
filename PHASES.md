@@ -2600,3 +2600,29 @@ Redesigned the five Roost dragons using the six reference images as direction (a
 - **"Make your Lumi" sheet no longer pops up by itself** after the welcome (`avatar.js` v5). A short tip points to Menu, then My Lumi; the sheet still opens from there, from the Explore list and from the barn.
 - **Esc in a world left as is:** it opens the Menu everywhere, which is consistent, and every world has a visible Leave button.
 - Fresh-save first run at 800x540 checked after the change; test data reset; no console errors.
+
+### Icons instead of names on the island (2026-12-07)
+After the first real-phone look (screenshot from the deployed site) the name tags made the home island too busy. `signs.js` v7: every place tag is now a small round icon (book, music note, sofa, sailboat, rod, house, sheep, dragon, globe). The name stays as the screen-reader label and the desktop hover tooltip; edge arrows still show for off-screen islets. Checked at 375x812: the island reads clearly. Not checked: whether the icons alone are clear enough to first-time visitors (the World Map and the contextual "Cross to ..." button still carry full names).
+
+### Quieter island: names only when needed (2026-12-07)
+The all-icons version was still too busy on a real phone and a wide window. A short search (map-label and game-UI declutter guidance: hide by default, reveal on proximity, hover or zoom, minimal markers for secondary items, nudge colliding labels) led to `signs.js` v10:
+- The four island doors (Books, Music, Nook, World map) show nothing until Lumi walks close or the mouse is over them; the 3D landmarks already say what they are.
+- The five bridge islets keep one small round icon each. Names show for about 8 s at the start of a visit, then only for the islet Lumi is near, the one under the mouse, or one with keyboard focus.
+- Off-screen islets stick to the screen edge with an arrow. The old limits were wrong (they counted the bottom bar twice), which pinned tags inside the island; fixed.
+- Hidden tags stay reachable by keyboard and appear on focus. Checked at 375x812 (names show first, then calm). Not checked: whether first-time visitors work out the icons, real phone, tablet.
+
+## World guides and zoom fix (prototype)
+- **Zoom glitch:** place tags that are off-screen are now hidden instead of pinned to the screen edge, so zooming in no longer leaves floating icons (`signs.js` v11).
+- **World guides:** new `wguide.js` (v3). The first time Lumi enters a world (Music, Books, Cove, Stilt, Pond Planet, Dragon Roost, Nook, Frozen Village) a small "How this place works" card with three steps appears after about 2 seconds, with a "Got it" button. Seen guides are saved in `SV.wm.gd`. It replaces the old arrival toast, waits for the welcome screen, tour and Menu, closes with Escape, and sits above the HUD chips.
+- **Menu:** "Guide for this place" reopens the guide for the current world (or the home island) at any time.
+- **Testing:** checked on phone-portrait emulation (card shows, "Got it" and Escape close it, Menu not left open, no overlap with chips; zoomed out, no stray tags). Not yet tested on a real phone or in landscape.
+
+## Support note (prototype)
+- New `support.js` (v1): every 2 minutes of on-screen play a card asks the player to support the maker by mobile money (Kenya from 50 KES, Uganda from 3,000 UGX), with a Copy button per number and "Maybe later" (or Escape). No payment happens in the page.
+- It waits while a menu, map, guide card, welcome screen, focus/break timer, tour, fight, flight or bridge crossing is active.
+- Tested on phone-portrait emulation: appears, closes, stays closed until the next interval, holds while the Menu is open. Copy buttons and a real phone not yet tested.
+
+## Layout fixes for phone and PC (prototype)
+- **Sideways slide (real phone, Music World):** a panel header was wider than the screen, and focusing one of its buttons scrolled the scene sideways. Panel headers now wrap, the stage is clipped and stray scroll is reset (`layout.js`).
+- **Also fixed:** smaller "Fly home" ring; Explore/Feelings chips clear the star counters; on phones the short message shows as a top banner; shorter Music World panel on sideways phones (arrow pad was off-screen) and short PC windows; action button sits above an open world panel; support card stays above the dock in landscape.
+- **Testing:** emulated 360x680, 800x360, about 801x537 and 1280x720 (not every world re-run at every size after the last edits); popups checked at 360x680 and 800x360. Not yet tested on a real phone.

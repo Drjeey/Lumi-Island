@@ -48,6 +48,7 @@ setx GEMINI_API_KEY "your-key-here"
 - **Scroll** on the island to change the volume; the level shows in the island.
 - **Hover** over Lumi and click the mic at its lower right to talk (or type `talk` in the command bar). Lumi answers in a natural online voice; choose another, or the offline Windows voice, in Settings. The first click explains where your voice is sent; click again to start. In Settings you can switch to **Live (preview)** voice, a flowing conversation you can interrupt (headphones recommended).
 - **Drag** the island to another display; it snaps to the top centre. Choose "Free" in Settings to leave it where you drop it.
+- **Reminders:** in the command bar type `remind 20m stretch`, `remind at 15:30 call mum` or `remind tomorrow at 9 report`, or ask Lumi in chat or by voice. A due reminder shows under Lumi until you press Done or Snooze, and comes back after a restart or when the PC wakes. Type `reminders` to see or cancel them. Reminders need Lumi to be running.
 - **Make it yours:** in **Settings → Lumi**, give your Lumi a name and pick a personality (playful, calm or cheeky).
 - **Play:** rub the pointer over Lumi to pet it, double-click for a giggle, press and hold to squish it, or shake the island. The **Play with Lumi** guide shows each one.
 - **Around you** (Settings → Lumi): turn on reactions to downloads and password boxes (off by default), choose outfits, and type your town for an umbrella in the rain (the name is sent to open-meteo.com).

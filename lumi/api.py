@@ -10,7 +10,7 @@ from pathlib import Path
 
 import webview
 
-from . import bond, credentials, notes, providers
+from . import bond, credentials, notes, providers, reminders
 from .config import DATA_DIR
 from .pcwatch import PICTURES_ID, known_folder
 from .agents import AGENTS
@@ -25,6 +25,8 @@ COMMANDS = [
     ('focus', 'Start focus', 'hourglass'),
     ('break', 'Take a 5-minute break', 'hourglass'),
     ('note', 'Add to your note', 'note'),
+    ('remind', 'Set a reminder', 'hourglass'),
+    ('reminders', 'Show reminders', 'list'),
     ('chat', 'Chat with Lumi', 'lumi'),
     ('talk', 'Talk to Lumi', 'mic'),
     ('summary', 'Show your focus summary', 'hourglass'),
@@ -64,6 +66,10 @@ def guide_results(rest):
     words = [w for w in rest.lower().split() if w not in ('a', 'the', 'to', 'on', 'for', 'me', 'with', 'how', 'use')]
     matches = [g for g in GUIDES if all(w in (g[1].lower() + ' ' + g[2]) for w in words)] if words else GUIDES
     return [{'kind': 'command', 'id': 'guide', 'arg': g[0], 'title': f'Guide: {g[1]}', 'glyph': 'list'} for g in matches]
+
+
+REMINDER_WORDS = {'remind', 'reminder', 'reminders'}
+REMIND_EXAMPLE = 'Try: remind 20m stretch, or remind at 15:30 call mum'
 
 
 # A query starting with one of these (or ending in "?") is probably meant for Lumi
@@ -256,6 +262,16 @@ class IslandAPI:
     def quit(self): self._ctrl.quit()
 
     # --- actions ---
+    def reminder_done(self, ident):
+        return self._answer_reminder(self._ctrl.reminders.remove, ident)
+    def reminder_snooze(self, ident):
+        return self._answer_reminder(self._ctrl.reminders.snooze, ident)
+    def _answer_reminder(self, act, ident):
+        try:
+            return {'ok': act(str(ident))}
+        except OSError as e:
+            print(f"Reminder Save Error: {e}")
+            return {'ok': False}  # it's still due, so it comes back
     def save_note(self, text):
         """Returns {'ok': True} only once the note is on disk; the panel shows Saved or Couldn't save from this."""
         try:
@@ -344,6 +360,24 @@ class IslandAPI:
         return picked[0] if picked else None
 
     # --- command bar ---
+    def _reminder_results(self, query, word, rest):
+        """"remind 20m stretch" offers to set it; "reminders" lists what's waiting, each one ready to cancel."""
+        help_row = {'kind': 'command', 'id': 'remind_help', 'title': REMIND_EXAMPLE, 'glyph': 'hourglass'}
+        if not rest or (word != 'remind' and rest.lower() in ('me', 'list')):
+            rows = [{'kind': 'command', 'id': 'cancel_reminder', 'arg': i['id'], 'glyph': 'close',
+                     'title': f"Cancel: {i['text']} · {reminders.describe(datetime.fromtimestamp(i['due']))}"}
+                    for i in self._ctrl.reminders.pending()[:6]]
+            return rows + [help_row]
+        found = reminders.parse(rest)
+        asking = bond.named('Ask Lumi', self._ctrl.config)
+        others = [{'kind': 'ask', 'id': 'ask', 'arg': query, 'title': f'{asking} "{query}"', 'glyph': 'lumi'},
+                  {'kind': 'web', 'id': 'web', 'arg': query, 'title': f'Search the web for "{query}"', 'glyph': 'globe'}]
+        if not found:
+            return [help_row] + others
+        due, text = found
+        return [{'kind': 'command', 'id': 'remind', 'arg': rest, 'glyph': 'hourglass',
+                 'title': f'Set reminder · {reminders.describe(due)} · {text}'}] + others
+
     def search(self, query):
         q = query.strip()
         if not q:
@@ -355,6 +389,8 @@ class IslandAPI:
             found = guide_results(rest)
             if found:
                 return {'pins': [], 'results': [dict(r, title=bond.named(r['title'], self._ctrl.config)) for r in found]}
+        if first.lower() in REMINDER_WORDS:
+            return {'pins': [], 'results': self._reminder_results(q, first.lower(), rest.strip())}
         for word, title, icon in COMMANDS:
             if not word.startswith(first.lower()) or (rest and first.lower() != word):
                 continue
@@ -420,6 +456,26 @@ class IslandAPI:
                     print(f"Note Save Error: {e}")
                     return "Couldn't save to your note"
                 return 'Added to your note'
+            if ident == 'remind':
+                found = reminders.parse(str(arg)) if arg else None  # read again now: "in 20 minutes" counts from Enter
+                if not found:
+                    return REMIND_EXAMPLE
+                try:
+                    c.reminders.add(found[1], found[0])
+                except ValueError as e:
+                    return str(e)
+                except OSError as e:
+                    print(f"Reminder Save Error: {e}")
+                    return "Couldn't save the reminder"
+                return f'Reminder set for {reminders.describe(found[0])}'
+            if ident == 'remind_help': return REMIND_EXAMPLE
+            if ident == 'reminders':
+                waiting = c.reminders.pending()
+                if not waiting:
+                    return 'No reminders'
+                return f"{len(waiting)} waiting. Next {reminders.describe(datetime.fromtimestamp(waiting[0]['due']))}"
+            if ident == 'cancel_reminder':
+                return 'Reminder cancelled' if c.reminders.remove(str(arg)) else 'That reminder is already gone'
             if ident == 'open_note': threading.Timer(0.3, self.open_notes).start(); return None
             if ident == 'chat': threading.Timer(0.3, self.open_chat).start(); return None
             if ident == 'guide' and arg in GUIDE_IDS: threading.Timer(0.4, c.push, args=('guide', {'id': arg})).start(); return None

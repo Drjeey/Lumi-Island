@@ -20,6 +20,7 @@ DATA_DIR = Path(os.environ.get('APPDATA', Path.home())) / 'Lumi Island' if FROZE
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 CONFIG_PATH = DATA_DIR / 'config.json'
 NOTES_PATH = DATA_DIR / 'notes.txt'
+REMINDERS_PATH = DATA_DIR / 'reminders.json'
 FOCUS_LOG_PATH = DATA_DIR / 'focus_log.json'
 STORAGE_PATH = Path(tempfile.gettempdir()) / 'island_lumi_storage'
 

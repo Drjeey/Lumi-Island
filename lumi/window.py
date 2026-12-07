@@ -21,11 +21,12 @@ from .speech import VOICES
 from .apps import AppIndex
 from .credentials import migrate_from_config
 from .focus import FocusManager
-from .config import (AUTO_START_NAME, ENTRY_SCRIPT, FROZEN, HIT_COLOR, ICON_PATH, MIN_HEIGHT, STORAGE_PATH, TRANSPARENT_KEY,
+from .config import (AUTO_START_NAME, ENTRY_SCRIPT, FROZEN, HIT_COLOR, ICON_PATH, REMINDERS_PATH, MIN_HEIGHT, STORAGE_PATH, TRANSPARENT_KEY,
                      LUMI_COLORS, SKINS, WINDOW_TITLE, WINDOW_WIDTH, Config, is_christmas, seasonal_skin)
 from .hotkey import GlobalHotkey
 from .media import MediaWatcher
 from .pcwatch import PcWatcher
+from .reminders import Reminders
 from .system import MONITORINFO, SystemHelpers, Volume, list_monitors
 
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
@@ -79,6 +80,7 @@ class IslandController:
         self.hotkey = GlobalHotkey(self.open_command_bar)
         self.focus = FocusManager(self.push)
         self.pc = PcWatcher(self.config, self.push)
+        self.reminders = Reminders(REMINDERS_PATH, self.push)
         self.weather = weather.Weather(self.config, lambda: self.push('prefs', self.prefs()))
         self.activity = ActivityBus(self.push)  # what Lumi is doing, as events for the page
         self.agents = AgentManager(self)  # Claude Code and Codex sessions, run here or followed
@@ -515,6 +517,7 @@ class IslandController:
         for watcher in (self._watch_visibility, self._watch_pointer, self._watch_stats):
             threading.Thread(target=watcher, daemon=True).start()
         self.pc.start()
+        self.reminders.start()
         self.weather.start()
         recap = threading.Timer(25, self.offer_weekly_summary)  # once the island has settled
         recap.daemon = True

@@ -26,6 +26,7 @@ window.LUMI_GUIDES = [
         steps: [
             { panel: 'command', spot: '#cmd-input', text: 'This is the command bar. It opens with [[{hotkey}]] from anywhere. Type an app\'s name and press [[Enter]] to open it.' },
             { panel: 'command', spot: '#cmd-input', text: 'Shortcuts: "focus 45" starts a timer, "note call mum" adds to your note, "talk" starts listening, "next" skips the song.' },
+            { panel: 'command', spot: '#cmd-input', text: '"remind 20m stretch" or "remind at 15:30 call mum" sets a reminder, and "reminders" lists them so you can cancel one.' },
             { panel: 'command', spot: '#cmd-input', text: '"claude fix the login bug" or "codex ..." hands a task to a coding agent. A question goes to me, and anything else can be searched on the web.' },
             { panel: 'command', spot: '#cmd-input', text: 'Type "guide" here whenever you want one of these tours again.' }
         ]

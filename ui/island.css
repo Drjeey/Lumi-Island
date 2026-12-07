@@ -549,6 +549,7 @@ button.tile span { font-size: 11px; color: var(--text-2); }
     font-size: 13px; line-height: 1.45; z-index: 86;
 }
 #card.visible { display: flex; }
+#card-text { overflow-wrap: anywhere; }  /* a reminder can be one very long word */
 /* Closing: the card leaves the screen 0.25s late, after the click area painted behind it (window.py) has gone;
    otherwise that paint shows for a moment as a black block. The delay isn't motion, so it stays with Animation off */
 #card:not(.visible) { transition: display 0.25s allow-discrete; }

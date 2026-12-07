@@ -67,10 +67,12 @@ function hideBubble() { clearTimeout(bubbleTimer); dom.bubble.classList.remove('
 
 // --- CARD (tour steps, and questions like "Take a break?") ---
 let cardActions = null, cardShrinkingTo = null, cardShrinkTimer = null;
+let reminderShowing = null, reminderSeen = null;
 const CARD_LINGER_MS = 250;  // long enough for the click area behind the card to be repainted
 function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary }) {
     hideBubble();
     cardActions = { onPrimary, onSecondary };
+    reminderShowing = null;  // whatever this card is, it replaces a reminder (which comes back shortly)
     // How tall the card on screen is now (0 if there's none)
     const before = getComputedStyle(dom.card).display === 'none' ? 0 : dom.card.getBoundingClientRect().height;
     clearTimeout(cardShrinkTimer);
@@ -711,6 +713,7 @@ window.updateState = function(msg) {
         }
         case 'summary': showSummary(data); return;
         case 'bond_up': showBondUp(data); return;
+        case 'reminder': showReminder(data); return;
         case 'pc': onPc(data); return;
         // The focus timer ticks without taking over whatever panel is open
         case 'focus_tick': {
@@ -1000,6 +1003,21 @@ function offerAiSetup() {
         primary: 'Set up chat', secondary: 'Later',
         onPrimary: () => call('open_settings', 'ai')
     });
+}
+// A reminder that's due. Python repeats it every few seconds until it's answered, so when this isn't a good
+// moment (a guide, a request, the command bar, the island hidden) it simply waits for the next time
+function showReminder(r) {
+    if (windowHidden || tourStep >= 0 || currentRun || state === 'command') return;
+    if (reminderShowing === r.id && dom.card.classList.contains('visible')) return;
+    if (reminderSeen !== r.id) lumiState.react('notice');
+    showCard({
+        html: escapeHtml(r.text) + (r.late ? '<br><small>This was due while you were busy or away.</small>' : ''),
+        step: `Reminder · ${r.when}${r.more ? ` · ${r.more} more` : ''}`,
+        primary: 'Done', secondary: 'Snooze 10 min',
+        onPrimary: () => call('reminder_done', r.id),
+        onSecondary: () => { call('reminder_snooze', r.id); showToast('Snoozed for 10 minutes'); }
+    });
+    reminderShowing = reminderSeen = r.id;
 }
 // Once: show how to play with Lumi, and where to name it
 function offerPlay() {
