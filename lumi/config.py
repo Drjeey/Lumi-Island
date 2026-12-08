@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 # --- PATHS ---
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 FROZEN = getattr(sys, 'frozen', False)   # True in the installed (PyInstaller) build
 BASE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # where the code and ui/ are
 ENTRY_SCRIPT = BASE_DIR / 'island7.py'

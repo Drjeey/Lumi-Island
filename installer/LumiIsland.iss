@@ -1,6 +1,6 @@
 ; Inno Setup script. Build after PyInstaller:  ISCC installer\LumiIsland.iss
 #define AppName "Lumi Island"
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define AppExe "LumiIsland.exe"
 
 [Setup]
