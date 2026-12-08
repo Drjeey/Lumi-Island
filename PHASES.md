@@ -2647,3 +2647,9 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - `LICENSE`: the copyright holder is now "Jeremy Kasule" instead of "Lumi Island contributors". The licence stays MIT.
 - `README.md`: a new **License** section. The code is MIT. The name Lumi Island, the Lumi character and its artwork (logo, icon, skins, images in `design/`) are excluded, with all rights reserved, and forks are asked to use a different name and look.
 - **Limit:** copies of 1.0 and 1.1 already published had no such exclusion. The note applies from this commit on.
+
+## Release 1.1.1 (8 Dec 2026)
+- Adds the Support Lumi card in Settings > About to the installer, and includes the LICENSE update. `VERSION` and `AppVersion` set to 1.1.1, and the README's hash example names the new file.
+- `LumiIsland-Setup-1.1.1.exe`, SHA-256 `f32b9c5b5a89d850f02c9e011b1025e38f8c4628d298c5e1cdc80d86cad95221`. Published as GitHub release v1.1.1 (latest); 1.1.0 stays up as the previous release.
+- **Tested:** the bundled code was read back from the built exe: `lumi.api` has `copy_support_number` and the numbers, `lumi.config` has 1.1.1, and `lumi.window` has both flash fixes. The bundled `settings.js` calls the copy method. The built `LumiIsland.exe` launched 10 times while the screen was recorded: no light frames, and it was still running each time.
+- **Not tested:** clicking Copy inside the built exe itself (it was tested in the app run from source), and running the Setup.exe (it would upgrade the copy installed on this PC).
