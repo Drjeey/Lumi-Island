@@ -2642,3 +2642,8 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - **Tested:** the About page in a browser (layout, both rows). The method from Python (right number copied, unknown country refused). In the real app from source: the Settings window opened, Copy was clicked through the page, it showed "Copied +254707582239", and the Windows clipboard held that number.
 - **Not yet in an installer:** the Settings card ships with the next release; 1.1.0's installer doesn't have it. The Sponsor button and README section show once this branch is merged to `main`.
 - The numbers are public on GitHub, so they may attract spam or scam calls. An M-Pesa Till number would avoid that.
+
+## Licence owner and brand note (8 Dec 2026)
+- `LICENSE`: the copyright holder is now "Jeremy Kasule" instead of "Lumi Island contributors". The licence stays MIT.
+- `README.md`: a new **License** section. The code is MIT. The name Lumi Island, the Lumi character and its artwork (logo, icon, skins, images in `design/`) are excluded, with all rights reserved, and forks are asked to use a different name and look.
+- **Limit:** copies of 1.0 and 1.1 already published had no such exclusion. The note applies from this commit on.
