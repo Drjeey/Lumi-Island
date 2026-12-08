@@ -126,3 +126,9 @@ Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Is
 | `agent_kind`, `agent_mode`, `agent_cwd` | The agent, permission (`edit` or `read`) and folder used last in the Agents panel |
 | `voice_notice_seen`, `live_notice_seen` | Set after the first mic click in each voice mode shows the privacy notice |
 | `onboarding_done` | Set after the getting-started tour |
+
+## License
+
+The code is released under the [MIT License](LICENSE), © 2026 Jeremy Kasule. You may use, copy, change and share it under those terms.
+
+The name **Lumi Island**, the **Lumi** character and its artwork (the logo, icon, skins and images in `design/`) are not covered by the MIT License. All rights to them are reserved. If you build on this code, please give your app a different name and look, and don't present it as Lumi or as made by me.
