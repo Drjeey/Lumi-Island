@@ -345,13 +345,7 @@ class IslandAPI:
         command = self._ctrl.agents.resume_command(session_id)
         if not command:
             return {'error': "That chat has no id to resume yet."}
-        import win32clipboard
-        win32clipboard.OpenClipboard()
-        try:
-            win32clipboard.EmptyClipboard()
-            win32clipboard.SetClipboardText(command, win32clipboard.CF_UNICODETEXT)
-        finally:
-            win32clipboard.CloseClipboard()
+        _copy_to_clipboard(command)
         return {'ok': True, 'command': command}
     def stop_agent(self): return self._ctrl.agents.stop()
     def choose_folder(self):
@@ -521,6 +515,19 @@ PREVIEWS = {
     'snowfall': 'Snowfall', 'present': 'Present', 'jingle': 'Jingle', 'brrr': 'Brrr', 'merry': 'Merry Christmas',
 }
 
+# Mobile money numbers for "Support Lumi" in Settings > About (also in README.md)
+SUPPORT_NUMBERS = {'kenya': '+254707582239', 'uganda': '+256752634420'}
+
+
+def _copy_to_clipboard(text):
+    import win32clipboard
+    win32clipboard.OpenClipboard()
+    try:
+        win32clipboard.EmptyClipboard()
+        win32clipboard.SetClipboardText(text, win32clipboard.CF_UNICODETEXT)
+    finally:
+        win32clipboard.CloseClipboard()
+
 
 class SettingsAPI:
     """Methods the settings window can call. The API key can be saved or removed, but never read back
@@ -528,6 +535,17 @@ class SettingsAPI:
 
     def __init__(self, controller):
         self._ctrl = controller
+
+    def copy_support_number(self, country):
+        """Copies one of the fixed support numbers (the page can't put any other text on the clipboard)."""
+        number = SUPPORT_NUMBERS.get(country)
+        if not number:
+            return {'ok': False, 'error': 'Unknown number.'}
+        try:
+            _copy_to_clipboard(number)
+        except Exception:
+            return {'ok': False, 'error': f"Couldn't copy. The number is {number}"}
+        return {'ok': True, 'number': number}
 
     def get(self):
         c = self._ctrl

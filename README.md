@@ -2,6 +2,8 @@
 
 <p align="center"><a href="https://github.com/Drjeey/Lumi-Island/releases/latest"><b>&#11015; Download the latest installer for Windows</b></a><br><sub>Open the link, then click the <code>.exe</code> file under Assets. Windows 10 or later.</sub></p>
 
+<p align="center">&#128155; Enjoying Lumi? <a href="#support-lumi">Support my work</a> by mobile money.</p>
+
 # Lumi Island
 
 A Windows desktop "Dynamic Island" overlay with Lumi, a small AI pet you can talk to.
@@ -60,6 +62,22 @@ setx GEMINI_API_KEY "your-key-here"
 - The island hides itself while a full-screen app (video, game, slideshow) is in front.
 
 The microphone uses `sounddevice`, which installs on any Python version. If `PyAudio` is installed, SpeechRecognition's own microphone is used instead.
+
+## Support Lumi
+
+Lumi is free and made by one developer. If it helps you, please send any amount you can by mobile money. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you!
+
+**Kenya** · M-Pesa, from 50 KES
+
+```
++254707582239
+```
+
+**Uganda** · Mobile Money, from 3,000 UGX
+
+```
++256752634420
+```
 
 ## Code layout
 

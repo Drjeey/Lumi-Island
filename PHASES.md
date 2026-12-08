@@ -2633,3 +2633,12 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - Includes everything since 1.0: AI setup, focus beside agents, the companion features, reminders, and the island flash fixes.
 - **Tested:** the built `LumiIsland.exe` launched 20 times while the top of the screen was recorded: no light frames, and it was still running each time. The island and Lumi drew correctly over a bright background.
 - **Not tested:** running the Setup.exe itself (it would upgrade the copy of Lumi already installed and running on this PC), a clean PC, and Windows 10.
+
+## Support Lumi: mobile money (8 Dec 2026)
+- **GitHub:** `.github/FUNDING.yml` adds a Sponsor button (custom link only, since GitHub takes links, not numbers). It points to a new **Support Lumi** section in the README, which gives the Kenya (M-Pesa, from 50 KES) and Uganda (Mobile Money, from 3,000 UGX) numbers, each in its own code block so GitHub shows a copy button. A line under the download link points to it.
+- **Release notes:** v1.1.0 on GitHub now ends with the same Support section.
+- **App:** Settings > About has a Support Lumi card with both numbers and a Copy button each. Copying goes through `SettingsAPI.copy_support_number(country)`, which only copies one of the two fixed numbers in `SUPPORT_NUMBERS` (`lumi/api.py`). The clipboard code is shared with `copy_agent_resume` through `_copy_to_clipboard`.
+- **Why not the browser clipboard:** `navigator.clipboard` refused in the browser test, so the copy goes through Python instead.
+- **Tested:** the About page in a browser (layout, both rows). The method from Python (right number copied, unknown country refused). In the real app from source: the Settings window opened, Copy was clicked through the page, it showed "Copied +254707582239", and the Windows clipboard held that number.
+- **Not yet in an installer:** the Settings card ships with the next release; 1.1.0's installer doesn't have it. The Sponsor button and README section show once this branch is merged to `main`.
+- The numbers are public on GitHub, so they may attract spam or scam calls. An M-Pesa Till number would avoid that.

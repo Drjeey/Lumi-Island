@@ -374,6 +374,15 @@ async function renderGuides() {
 }
 document.querySelectorAll('[data-preview]').forEach(b => b.addEventListener('click', () => api().preview(b.dataset.preview)));
 
+// Support Lumi: copy a mobile money number
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+    const msg = $('msg-support');
+    api().copy_support_number(b.dataset.copy).then(res => {
+        msg.textContent = res.ok ? `Copied ${res.number}` : res.error;
+        msg.className = 'message ' + (res.ok ? 'ok' : 'error');
+    });
+}));
+
 if (api() && api().get) { load(); renderGuides(); }
 else window.addEventListener('pywebviewready', () => { load(); renderGuides(); });
 // Back from a guide: the ticks may have changed
