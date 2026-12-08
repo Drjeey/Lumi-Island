@@ -6,7 +6,7 @@ window.LUMI_GUIDES = [
     {
         id: 'start', title: 'Getting started', blurb: 'The island, Lumi and your shortcut, in four steps',
         steps: [
-            { panel: 'idle', body: 'highlight-island', text: "Hi, I'm Lumi. Click the island any time to see your PC at a glance." },
+            { panel: 'idle', body: 'highlight-island', text: "Hi, I'm {name}. Click the island any time to see your PC at a glance." },
             { panel: 'idle', body: 'show-mic', text: 'Hover over me and press the mic to talk to me, or click me to type.' },
             { panel: 'idle', text: 'Press [[{hotkey}]] anywhere to open apps, start focus, or ask me something.' },
             { panel: 'idle', text: "Right-click the island for Settings. Forgot something? Every guide is under Guides in that menu, or type \"guide\" after [[{hotkey}]]." }
@@ -17,7 +17,7 @@ window.LUMI_GUIDES = [
         steps: [
             { panel: 'chat', spot: '#chat-input', text: 'Type a question here and press [[Enter]]. I answer here, and I remember the last few things we talked about.' },
             { panel: 'chat', spot: '#chat-input', text: 'I can also do things: "start a 25 minute focus", "add milk to my note", "open Spotify", "turn the volume down".' },
-            { panel: 'idle', body: 'show-mic', text: 'Rather talk? Hover over me and press the mic, then just speak. Settings has my voice under "Lumi and voice".' },
+            { panel: 'idle', body: 'show-mic', text: 'Rather talk? Hover over me and press the mic, then just speak. Settings has my voice under "AI and voice".' },
             { panel: 'idle', text: 'Press [[Esc]] to stop me in the middle of an answer.' }
         ]
     },
@@ -26,6 +26,7 @@ window.LUMI_GUIDES = [
         steps: [
             { panel: 'command', spot: '#cmd-input', text: 'This is the command bar. It opens with [[{hotkey}]] from anywhere. Type an app\'s name and press [[Enter]] to open it.' },
             { panel: 'command', spot: '#cmd-input', text: 'Shortcuts: "focus 45" starts a timer, "note call mum" adds to your note, "talk" starts listening, "next" skips the song.' },
+            { panel: 'command', spot: '#cmd-input', text: '"remind 20m stretch" or "remind at 15:30 call mum" sets a reminder, and "reminders" lists them so you can cancel one.' },
             { panel: 'command', spot: '#cmd-input', text: '"claude fix the login bug" or "codex ..." hands a task to a coding agent. A question goes to me, and anything else can be searched on the web.' },
             { panel: 'command', spot: '#cmd-input', text: 'Type "guide" here whenever you want one of these tours again.' }
         ]
@@ -73,9 +74,20 @@ window.LUMI_GUIDES = [
         ]
     },
     {
+        id: 'play', title: 'Play with Lumi', blurb: 'Petting, giggles and squishes, your friendship, and naming your Lumi',
+        steps: [
+            { panel: 'idle', react: 'happy', text: 'I like to play! Rub your pointer back and forth over me to pet me.' },
+            { panel: 'idle', react: 'giggle', text: 'Double-click me for a giggle. A single click opens our chat.' },
+            { panel: 'idle', react: 'success', text: 'Press and hold to squish me, then let go and watch.' },
+            { panel: 'idle', react: 'dizzy', text: 'Drag the island quickly from side to side... and I get dizzy.' },
+            { panel: 'idle', react: 'celebrate', text: 'Playing, chatting and focusing together makes us closer, and I learn new moves and get things to wear. Being away never costs you anything.' },
+            { panel: 'idle', settings: 'lumi', text: 'I\'ve opened Settings: give me a name, pick my personality and see how close we are.' }
+        ]
+    },
+    {
         id: 'looks', title: 'Lumi\'s looks and sounds', blurb: 'Skins, colours, seasonal looks and sound effects',
         steps: [
-            { panel: 'idle', text: 'I come in different skins and colours. They live in Settings, under "Lumi and voice".' },
+            { panel: 'idle', text: 'I come in different skins and colours. They live in Settings, under "Lumi".' },
             { panel: 'idle', settings: true, text: 'I\'ve opened Settings for you. Turn on seasonal looks for a new Christmas outfit each day, and sounds if you\'d like little effects.' }
         ]
     },

@@ -14,6 +14,7 @@ The roadmap from the product audit, and a record of each phase as it's done. Ref
 | G | More feelings and play: new emotions, interactions, dancing, and Try a reaction in Settings | Done, 31 Oct 2026 |
 | H | Claude Code and Codex on the island: run them, follow your own sessions as node states, and Lumi's coding look | Done, 1 Nov 2026 |
 | I | Skins: twelve full characters for Lumi, a picker in Settings, and seasonal dress-up | Done, 6 Nov 2026 |
+| Launch | Fixes from the friend's review: readable answers, local time, honest saves and media results, privacy defaults | Done, 23 Nov 2026 (not yet tried in the running app's UI; see that section) |
 
 ---
 
@@ -1051,3 +1052,1593 @@ ISCC installer\LumiIsland.iss        (writes installer\Output\LumiIsland-Setup-1
 
 **Testing**
 - Looked at the rendered PNGs. The rebuilt exe has an icon resource and the Setup.exe (75 MB) compiled. I haven't looked at the icon in Explorer or the taskbar yet.
+
+## Launch fixes from the friend's review (23 Nov 2026)
+
+From the two review PDFs ("Lumi Island Improvement and Security Review" and "Launch Priorities Overview", 17 Nov 2026). This covers the launch-week list; IDs are the review's.
+
+| ID | Item | What changed | Files |
+|---|---|---|---|
+| UX01, SEC05 | Answers showed literal `*` and `-` | Lumi's answers get light Markdown (paragraphs, headings, bullet and numbered lists, bold, italic, code, code blocks) while streaming, when finished and in reopened history. It's built with `createElement` and `textContent` only, never `innerHTML`, so model text can't become markup; links show as their text plus the address and are never clickable. Your own messages stay plain text. Code blocks scroll sideways instead of widening the panel. | `ui/lumi-markdown.js` (new), `ui/island.js`, `ui/island.css`, `ui/island.html` |
+| UX02, A1 | Time answered in UTC | New `current_time` tool: the PC's local date and time, 24-hour with a colon, with the Windows time-zone name and UTC offset (e.g. "Monday 23 November 2026, 16:05 (E. Africa Standard Time, UTC+03:00)"). No location lookup. Lumi's instructions say to always use it and never give UTC. | `lumi/tools.py`, `lumi/chat.py` |
+| UX09 | "Saved" showed before the note was written | `save_note` returns `{'ok'}` only after the write; the panel shows Saved or "Couldn't save" (in red) from that, keeps your text, and retries on the next keystroke. Every writer (panel, Lumi's `add_to_note`, the command bar's `note ...`) goes through `lumi/notes.py`: one lock, and an atomic temp-file-then-replace write so an interrupted save leaves the old note whole. Leaving the panel or quitting flushes typing that hadn't been saved yet. If Lumi adds a line while the note is open, the line is added to what you're typing rather than one overwriting the other. | `lumi/notes.py` (new), `lumi/api.py`, `lumi/tools.py`, `ui/island.js`, `ui/island.css` |
+| UX07 | Pause could start paused music | Play and pause are separate (`try_play_async` / `try_pause_async`); only the music panel's middle button toggles. The request waits up to 2 s for the app's answer. Results: "Paused" only when the app said yes; "Already paused" / "Already playing" without sending anything; "Nothing is playing" instead of pressing the play/pause key; "Sent pause (the app didn't confirm)" when only a media key was possible; a refusal is a failed receipt. The command bar's `play` and `pause` now do what they say and show the result. | `lumi/media.py`, `lumi/tools.py`, `lumi/api.py`, `ui/island.html` |
+| UX11, A8 | "Done" with work unfinished; stuck Send | Running out of tool rounds now says some of it wasn't done. An empty reply after tools says what actually happened ("Some of that worked, but not all: ...", "That didn't work: ...") instead of "Done.". If the bridge call itself fails, the chat ends the request, restores Send, offers Try again and puts your question back in the box. Every error now offers Try again. | `lumi/chat.py`, `ui/island.js` |
+| UX03, UX04 | Spotify song / YouTube dead ends | New `search_web` tool (web, youtube or spotify only): fixed HTTPS addresses with the words URL-encoded in. Its receipt says "Opened a YouTube search", and Lumi is told it can't start a particular song and must never say a search is playing. `open_app` failing now points to the website. | `lumi/tools.py`, `lumi/chat.py` |
+| SEC02 | Any `http://` server got your key | `custom_url` must be `https://` unless the host is this PC (`localhost`, `127.x`, `::1`, parsed exactly, so `localhost.evil.example` is remote). Addresses with a user name or password, a `#` fragment, a bad port or another scheme are refused, in Settings and again when the provider starts (config.json can be hand-edited). | `lumi/providers/__init__.py`, `lumi/window.py` |
+| SEC03 | One "seen" flag covered every later change | The voice notice remembers who it described (Google speech, the chosen provider or server host, Microsoft or Windows voice) and shows again when any of them changes. Old `true` markers count as changed, so everyone sees it once more. "Your own model on this PC" is decided by the parsed host, not a substring. | `lumi/api.py`, `lumi/config.py` |
+| SEC04 | Coding-session watching on by default | `agent_watch` defaults to off for new installs (existing config.json files keep what they have). The Settings text says it reads chat titles too. | `lumi/config.py`, `lumi/agents.py`, `ui/settings.html`, `README.md` |
+| SEC01 | README told people to bypass SmartScreen | Replaced with an honest note: the installer isn't signed yet, download only from Releases, check the SHA-256 with `Get-FileHash`, and don't run it if Defender reports a threat. | `README.md` |
+
+**How it was tested**
+- **55 Python checks** (a throwaway script, not in the repo):
+  - **Clock:** fixed clocks in EAT, a half-hour zone (+05:30) and a negative one (-03:30), plus the real clock.
+  - **Addresses:** 15 accepted or refused, including `localhost.evil.example`, a LAN `http://` address, embedded credentials and a bad port. The provider also refuses a plain-HTTP LAN server at startup.
+  - **Notes:** save, append and an empty note; 20 appends from different threads, all kept; no temp file left behind; a failed write reaches `save_note` as `{'ok': False}` and `add_to_note` as "Couldn't save".
+  - **Media:** pause when already paused and play when already playing send nothing, and pause with no session presses no key. With a fake session, pause calls `try_pause_async`, and a refused play is reported as failed, not done.
+  - **Search:** the YouTube, Spotify and Google addresses are built correctly, with `/ ? # &` encoded, and an unknown site is refused. Tool schemas list `current_time` and `search_web` (`site` optional).
+  - **Endings:** when tool rounds run out, the reply says some of it wasn't done, and empty replies say what actually happened.
+- **18 renderer checks** (Node, with a minimal fake DOM). They cover the screenshot-1 list, headings, numbered lists that don't start at 1, code blocks, links, `<img onerror>`, `<script>`, `javascript:` links, HTML inside bold, unclosed marks while streaming, snake_case, `2 * 3 * 4`, and unclosed code fences. Only the allowed element types are ever created. This test also caught a bug before release: the recursion for bold and italic reset a shared regex position and looped forever. It's fixed with `matchAll`.
+- **Syntax:** `node --check` on both scripts, `py_compile` on every changed Python file, and `import lumi.window`.
+- **The real app (from source):** started and ran for 15 seconds with no errors.
+
+**Second test round (same day): the real UI, real Gemini and real Windows media**
+- **The island page** (the real `island.html`, `island.js` and CSS, served locally, with a fake Python bridge):
+  - **Formatting:** the screenshot-1 answer shows real bullets, a numbered list, bold, italic and inline code, in reopened history as well as new replies. Your own `**text**` and `<b>` stay literal. An `<img onerror>` in a reply shows as text and never runs.
+  - **Errors:** a provider error and a bridge call that throws both restore Send, put the question back in the box and offer Try again.
+  - **Notes:** no "Saved" before the write, "Saved" after it. A failed save shows "Couldn't save" in red, stays visible and keeps your text, and leaving the panel retries it. A line Lumi adds while you type is merged with your typing and saved together.
+- **Real Gemini** (gemini-3.5-flash, with -lite as backup), with apps, browser and media recorded rather than run. Asked the review's questions, twice:
+  - **Time:** it called `current_time` and answered "22:52", matching the PC clock.
+  - **Spotify song:** it opened Spotify plus a Spotify search, and didn't claim the song was playing.
+  - **YouTube:** `open_app` failed and it opened a YouTube search keeping "Sky Walker Miguel" instead.
+  - **Pause:** it sent `pause`, never a toggle.
+  - **Note:** the line was written to the file.
+- **Windows media:** a paused Netflix session is the only player open on this PC.
+  - Pause while it's already paused sends nothing and says "Already paused".
+  - Play was accepted by Netflix but nothing started.
+
+**Fixed in that round**
+- **Netflix said yes to play and stayed paused, which would have shown "Playing".** After play or pause, Lumi now waits up to about 2 s for the session to change. If it doesn't, the receipt fails with "The app accepted it but is still paused".
+- **An action done, then the reply failed:** Gemini timed out after the pause had happened, so the chat said "Gemini didn't answer… try again", and Try again would have paused a second time. It now says "Done: Paused. But Gemini didn't finish replying." with no Try again. This was seen live during a 503 (Gemini overloaded): "Done: Opening Spotify; Opened a Spotify search…".
+- **Try again resent the wrong question:** each button resent the latest question rather than its own. Each now resends its own question and clears the box when it does.
+- **Lost note text:** reopening the note after a failed save replaced your unsaved text with the file. Unsaved text now stays.
+- **Spotify request opened a YouTube search:** the backup model chose YouTube. `search_web`'s description now says Spotify for Spotify songs; the next run opened a Spotify search.
+- **Light scrollbar:** code blocks had a light default scrollbar on the dark panel. It now matches the chat's own scrollbar.
+
+**Not tested**
+- A real successful play or pause transition (no player that responds was open; covered with a fake session that changes state).
+- The real pywebview window itself (the page ran in a browser with a fake bridge; the app was launched and runs without errors, but I didn't click through its window).
+- Voice, the voice notice coming back after a provider change, and the packaged installer build.
+
+**Seen in testing, not fixed:** after a provider error, Lumi starts a fresh conversation, so a follow-up like "play it there" forgets the song (review items UX10/A7).
+
+**Known limit:** Windows' C runtime reads the time zone once, so if you change the Windows time zone while Lumi is running, `current_time` keeps the old zone until Lumi restarts.
+
+**Still open from the review:** a signed installer or a Store route, a clean-PC install test, pinned dependencies and CI, provider-specific error messages, a capabilities view, steadier chat scrolling, and the larger items (ChatGPT sign-in, Realtime voice, closing apps).
+
+## Fix: white flashes and a grey slab behind the island (24 Nov 2026)
+
+| Problem | Cause | Fix | Files |
+|---|---|---|---|
+| A light grey (`#F0F0F0`) rectangle, the size of the island's whole window, flashed for one frame behind the island. It happened in about 1 launch in 10, and again when the island changed shape. | The hit-area bitmap that makes the island clickable was 32-bit with an alpha channel. WinForms counts that as a see-through background image. On a window with no parent, it then fills the window with `SystemColors.Control` (`#F0F0F0`) before drawing the image. The form isn't double-buffered, so that fill sometimes reached the screen. | The bitmap is now 24-bit with no alpha. Its shapes were always solid, so nothing else changes. | `lumi/window.py` |
+| After Windows broadcast a settings change (changing theme, accent or wallpaper, or running `setx`, which the README suggests), the island's whole see-through area turned into a grey Mica slab. It stayed until Lumi restarted. | pywebview puts the Mica backdrop back on in dark mode every time Windows broadcasts a settings change. Lumi only removed it once, at startup. | Lumi also listens for those broadcasts. Its handler runs after pywebview's and removes the backdrop again. | `lumi/window.py` |
+| The see-through setup ran after the window had already been shown once. | pywebview shows a transparent window, hides it and shows it again. Lumi's setup ran from `shown`, on another thread, after that first show. | The setup now runs in `before_show`, on the window's own thread, before the window is ever shown. If that fails, `shown` still does it. This one is a precaution: no flash was ever caught at that moment. | `lumi/window.py` |
+| Every switch that's on slid across, and the colour preview faded in, each time Settings opened. | The page draws first and the saved values arrive afterwards, so the switches' 0.15 s transitions animated. | The body starts with a `loading` class that turns transitions off. It's removed two frames after the values are in place. | `ui/settings.html`, `ui/settings.css`, `ui/settings.js` |
+
+**How it was found and tested.** The real app was run from source while a script recorded the top of the screen at about 25 frames a second, including layered windows. A frame counted as a flash if more than 5% of it was light grey. A second script logged the window's lifecycle with the same clock: shown, navigation, each hit-area change, each resize and each push.
+- **Before:** 18 of 175 launches flashed, with 5 to 7 seconds recorded each. Every flash came 50 to 200 ms after a hit-area repaint. The frames were exactly RGB(240, 240, 240).
+- **Ruled out by measurement, not shipped:** setting `WEBVIEW2_DEFAULT_BACKGROUND_COLOR` (3 of 30 and 2 of 30 still flashed), and starting the window at its idle height so it doesn't shrink after one second (2 of 30, with no resizes). The first 0 of 30 with the environment variable was luck.
+- **Bisection:** with hit-area painting turned off, 0 of 30 launches flashed.
+- **After the fix:** 0 of 60 launches flashed, across 1,330 hit-area changes and 67 resizes. Six rounds of clicking the island and pressing Esc showed no light frames, and the panel opened each time, so the 24-bit bitmap still catches clicks.
+- **Mica:** three `WM_SETTINGCHANGE "ImmersiveColorSet"` broadcasts. Before the fix, a slab appeared and stayed. After it, nothing changed on screen (0.1 to 0.2% of pixels, the same as noise).
+- **Settings window:** opened and closed three times by the app with no light frames, and it opened dark with its switches already set. In a browser with a stand-in bridge, a saved-on switch passed through 9 positions before the fix and jumped straight to its place after it. Clicking a switch still animates.
+
+**Not tested:** light Windows theme, scaling above 100%, a second display, and the installed (packaged) build.
+
+## Feedback round: first-run AI setup, focus feedback, agent alerts (25 Nov 2026)
+
+Three items from a hands-on review of the running app.
+
+| Item | What changed | Files |
+|---|---|---|
+| Focus gave no feedback while an agent ran | `focus 25` and `break` now confirm ("Focus started · 25 min") and the timer then stays on the island. | `lumi/api.py` |
+| An agent hid the focus timer, music and everything else | New setting "While focus and an agent both run" (`island_priority`, default `focus`). With focus, the timer stays and a small blue badge shows an agent is working; clicking the badge opens the Agents panel. An agent that just finished or failed still gets its moment first. Added a `dashboard` command so the dashboard is always reachable. | `ui/island.js`, `ui/island.html`, `ui/island.css`, `ui/settings.*`, `lumi/config.py`, `lumi/window.py`, `lumi/api.py` |
+| Chat did nothing until you found an API key in a long Settings page | New **AI and voice** page (moved out of the long Lumi page, which is now just **Lumi**). While there's no AI, it opens with a "Set up AI" banner: paste a key, open the provider's key page, or switch to a model on this PC (Ollama). The tab shows a dot and the other pages a one-line pointer. Lumi offers once, on the island, to set chat up; chat errors and the key card now open Settings on that page. The "Get a key" links come from a fixed list in Python, never from the page. | `ui/settings.*`, `ui/island.js`, `lumi/api.py`, `lumi/window.py` |
+| Agent finish alerts | The "is done" / "hit a problem" bubble now also covers sessions you ran yourself (when Show Claude Code and Codex sessions is on) once they ran 20 seconds or more, and names the chat. | `ui/island.js` |
+
+**Not built:** approving an agent's permission request from the island. Sessions started from the island run without prompts, and for sessions you run yourself the logs don't say reliably when one is waiting, so a "needs approval" alert would be a guess.
+
+**Tested**
+- Python: `ai_state` for each provider with and without a key; the local-server probe (listening, closed, remote, empty); the key-page link refuses anything not in the list; the AI offer fires once; focus and break confirmations; `dashboard` shows in the command bar; the Settings page name is limited to known pages.
+- Real app: `focus 25` from the command bar while an agent was running showed "Focus started · 25 min", then the countdown with the agent badge.
+- Settings page in a browser with a stand-in bridge: the banner, tab dot and General pointer appear with no key; "Use a model on this PC" (server down) says nothing is running and offers Ollama; saving a key hides all three; "Get a key" asks Python to open the right page.
+
+**Not tested:** the real Settings window opening on the AI page, the first-run card on a fresh profile, a real Ollama server, the badge click, the "Agent first" priority in the running app, and finish alerts for sessions run outside the island.
+
+## Feedback round: play guide, personality and friendship (26 Nov 2026)
+
+Three items from a customer-style review of Lumi's animations.
+
+| Item | What changed | Files |
+|---|---|---|
+| Play with Lumi guide | New guide: petting, double-click, press and hold, shaking the island (Lumi shows each reaction as you read), then how the friendship works, ending in Settings on the Lumi page. Offered once on the island, a minute after start. | `ui/lumi-guides.js`, `ui/island.js`, `lumi/api.py` |
+| Name and personality | Settings, Lumi: a name (up to 20 letters, numbers, spaces, hyphens or apostrophes) and Playful, Calm or Cheeky. Personality changes the play reactions, what Lumi says, how soon it gets shy, how often it reacts to the PC, and the chat tone. The name and tone are added to the chat instructions; changing either starts a fresh chat. Stopping focus early no longer gets a sad sigh in any personality. | `lumi/bond.py`, `ui/lumi-bond.js`, `lumi/chat.py`, `lumi/live.py`, `ui/settings.*` |
+| Friendship that grows | Points for the first start of the day (3), each finished focus session (5, six a day), answered typed questions (1, five a day) and playing (1, five a day). Points never go down. Levels: Buddies at 20 (bow tie, wink), Good friends at 60 (flower, twirl), Best friends at 150 (crown, hearts). A new level is announced on the island; Settings shows progress, what's locked, what to wear, and plays unlocked moves. | `lumi/bond.py`, `lumi/window.py`, `lumi/focus.py`, `ui/island.*` |
+
+**Also fixed:** `ai_setup_offered` (from the previous round) wasn't in the config defaults, so it was dropped on restart and the AI setup card would have come back at every start.
+
+**Limits:** the name shows in chat, the getting-started guide and level-up lines; menus, labels and other guides still say Lumi. Voice questions don't earn chat points. During Christmas, playing still plays the jingle in place of the personality reactions.
+
+**Tested**
+- Python: daily caps, level-ups, accessory choice kept, no loss after time away, damaged config values, name rules, new keys surviving a save and reload, Settings validation, the one-time offer, chat points only for answers, locked moves refused, focus counted only when finished.
+- Island in a browser with a stand-in bridge: cheeky reactions and lines, unlocked moves coming out, the stopped-focus line, crown, flower and hearts drawn, the level-up bubble, every step of the new guide, the name in the intro guide.
+- Settings in the same way: level, progress, locked items, saving name and personality, playing a move.
+
+**Not tested:** the real app (not launched this round), the chat tone with a real AI, the play offer card on a real profile, the bow tie and accessories over the other skins and while peeking.
+
+### Real-app test (26 Nov 2026)
+
+The real app, run from source with a throwaway profile (settings, notes and focus log redirected; the auto-start registry step disabled) and driven through WebView2's debugging port, so clicks were page events, not a physical mouse. The real data files were unchanged (checked by hash). This covers this round and the one before.
+
+**Passed, with no page errors and nothing unexpected in the app log**
+- Visit points, level-up message, bow tie and wink on.
+- Play offer and every step of the Play with Lumi guide; Settings opens on the Lumi page.
+- Settings: name and personality saved and reached the island; a bad name and locked items refused.
+- Play points stop at five a day; calm reactions and the wink came out.
+- Focus beside a running agent: confirmation, timer with badge, the badge opens the Agents panel; "agent" priority shows the agent; calm line on stopping early.
+- A one-minute session finished: card shown, 5 points added.
+- Fresh profile with the stored key hidden: tour, then the AI offer (it waited for the tour), Settings on the AI page with banner, dot and pointers; the local-model button reports nothing running; an open Settings window switches to the AI page.
+- Restart: the AI and play offers didn't come back; the sound offer appeared.
+
+**Found, not fixed**
+- While Lumi peeks (the default), the crown and flower are completely hidden under the island.
+- The crown sits on top of the Santa hat, and the red bow tie is hard to see on the jumper skin.
+- Clicking Next straight after accepting the play offer can show a step's reaction late, because reactions queue.
+
+**Still not tested:** a physical mouse (hit areas, dragging to shake), the chat tone and chat points with a real AI, a running Ollama server, finish alerts for agent sessions run outside the island, Christmas dates.
+
+### Fixes from the real-app test (26 Nov 2026)
+
+| Problem | Fix | Files |
+|---|---|---|
+| The crown and flower were hidden while Lumi peeked | Lumi peeks as far as needed to show what's on its head (flower: 48px from the top instead of 27; crown: 57px, close to fully out). With nothing or the bow tie, peeking is unchanged. | `ui/island.js` |
+| The crown sat on top of hats; the bow tie was hard to see on red | On skins with headwear, ears or antlers on top, the crown is small and tilted at the side (there's no room above, under the island). The bow tie has a white edge. | `ui/lumi-bond.js`, `ui/island.js` |
+| A guide step's reaction could show a step late | A guide step's reaction replaces the one playing and clears the queue. | `ui/lumi-state.js`, `ui/island.js` |
+
+**Tested** in the real app with the throwaway profile: measured the flower and crown below the island on the classic, cat and Santa skins while peeking, and looked at pictures of nine skin and accessory pairs; the guide reactions appeared on the right step with quick Next clicks straight after another reaction. A Node check that the immediate reaction clears the queue and ordinary queuing still works. The other skins weren't looked at one by one.
+
+## Lumi's character: toss, reactions to the PC, outfits and a share card (26 Nov 2026)
+
+| Item | What changed | Files |
+|---|---|---|
+| Drag and toss | Dragging Lumi picks it up; letting go throws it, it bounces off the edges and springs back under the island. A hard throw makes it dizzy. The window grows while Lumi is out. A click, double-click and press-and-hold work as before. Dragging Lumi no longer moves the window: drag the island for that. With Animation off it snaps straight home. | `ui/lumi-extras.js` (new), `ui/island.*` |
+| Reactions to the PC | **Off until turned on** (Settings, Lumi, Around you). Lumi leans in while something arrives in Downloads, says when it lands (not during focus), and puts its paws over its eyes while a password box has the keyboard. It reads only file names and sizes in Downloads and Windows' yes/no for "is the focused control a password box"; nothing is stored or sent. | `lumi/pcwatch.py` (new), `lumi/window.py`, `ui/island.*` |
+| Outfits | Headphones while media plays, a mug from 6 to 11 am, an umbrella when it rains in the town you type. On by default; the weather check is off until a town is saved, and then sends the town name to open-meteo.com about every 30 minutes. | `lumi/weather.py` (new), `ui/lumi-extras.js`, `ui/settings.*` |
+| Share card | Settings, Lumi shows a 1200x630 card: your Lumi as dressed, name, friendship level, focus streak, this week, all time and sessions. Save picture writes it to Pictures\Lumi Island and shows it in Explorer; nothing is uploaded. The command bar has `card`. | `ui/lumi-card.js` (new), `ui/settings.*`, `lumi/api.py`, `lumi/focus.py` |
+
+**Limits:** password detection depends on the app telling Windows the box is a password box; while it's on, Windows accessibility is queried twice a second, which can make browsers switch on their accessibility support. "Downloaded" also fires for a file you copy into Downloads. The focus totals on the card cover the last 1000 log entries.
+
+**Tested**
+- Python: download detection for Chrome and Firefox naming, stale partials, cancels and re-downloads; the watcher on a real folder, silent when off; UI Automation loads; town names, rain codes, unknown town, offline retry and no request without a town; the card is saved only for a real PNG and never over an earlier one.
+- Real app, throwaway profile with Downloads and Pictures redirected into it: carrying, putting down and throwing Lumi with browser-level mouse input; click still opens chat; a download shown and announced; paws over its eyes with the Settings key box focused and gone when it isn't; a live weather lookup for London; the card previewed and saved; pictures of the outfits on several skins; motion off; peeking pauses while covering its eyes.
+
+**Not tested:** a physical mouse, a password box in another app or browser, a real browser download, headphones from actually playing media, rain actually falling, opening Explorer on the saved card, the packaged build (UI Automation there in particular), multiple displays and display scaling other than this PC's.
+
+## Fix: glitches when Lumi is tossed (27 Nov 2026)
+
+| Glitch | Cause | Fix | Files |
+|---|---|---|---|
+| Black copies of the island and Lumi stayed on screen, repeated down the window, for the whole toss | The click-area picture behind the page was set on every frame but not repainted: Windows paints only when nothing else is queued. The old picture was also tiled as the window grew. | Repaint at once (`form.Update()`), never tile (`ImageLayout.None`), resize after painting, and drop updates that arrive out of order. | `lumi/window.py`, `lumi/api.py`, `ui/island.js` |
+| A dark shadow would trail behind a moving Lumi | Lumi's and the mic's click areas followed a frame late | They aren't painted while Lumi is dragged or flying; the drag holds because the press captured the mouse. Lumi can no longer be caught mid-air. | `ui/island.js`, `ui/lumi-extras.js` |
+| The drag styling never applied: the position eased behind the pointer and the mic showed during a toss | The `tossing` and `held` classes were wiped, because every mood change replaces Lumi's class names | A `data-toss` attribute instead | `ui/lumi-extras.js`, `ui/island.css` |
+| Lumi was cut off for a moment at the start of a drag downwards | It could be moved below the window before the window had grown | Bounds follow the window's current height | `ui/island.js` |
+| Catching Lumi mid-air also squished it | The press-and-hold timer still started | Presses during a toss are ignored | `ui/island.js` |
+
+**Tested** in the real app with a throwaway profile. Tosses driven by in-app mouse input were recorded over a plain backdrop, counting click-area pixels visible below the island: before, 11 to 23 frames per toss (about 24,000 px); after, at most one frame per toss (about 5,000 px), at the start of the drag, and no light flashes. With the real Windows mouse, every drag where the pointer stayed where the test put it picked Lumi up, including with another window in front (8 of 8 in the last run).
+
+**Left:** that single frame at the start of a drag.
+
+## Removed: drag and toss (27 Nov 2026)
+
+Taken out again after the glitch fixes: it added little to using Lumi, and it depended on resizing the see-through window, moving the click areas and holding the mouse. Dragging Lumi moves the window again, as before. The guide step, the personality lines and the toss styles are gone too. The two sections above that describe tossing are kept as a record.
+
+**Kept from the toss fixes:** the click-area repaint fix in `lumi/window.py` (repaint at once, never tile, resize after painting, drop out-of-order updates), which is shared by everything that changes shape. Its effect was only measured during tosses.
+
+**Tested** in the real app with a throwaway profile, using in-app mouse input: click opens chat, double-click and press and hold react, Lumi's body is a window-drag area again, the island opens its panels and closes them with no click-area pixels left showing, every step of the play guide appears, and there were no page errors.
+
+**Seen, not fixed:** as a card (such as a guide step) closes, a dark block in its shape can show for a moment while it fades, then clears. The card's click area stays painted during the fade. Not compared with the code from before these changes.
+
+## Fix: black block left when a card closes (27 Nov 2026)
+
+| Cause | Fix | Files |
+|---|---|---|
+| **A backlog added by the toss fix above:** with `form.Update()` each repaint of the click areas takes 30 to 60 ms, and every update from the page was queued. The screen fell behind, in one logged close by over a second. | One repaint waits at a time and takes the newest update when it runs. | `lumi/window.py` |
+| A card left the page at once, but the paint behind it was only removed a repaint later. | A closing card stays on screen 0.25 s longer, after its paint has gone, and the window shrinks only then. | `ui/island.css`, `ui/island.js` |
+
+**Tested** in the real app with a throwaway profile, recorded over a plain backdrop: six closes of the play guide's card showed no block in any frame; the time from closing to the repaint that drops the card's area was 49 to 62 ms in three closes; the card catches clicks while open, with Animation on and off; clicks, panels and the guide still work.
+
+**Seen, not fixed:** for a single frame, a dark strip can show under the card when the guide moves to a shorter step, and a dark edge can show beside Lumi while it hops or spins.
+
+## Fix: dark flickers beside a moving Lumi and under a shortening card (27 Nov 2026)
+
+| Flicker | Cause | Fix | Files |
+|---|---|---|---|
+| A dark edge, sometimes a whole circle, beside Lumi as it hopped, wobbled, squished or spun | The click area painted behind Lumi stayed where Lumi had been | While Lumi moves, only what it covers in every pose is painted (nothing during a spin), and each bigger movement starts 0.1 s late so that smaller paint is up first. Three short reactions are 0.1 s longer so they aren't cut off. | `ui/island.js`, `ui/island.css`, `ui/lumi-state.js` |
+| A dark strip under the card when the guide moved to a shorter step | The card shrank before its paint did | The paint shrinks first; the card keeps its height for 0.25 s | `ui/island.js` |
+
+**Trade-off:** while Lumi moves, its click area is smaller (the middle of its body), including all the time it dances to music or reads while an agent works; a click during a spin passes through.
+
+**Tested** in the real app with a throwaway profile, recorded over a plain backdrop. Before: dark paint showed in 80 of 564 frames of reactions, 15 of 184 while pressing Lumi, and 4 of 209 changing guide steps. After: 0 of 445, 1 of 177, and 0 of 162; Lumi was drawn in every frame checked. Double-click, press and hold, a single click and the guide's buttons still work.
+
+**Seen, not fixed:** the one frame left was an opened panel (the chat) closing, where the island's own paint lags behind it as it shrinks. The star skin wasn't recorded.
+
+## Fix: cramped right-click menu (27 Nov 2026)
+
+The menu was 324px wide with four equal buttons of about 71px, so the labels ran to the buttons' edges and "Hide 1 hour" wrapped onto two lines. It's now 468px, each button is as wide as its label needs plus 14px each side, and labels don't wrap (`ui/island.css`).
+
+**Tested** in the real app with a throwaway profile: pictured and measured the menu before and after; all four labels now sit on one line inside their buttons. The dashboard was checked too and left as it was.
+
+## Small fixes 27 to 34 (27 Nov 2026)
+
+| # | Item | What changed | Files |
+|---|---|---|---|
+| 27 | Python icon on Settings | Run from source, windows use Lumi's icon and the app gets its own taskbar identity. The installed build already takes its icon from the exe. | `lumi/window.py`, `lumi/config.py` |
+| 28 | About said files were "next to the app" | About shows the real data folder; README says both cases. | `ui/settings.html`, `ui/settings.js`, `lumi/api.py`, `README.md` |
+| 29 | Colour swatches and scrollbar | Swatches on their own line with space around them; a wider, lighter scrollbar thumb. | `ui/settings.css` |
+| 30 | Sound defaults | Checked, no change: sounds are off by default, the volume slider is disabled until they're on, and every sound belongs to a Christmas moment, as Settings says. The earlier feedback that they were on by default was wrong. | none |
+| 31 | Python 3.15 warning | It comes from comtypes 1.4 about enum behaviour on 3.15. None of the COM modules generated on this PC define such enums. comtypes 1.5.0 adds 3.15 support, so `requirements.txt` asks for it. | `requirements.txt` |
+| 32 | `focus_log.json` | Added to `.gitignore`. | `.gitignore` |
+| 33 | Chosen name | The name replaces "Lumi" in the island's and Settings' labels, guides, command bar titles, the voice sample and error messages. "Lumi Island" keeps its name, and nothing you or the AI wrote is changed. | `lumi/bond.py`, `lumi/api.py`, `ui/lumi-bond.js`, `ui/island.js`, `ui/settings.js` |
+| 34 | Voice questions and friendship | Answered spoken questions count, in standard and Live voice, within the same daily limit as typed ones. | `lumi/chat.py`, `lumi/live.py`, `lumi/api.py` |
+
+**Tested**
+- Python: renaming (app name and your own words left alone), command bar titles, chat points counted once for typed and spoken answers and not for errors or cancels, sound default, ignore rule.
+- Real app, throwaway profile named "Momo": island labels, command bar, guides and Settings show the name with no "Lumi" left in them; renaming in Settings updates the page both ways; About shows the data folder; sounds off with the slider disabled; the colour row and scrollbar pictured; the Settings window reports Lumi's icon.
+
+**Not tested:** a real voice conversation; the installed build; the light theme.
+
+**comtypes 1.5.0 (installed later the same day):** no warning with warnings switched on, and the app's log was empty after a launch. Volume (also from a worker thread), the password-box query and the offline voice list still work.
+
+## Leftover testing (28 Nov 2026)
+
+Run after commit `97e5d07` was pushed to the branch behind pull request 4.
+
+| Test | Result |
+|---|---|
+| Settings in the light theme (emulated) | All pages pictured; no text under a 4.5:1 contrast ratio found by script on the checked elements. |
+| A password box in another program (source run) | Lumi covered its eyes in 11 of 11 samples while it had the keyboard, 0 of 11 on a plain box. |
+| Installed-style build (`installer/LumiIsland.spec`, built into a scratch folder, settings and temp redirected) | Starts with no page errors; new UI files packaged; friendship level-up, command bar, menu, dashboard, focus, Settings, About folder, share card preview and the window icon work. |
+| Password detection in a frozen build | A console probe packaged the same way opens UI Automation and gets an answer. In the full build it wasn't seen live: the screen was locked for that attempt. |
+
+**Fixed from this:** the Moves buttons squeezed their label into a thin column (they now sit on their own line), and the Name setting's description was out of date (`ui/settings.html`, `ui/settings.css`).
+
+**Note for building:** the build included COM modules already generated on this PC. A build on a clean machine would generate them at run time, which wasn't tested.
+
+**Still not tested:** a real voice conversation, a real browser download, headphones with media actually playing, the Inno Setup installer and a clean-PC install, and the real light theme of Windows.
+
+## Reminders (29 Nov 2026)
+
+| What | How it works | Files |
+|---|---|---|
+| Setting one | Command bar: `remind 20m stretch`, `remind at 15:30 call mum`, `remind tomorrow at 9 report`, or the time at the end. A bare "at 5" means the next five o'clock; "tomorrow at 3" means the afternoon. Chat and voice have `set_reminder`, `list_reminders` and `cancel_reminder` tools. | `lumi/reminders.py` (new), `lumi/api.py`, `lumi/tools.py`, `lumi/chat.py` |
+| When it's due | A card under Lumi with Done and Snooze 10 min. It's repeated every 15 s until answered, so it waits out a guide, a request, the command bar or a hidden island, and comes back after a restart or sleep, marked as late. | `ui/island.js`, `lumi/window.py` |
+| Managing them | `reminders` in the command bar lists them; Enter cancels one. Up to 50, up to a year ahead, stored in `reminders.json` on this PC (ignored by Git). | `lumi/config.py`, `.gitignore`, `ui/settings.html`, `ui/lumi-guides.js`, `README.md` |
+
+**Limits:** Lumi has to be running. A reminder doesn't interrupt a full-screen app: it shows when the island is back. No sound, no repeating reminders, and no calendar.
+
+**Tested**
+- Python: the time formats and the ones that must be refused; storage, repeat, snooze, restart, a damaged file and a failed save; command bar results (a half-typed word still finds apps); the three tools, including an ambiguous cancel.
+- Real app, throwaway profile: set from the command bar and shown when due; back after another card replaced it; Snooze; list and cancel; held during a guide and shown after; typed markup shown as text; back after a restart; Done removes it.
+
+**Not tested:** asking a real AI (chat or voice) to set one; waking from sleep; a full-screen app in front.
+
+## Lumi 3D model sheet and Claude Design prompt
+
+**What was added:** `design/showcase/lumi-3d-model-sheet.png` (2400 x 1700), a 3D-style model sheet for Lumi with small floating mitten hands: main waving pose, eight hand poses with their triggers (wave, clap, thumbs up, cover eyes, cheeks, cheer, chin, hold), the same hands on six skins, spec text and colours. Source `design/showcase/lumi-3d-sheet.html`, which loads the real `ui/lumi-skins.js` and `.css` and adds soft-3D shading and the hands. `design/lumi-3d-claude-design-prompt.md` holds PROMPT A (Claude Design, an interactive Three.js Lumi with poses, expressions, interactions, five mini-activities and a reactions table), PROMPT B (image generator) and six follow-ups.
+
+**How it was tested:** rendered with headless Edge and looked at; the first render had a caption overlapping the text and hands that were too small, both fixed. The prompts were not run through Claude Design or an image generator.
+
+**Not checked:** the sheet is a 2D approximation of 3D shading, not a real 3D render, and the hands are a design proposal (no hands exist in the app). The cover-eyes pose hides the eyes by design.
+
+## Lumi Island: world brainstorm and Claude Design prompt
+
+**What was added:** `design/lumi-world-prompt.md`, a brainstorm and paste-ready prompt for an interactive 3D world for Lumi ("Lumi Island", a floating diorama). It maps six zones to real features (Focus Meadow, Music Grove, Workshop for agents, Wardrobe Cottage for skins, Dream Cloud, Star Pond), plus seasons; lists 14 actions with hand poses, mechanics (stardust, island growth, friends and wishes, mood colours, a no-failure rule), effects, sound and accessibility; a five-stage build plan; follow-up prompts; and an image prompt for concept art.
+
+**How it was tested:** nothing was run; this is a written brief. The prompt has not been tried in Claude Design.
+
+**Not checked:** how well Claude Design handles a build this size (hence the stages); the world uses demo data only, not the app's real focus or agent data.
+
+## Lumi Island, Stage 1 in Claude Design (external)
+
+**What happened:** the Stage 1 prompt from `design/lumi-world-prompt.md` was sent to the Claude Design project (file `Lumi-Island.html`; `Lumi.html` untouched), then a fix round: Lumi scaled up, brighter grass, softer pastel dock and Debug panel, a pond with lily pads, a bench, 7 rocks, 10 flower clusters, wheel and pinch zoom (0.35x to 1.2x), bigger fireflies, falling leaves. The work lives in Claude Design, not in this repo.
+
+**How it was tested:** driven by hand in the built-in browser pane (small, about 800 px wide). Seen working: island render, Wave label, Nap dimming, night with fireflies and a sleeping Lumi with "z", wake-up label and hop toward the clicked spot, pond and bench, pastel dock.
+
+**Not verified / issues:** pet hearts and cheek hands were not seen; the hands appear as round nubs at head height that read as ears, with no visible thumb; keyboard controls, mouse-wheel zoom, 60 fps, 390 px layout not checked. Claude Design closes on 14 December 2026; the project must be moved to Claude before then.
+
+**Update (hands fix round, Claude Design):** the hands fix was sent and applied: hands lower and in front, bigger angled thumbs, hands on cheeks held during petting, hearts about every 0.14 s. Checked in the small pane: during Wave a single round hand shows at Lumi's side at cheek height (lower than before), but it was too small on screen to confirm the thumb or the pet hearts. Two mouse-wheel zoom attempts hung the preview (it needed a reload); a third worked, so zoom may be flaky. Not verified in a full-size window.
+
+**Update (Stage 2, Claude Design):** Stage 2 (Star Pond and Focus Meadow) was sent and built in `Lumi-Island.html`: falling stars with ripples, Stars / Missed / Stardust / Flowers chips (localStorage), a meadow patch with a sprout, a Focus panel (15/25/45/60/Break 5, Start/Stop, "Demo-safe timer"), and Debug buttons (poses, Drop star, Speed up 60x, Finish timer). Checked by hand in the small pane: the chips, the focus panel, a 25 min countdown (24:57 left), Lumi turning amber and walking to the meadow, stars pausing during focus (Missed stayed at 10), Finish timer giving Flowers 0 to 1. Not verified: catching a star, the 5-catch shower, the break offer, the tree growing, hands holding the timer ring, wheel zoom, 390 px. Concerns: Missed keeps climbing while idle (10 vs 1 caught), against the calm no-failure rule; the open Focus panel shrinks the island to a sliver in a small window.
+
+**Update (Stage 2 fixes, Claude Design):** a fix round was sent and applied: the "Missed" chip and counter removed (uncaught stars now land and fade quietly), and the Focus meadow and Debug panels start collapsed as two small pills above the dock so the island stays large. Checked by hand in the small pane: chips now read Stars / Stardust / Flowers, the island is large again, and tapping a falling star showed "Going for the star", Lumi walked to it, and Stars went 0 to 1 and Stardust 4 to 5. Not verified: the 5-catch shower, opening the drawers, the break offer, the tree growing, hands holding the timer ring, wheel zoom, 390 px. Claude Design said the wheel zoom code was unchanged.
+
+## Lumi Island: creative direction and Christmas expansion plan (pre-Stage 3)
+
+**What was added:** `design/lumi-island-creative-direction.md`, a proposal written before Stage 3: audit of Stages 1 and 2, analysis of the five reference images, data-driven creature and element-skin system, seven world concepts, "soft combat" (calm or befriend instead of kill), my own system ideas (island friends, Wish Jar, living island, photo mode), the Frostbound Festival (frozen village that restores as quests finish, Frost King boss, seasonal rewards, event plus permanent Winter world), architecture, a revised roadmap with a schedule to 25 December, risks, and image-generator prompts.
+
+**How it was tested:** nothing was built or run; it is a written plan. Nothing was sent to Claude Design.
+
+**Not checked / open:** it needs your decisions (soft or full combat, event structure, approval of the Essential items). The schedule depends on moving the project out of Claude Design before it closes on 14 December 2026. Stage 3 is on hold.
+
+**Decision (creative direction):** soft combat chosen. Creatures are calmed, popped or befriended, never killed; Lumi has no fail state. Still open: Christmas as event plus permanent Winter world, approval of the Essential items (effects system, save versioning, moving out of Claude Design, Stage 3), and whether to save the image prompts as a separate file.
+
+## Frostbound Festival, Stage F1 (Frozen Village), sent to Claude Design
+
+**What happened:** defaults approved (December event plus a permanent Winter world; effects system and saves first; image prompts stay in the plan file) and the Christmas village was moved first. The prompt is saved in `design/lumi-festival-stage1-prompt.md` and was sent to the Claude Design project: a small FX helper and a versioned `lumiIsland` save, a second floating Frozen Village island with a Festival/Home button, four restore states (dark, lights on, friends home, wonderland), five no-fail quests (relight windows, 8 presents, 12 ornaments, warm the pond, greet 3 wisps), and debug buttons for the festival state. No enemies yet.
+
+**How it was tested:** not yet. At the time of writing Claude Design was still generating (about 7 minutes in, status "Thinking hard"), so none of it has been seen or tried.
+
+**Not checked:** everything in this stage. To do once it finishes: open the Festival button, step the debug states 0 to 3, finish each quest, check the old chips were migrated into the new save, snow performance, 390 px layout.
+
+**Update (Festival F1 checked in Claude Design):** the Frozen Village was built in `Lumi-Island.html` (Claude Design reported its own check was still running; stages 1 and 2 unchanged). Checked by hand with the debug buttons: Festival state 0 shows a dark tree, dim windows, heavy snow and no wisps; state 3 shows the tree lit with coloured bulbs and a gold star, glowing houses, three glowing wisps, golden sparks and the star bridge; "Complete next quest" twice gave 2/5 and the label changed to "village lights on"; the Festival Quests drawer lists five quests with counts, bars and hints; the debug panel has Set state 0 to 3, Complete next quest and Reset festival; the dock wraps to two rows with Home and Festival.
+
+**Not verified / issues:** tapping real windows, presents, ornaments, the pond (5 s) and wisps; state 1 and 2 visuals; the Festival crossing and star-bridge hop (the preview was already on the village); that old chips migrated into the new save; snow performance; 390 px. Layout: in a short window an open drawer covers most of the scene and scrolls; the village sits small and off-centre in the view, and Lumi was asleep (eyes closed) on the village at the time of the screenshots.
+
+**Update (Festival F1 fixes sent):** a fix round was sent to Claude Design: drawers capped at about 45% of the viewport height with a pinned header and close button (one open at a time), the Frozen Village re-centred in the free space above the dock and drawers, and Lumi no longer dozing off right after crossing or a quest tap (she wakes with a hop). It also asks Claude Design to confirm that tapping a window, present, falling ornament, standing 5 s on the pond and tapping each wisp each count toward its quest. At the time of writing Claude Design was still working on it; nothing from this round has been seen yet.
+
+**Update (Festival F1 fixes checked):** all three layout fixes are visible in the built-in browser. Crossing: Festival glides the camera, Lumi hops along the star bridge, the sky turns night-blue, the dock button reads "Crossing" then "Home". The village now arrives large and centred with Lumi awake. The Festival Quests drawer is capped at about half the scene with a pinned Close button, and the village re-centres above it. The quest list showed Relight windows and Find presents done, Warm the pond done, and Greet the wisps 2/3, and two wisps followed Lumi on the home island, so those quests do count in the code path.
+
+**Not verified:** I could not attribute that quest progress to my own taps: the preview reloaded during my test and Stardust jumped from 43 to 77, most likely because Claude Design's own automatic check was playing the same page and saving to the same storage. My tap on a falling ornament did not visibly register before the reload. Still untested by hand: tapping a window, present, ornament, standing 5 s on the pond, state 2 visuals, 390 px, performance.
+
+**Update (Festival F1 quest taps tested by hand):** after Reset festival and crossing to the village in the built-in browser: tapping at a dim window gave the toast "Window relit 1/5" and Stardust 77 to 78; tapping a sparkling present gave "Present found 1/8", Stardust 79, a star burst and a smiling Lumi; clicking the frozen pond walked Lumi onto it and after about 5 s the ice turned clear blue and Stardust went 79 to 84 (the +5 quest bonus). The village arrived large and centred, and Lumi stayed awake throughout.
+
+**Not confirmed:** a falling ornament: two taps (the second after it had drifted down and stopped) did not register, so either the ornament was hard to hit at this pane size or a landed ornament is not tappable; needs a retry or a note from Claude Design. Greeting wisps was not tested (wisps only arrive after 3 quests; state 2 visuals still unseen by me). Not tested: the other 4 windows and 7 presents, the 390 px layout, snow performance, save migration.
+
+**Update (ornament fix sent):** Claude Design confirmed an ornament only counted if tapped before landing. A fix was sent: slower fall (8 to 10 s), a tap target about twice the visible size (at least 44 px), landed ornaments stay tappable for about 20 s and fade quietly if ignored, a tap sends the ornament to a free spot on the tree with "Ornament hung n/12" and +1 stardust, 1 or 2 ornaments at a time, and a Debug "Drop ornament" button. Claude Design was still working at the time of writing, so it is not yet checked. Wisps still need a test via Debug "Set festival state 2".
+
+**Update (ornament fix and wisps checked):** in the built-in browser, Debug now has "Drop ornament". Tapping a landed gold ornament on the ice showed "Ornament hung 2/12", Stardust 86 to 87, Lumi smiled with one hand out and the ornament appeared on the tree with sparkles, so landed ornaments are tappable. After Debug "Set festival state 2" three wisps (lilac, cyan, white) appeared near the houses; tapping the cyan one showed "New friend! 1/3 wisps", Stardust 93, and the wisp followed Lumi. With the earlier clean test (window, present, pond) all five quest types now count when tapped.
+
+**Not verified / notes:** I did not tap a falling (not yet landed) ornament, the other two wisps, the remaining windows and presents, or the 12-ornament and 3-wisp completions. After "Set festival state 2" the pond quest toast "Warm the frozen pond (+5 stardust)" fired again and Stardust rose 87 to 92, so a debug state change may re-award a quest bonus (harmless in the demo, but worth a look). State 2 visuals look right (wisps, lit tree, warm windows). Still untested: 390 px, snow performance, save migration.
+
+## Stage C1: creatures and soft combat, sent to Claude Design
+
+**What was sent:** the prompt saved in `design/lumi-festival-stage2-creatures-prompt.md`: a small fix so debug state changes never re-award quest bonuses; a data-driven CREATURES and BEHAVIOURS table with three creatures (Ember Wisp that rushes, Frost Wisp that slides, Gift Mimic that waits); soft combat verbs Pop, Clap, Cool, Warm and Hold with a calm ring instead of health bars (right verb on the weakness gives a bigger spark and a star, wrong verb is harmless); creatures settle into lantern friends that follow Lumi (up to 6) with +3 stardust; a Journal drawer; spawn rules (1 to 2 at a time, not during Focus or with a drawer open); hit feedback through the existing FX helper (max 3 bursts); and debug buttons (Spawn Ember / Frost / Mimic, Settle all, Clear friends). The no-fail rule, drawer cap and versioned save are kept.
+
+**How it was tested:** not yet. At the time of writing Claude Design was still working; its earlier ornament check was also still playing the preview (the screen showed "New friend! 2/3 wisps" without my input), so the preview may show leftover state until things settle.
+
+**Not checked:** everything in this stage.
+
+**Update (Stage C1 creatures checked in Claude Design):** built and checked by hand in the built-in browser. The drawer tabs are now Focus, Quests, Journal, Debug. In the village a Clap / Cool / Warm button column appears on the right. Seen working: an Ember Wisp (dark red with a flame tuft) and a Gift Mimic (pink box with a calm ring) spawn; tapping the Ember popped it; Clap makes Lumi clap with both hands and bursts gold stars, and the Mimic's ring fills; two creatures settled and floated to Lumi as small glowing orbs, Stardust 101 to 107 (+3 each); a rush bump showed "Oops! No harm done" and after repeated bumps the toast "The creatures take a calm breath" appeared (creatures calm for 10 s); the Journal lists "Ember Wisp, fire, settled 1 time, Cooled by a splash from the pond" and a "???" silhouette for creatures not yet met; wisp friends followed Lumi on the home island.
+
+**Not verified:** the Frost Wisp, the Cool and Warm verbs and the weakness bonus (bigger spark and star), Hold, the 6-friend cap, the "Settle all" and "Clear friends" debug buttons, reduced motion, frame rate with several creatures, save compatibility, 390 px. The pane is small, so spark and trail detail was too small to judge. One layout note: in one frame Lumi sat partly hidden behind a house while creatures were around.
+
+**Update (Stage C1 remaining checks):** in the built-in browser: Debug has a Creatures group with Spawn Ember, Spawn Frost, Spawn Mimic, Settle all and Clear friends. Spawn Frost put a pale-blue Frost Wisp in the village. The Warm button showed the toast "Warm: your next Pop on a Frost Wisp is stronger"; I then popped the Frost Wisp (faint "+1 calm" text and ice sparkles, no readable calm ring at this pane size). "Settle all" removed the creatures and Stardust rose 107 to 116 (+3 for each of three settles). The Journal then listed "Frost Wisp, ice, settled 1 time, Warm hands thaw it" and "Gift Mimic, gift, settled 3 times, A cheerful clap delights it", and earlier "Ember Wisp ... Cooled by a splash from the pond". After "Clear friends" a new Frost Wisp spawned and the quest wisps (cyan, white) stayed.
+
+**Not verified:** the Cool verb (the pond scoop), Hold (my tools cannot press and hold), the bigger weakness spark and star (the pane is too small to read effects), the 6-friend cap, whether "Clear friends" removes the settled lantern friends (none were clearly visible beforehand), reduced motion, frame rate with several creatures, 390 px.
+
+## Stage C2: the Frost King, sent to Claude Design
+
+**What was sent:** the prompt saved in `design/lumi-festival-stage3-frost-king-prompt.md`: a locked "Frost King" dock button that opens at village state 2; a skippable entrance cinematic (camera tilt, bell, ice archway, title card); a three-phase boss driven by a data table (Throne: tap icicles before they land, Blizzard: Warm three crystals while snow gusts nudge Lumi, Heart: press and hold to warm a small sad King); the King is warmed, not killed, and becomes the Winter Guardian with a tree-lighting finale and the game's only golden star burst; rewards (+25 stardust once, Frost Crown accessory, Aurora trail, Journal entry; replays give +3); no-fail rules (no health, icicle rate slows after repeated landings, "The King takes a breath"); reduced motion, 44 px targets, 390 px; Debug buttons (Start Frost King, Skip to phase 2 and 3, Warm the King, Reset King); and save flags that award rewards once.
+
+**How it was tested:** not yet. Claude Design was still working ("Working...") at the time of writing.
+
+**Not checked:** everything in this stage. Note for testing: the Hold verb and effects are hard to verify in the small browser pane; use the Debug skip buttons and the Journal and Stardust as readouts.
+
+**Update (Stage C2 Frost King checked in Claude Design):** built and checked by hand in the built-in browser. The dock gets a "Frost King" button (unlocked here because the village was at state 2+), which becomes "Leave" during the fight. Entering plays a title card "The Frost King", then a boss bar "Frost King" with a calm meter and a hint line ("1/3 Tap the icicles before they land", "2/3 Press Warm, then tap a crystal", "3/3 Press and hold on the King"). A large ice King with a spiky crown and a halo ring looms behind the village under an aurora; falling snow is heavier in phase 2; a Hold button appears in phase 3. Tapping an icicle's landing ring raised the calm meter. Debug has a Frost King group (Start Frost King, Skip to phase 2, Skip to phase 3, Warm the King, Reset King) and all the skips worked. "Warm the King" played the finale: a burst of gold stars, the title card "The Frost King is warm", the toast "The King is warm again (+3 stardust)" (Stardust 162 to 165), a big blue Winter Guardian orb at the village edge. The Menu now has toggles "Frost Crown" and "Aurora trail"; Frost Crown switched on and highlighted.
+
+**Not verified:** thawing a crystal (the crystals were too small to tap in this pane); the Hold press on the King (my tools cannot press and hold); the first-time +25 stardust and Journal entry (the reward had already been paid, probably by Claude Design's own check, so I only saw the +3 replay); whether the Frost Crown is visible on Lumi or the Aurora trail renders (Lumi is too small in this pane); the "King takes a breath" slow-down; reduced motion; 390 px; frame rate with the King and snow. Claude Design itself said it had not checked how large the King reads; here he reads large but the village island looks small in front of him.
+
+## Stage P1: bigger islands and polish, sent to Claude Design
+
+**What was sent:** the prompt saved in `design/lumi-festival-stage4-bigger-island-polish-prompt.md`. Part A, exploration: home island about 1.8x wider and the Frozen Village about 1.6x wider with Lumi unchanged in size; a camera that follows Lumi with drag-to-pan, zoom and a Recentre button; tap-anywhere walking around obstacles; about 6 new points of interest per island with +1 stardust once each and a Discoveries line in the Journal; a 64 px minimap; creatures, quests, ornaments and the star bridge rescaled; instancing and a 60 fps target. Part B, fixes from the hands-on checks: Frost King framing, 44 px tap targets (crystals, icicles, creatures and more), fading props that hide Lumi, a clearer calm ring, a visible Frost Crown and Aurora trail, a visible Hold ring and a working Hold button, Clear friends removing lantern friends, a Settle all toast, 390 px layout, reduced motion, and sound off by default.
+
+**Context:** before this prompt, Claude Design's own check had already fixed a bug that hid the King's face (an eyelid scale reset every frame), made the boss bar compact, tightened the boss camera, enlarged the phase 3 King and the Winter Guardian, and made the win cinematic save its rewards even if you leave mid-way.
+
+**How it was tested:** not yet. Claude Design was still working at the time of writing.
+
+**Not checked:** everything in this stage.
+
+**Update (Stage P1 checked in Claude Design):** built and checked by hand in the built-in browser. Seen working: the Frozen Village is clearly bigger and has a footbridge, a lantern path of glowing orbs, and more props; the home island is much bigger (about 1.8x) with flower patches, a footbridge and a star at a lookout; a round minimap appears at the top right; a Hold button joins Clap, Cool and Warm; tapping ground makes Lumi walk there (an Ember bumped her on the way and showed "Oops! No harm done"); the Journal has a "Discoveries" line ("Home island 1/6, Frozen Village 4/6", earlier progress from the automatic check) and a "Frost King, ice, warmed 1 time" entry; the Menu has "Reset view" and "Recentre on Lumi"; mouse-wheel zoom-out worked this time without freezing and shows the whole home island; the Frost King fight now shows the King's blue eyes and crown halo under a compact boss bar and an aurora.
+
+**Not verified / issues:** "Reset view" and the default home view still crop the home island at the left and bottom in this pane, so the default framing is too tight for the larger island (zooming out fixes it). In the boss view the King is bigger but the village island still looks small in front of him. Not tested: drag-to-pan, camera follow during a long walk, finding a point of interest by hand, 44 px tap targets (crystals), props fading when Lumi is hidden, the visible Frost Crown and Aurora trail on Lumi, the Hold ring, Clear friends removing lantern friends, the Settle all toast, 390 px layout, reduced motion and frame rate at the new scale.
+
+**Update (Stage P1 framing fix sent):** after the preview tab closed I reopened the Claude Design project and sent a framing fix: the default view and "Reset view" must fit the whole home island and the whole Frozen Village above the dock, chips and any open drawer (re-fit on resize and on drawer open or close, with a glow ring under Lumi if she gets too small); "Recentre on Lumi" keeps the zoom and centres on her; the Frost King view is rebalanced so the whole village is about 55 percent of the width in the lower half and the King fills the upper half, with the boss bar, hint line and verb column never covering either; and Claude Design should check 390 px and say what it could not verify. Claude Design was still working at the time of writing, so nothing from this round is checked yet. Note: with the chat sidebar open the home island looked fully visible in the narrower preview, so the cropping I saw was in the wide preview with the sidebar hidden.
+
+**Update (Stage P1 framing fix checked in Claude Design):** checked by hand in the built-in browser. Frozen Village: after crossing, the whole village island fits and is centred, in full colour, with the minimap and verb column clear of it. Frost King view: the whole village island is visible in the lower half and the ice King with his crown in the upper half, and the boss bar, hint line and verb column cover neither. Phone width (375 px emulated, reset to desktop afterwards): the whole home island fits, the four drawer tabs fit in one row, the dock wraps to two neat rows (Wave, Interact, Nap, Sound / Festival, Menu), the minimap sits top right and the chips wrap under the title.
+
+**Issues found:** (1) the home island looks washed out and see-through at the new fit zoom (the checker ground and props look faded, in both the wide and phone views, at noon and in the morning), while the village is crisp; this looks like the distance fade being applied to the whole island when the camera is zoomed out; (2) at the fit zoom Lumi and the props are very small on the home island; (3) in the boss view the village is about 20 to 25 percent of the width, not the 55 percent I asked for, and the King is smaller than before, although everything is visible and nothing overlaps; (4) at 375 px the "Stardust" chip sits partly under the minimap and the toast.
+
+**Not verified:** "Recentre on Lumi" keeping the zoom, re-fit after a drawer opens or closes, the glow ring under Lumi, the village and boss views at phone width, and frame rate.
+
+**Update (Stage P1 fade and size fix sent):** a fix was sent to Claude Design: make the home island fully opaque and full colour at every zoom (only tiny props may fade, individually); fit the home island to about 85 percent of the visible width with Lumi at least 28 px tall and a glow ring; make the village about 40 to 45 percent of the width and the King about 1.3x taller in the boss view; and at 390 px keep the minimap off the Stardust chip and show toasts below the chips. Claude Design was still working at the time of writing.
+
+**Notes from Claude Design's own replies:** it had meanwhile rewritten the framing into one shared fit (used by the default view, Reset view, village view and boss view), added a soft glow ring under Lumi when the camera is far out, made "Recentre on Lumi" keep the zoom, and raised the boss camera tilt. It said it could not verify wide short windows, the 0.35x zoom floor and 2.4x fit ceiling, or whether the glow ring looks soft. It also said its usage quota was nearly used up (91 percent) and that it was stopping, so further rounds may be limited. At the moment of this screenshot the home island ground looked almost invisible in the preview, which suggests the fade issue was still present (or worse) before this fix was applied.
+
+**Update (Stage P1 fade and size fix checked in Claude Design):** checked by hand in the built-in browser. The "washed-out" home island was not a fade bug: the Nap feature dims the whole scene while Lumi is asleep (eyes closed). After waking her, the island is opaque and fully coloured (bright mint ground, peach sky at noon). The Frozen Village is crisp and fully visible, with the star bridge and trail from the home island. The Frost King view works: the arena, ice King with crown halo, aurora, compact boss bar ("Frost King, 1/3, Tap the icicles before they land"), minimap and verb column (Clap, Cool, Warm, Hold) are all visible and nothing overlaps.
+
+**Issues still open:** (1) at the default fit the home island is still small, roughly a quarter to a third of the width, not the 85 percent requested, and it shrinks to a small disc when the Debug drawer is open; (2) in the boss view the village is still small, about 20 to 25 percent of the width, and the King is smaller than hoped; (3) the glow ring and the Lumi-height rule were not clearly visible; (4) the 390 px minimap and Stardust chip overlap was not re-checked after this fix.
+
+**Not tested:** Cool and Hold verbs, crystal thawing and tap size, 6-friend cap, crown and aurora on Lumi, first-time +25 reward, drag-to-pan, camera follow on long walks, finding discoveries by hand, reduced motion, frame rate. Claude Design's quota is about 91 percent used, so no further fix has been sent. Reminder: the project must be moved out of Claude Design before 14 December 2026 (only you can click "Review and move").
+
+**Update (Stage P1 fit fix sent):** sent a fit fix to Claude Design: default view and Reset view fit the home island to about 85 percent of the free area (raise the fit zoom ceiling if needed, Lumi at least 28 px tall); opening a drawer keeps the zoom and only shifts the camera so the island stays centred above the drawer; the boss view shows the village at about 40 percent of the width and the King about 1.3x taller (shrinking the boss bar and hint on short windows instead of the arena); at 390 px the minimap stays clear of the Stardust chip and toasts sit below the chips. Claude Design was working at the time of writing, so nothing from this round is checked yet. Its quota was about 91 percent used before this.
+
+**Update (Stage P1 fit fix checked in Claude Design):** checked by hand in the built-in browser at the wide view (sidebar hidden). Home island: fully visible and centred above the dock, the whole island and the village on its cloud in one view, but it fills only about a third of the width (not 85 percent), because the height of the free area is the limit. Drawer open (Debug): the island no longer collapses to a tiny disc; it shrinks a little (about 260 px to 210 px wide), moves up and stays fully visible above the drawer, with the pinned Close button working. Frozen Village: about 35 percent of the width, fully visible, minimap and verb column clear. Frost King view: the King is clearly bigger and taller (crown, eyes and cloak readable), the boss bar is compact and covers nothing, but the village is still only about 24 percent of the width, not 40.
+
+**Not verified:** the 390 px layout (minimap and Stardust chip), Lumi's size at the far-out zoom, the glow ring, Cool/Hold verbs, crystals, drag-to-pan, camera follow, reduced motion and frame rate. Claude Design also showed "Found issues, fixing" from its own check while I was testing, so the build may still have changed after this check.
+
+**Update (Claude Design export saved to the repo):** exported the Claude Design project as a project archive and copied the two pages into `design/prototype/`: `Lumi-Island.html` (about 150 KB, the full island with the Frozen Village, creatures, Frost King, bigger islands and the fit fix) and `Lumi.html` (the earlier character page). Both load Three.js r128 from cdnjs, so they need internet to open. The archive's uploaded model-sheet images and design-system folder were not copied (the sheets already exist in `design/showcase/`). From here, edits to the prototype can be made locally, with no Claude Design quota. Not committed.
+
+**Update (local prototype verified):** served `design/prototype/` over a local server (`.claude/launch.json`, config "lumi-prototype", port 8765) and opened `Lumi-Island.html` in the built-in browser. It runs: Three.js loads, the home island with Lumi, the minimap, the chips, the four drawer tabs, the dock and the Frozen Village on its cloud all render, and the Journal and Quests drawers show fresh-save text ("0/5 quests", "Home island 0/6 · Frozen Village 0/6"). Opening the file straight from disk (file://) does not work in the pane (Three.js is blocked there), so use the local server. The only console error is a 404 for the Claude Design design-system stylesheet (`_ds/.../styles.css`), which was not copied; the page keeps its own styling, so it is harmless. Not retested locally: the village, boss fight and drawers.
+
+**Update (island fit fixed locally in `design/prototype/Lumi-Island.html`):** found why the home island filled only about 42 percent of the width: the fit was limited by height (the free area above the dock in a wide, short window), not width. Changed four things: the default camera tilt is lower (0.95 to 0.82 rad, also used by Menu "Reset view"), the top reserve for the fit is 64 px instead of 78 px, and the vertical allowance is 95 percent of the free area instead of 85 percent (home island and village). Measured by projecting the island ring through the live camera in the built-in browser (wide 791x473 stage, home island): the island now spans x 190 to 600 of 791 (about 52 percent, was about 42) and y 117 to 419 of 473, centred and above the dock. Further growth needs a lower tilt or a taller window. Not re-checked: village and boss view at the new tilt, drawer-open fit, and 390 px; the browser pane's screenshots were cropped in this tab (device pixel ratio 1.5), so the check is numeric, not visual. Not committed.
+
+**Update (boss view tuned locally in `design/prototype/Lumi-Island.html`):** the village was about 33 percent of the width in the boss view because the fit was limited by height (King's crown to the village front), centred on one point. Changes: the boss camera tilt is lower (0.85 to 0.55 rad, in `finishEnter`, `quickStart` and Menu "Reset view"), the boss camera aims higher (target height 0.4 to 1.1) in both the fit and the camera, and the vertical allowance is 100 percent of the free area (was 95). Measured by projecting the village ring and the King's crown through a camera built from the final camera values (stage 528x421): the village is 40 percent of the width, centred, and the King's crown sits at y 80, below the boss bar (bottom at 46), with the village front at y 337 above the dock. Not checked visually (the pane stopped rendering and its screenshots were cropped), and not checked: phase 2 and 3 framing, Winter Guardian, drawer-open boss view, 390 px. The lower tilt shows less of the arena floor behind the King. Not committed.
+
+## Combat and character interaction proposal (no code changed)
+
+**What was done:** audited the local prototype (`design/prototype/Lumi-Island.html`, about 940 lines): hop-based movement with a few poses, five calm verbs (Pop, Clap, Cool, Warm, Hold) feeding one `addCalm` function, screen-space tap hit detection plus a circle bump, data tables for creatures, behaviours and elements, a three-phase Frost King made of tap puzzles, a small pooled burst FX system (max 3), and one audio context (off by default). Wrote `design/lumi-combat-proposal.md`: audit, movement and animation recommendations, combo and charge mechanics, nine abilities with distinct looks and jobs, enemy and boss exchange ideas (including a beam clash with the Frost King), progression and loadout, effects and audio, architecture (an `ABILITIES` table, ability runner, projectile system, one `applyCalm` entry, FX budget, splitting the file), the top five improvements and a nine-phase roadmap (A1 to A9).
+
+**Decision kept:** soft combat. "Damage" is calm, "enemies" are settled not killed, Lumi cannot fail.
+
+**Not done:** nothing implemented or tested. Waiting for your go-ahead on the roadmap and on whether to start with A1.
+
+## Phase A1: file split, abilities table, single calm entry, FX budget (local prototype)
+
+**What changed (`design/prototype/`):** the 940-line inline script in `Lumi-Island.html` is now nine ordered classic script files in `js/` (`core`, `stage2`, `festival-init`, `fx`, `festival`, `creatures`, `abilities`, `boss`, `explore`, `frame`), moved verbatim so behaviour is unchanged (they share one global scope, loaded in the original order). New `js/abilities.js`: an `ABILITIES` data table (Pop, Clap, Cool, Warm, Hold with input, range, calm, element, fx), a small `COMBAT` event bus (`calm`, `settled` events) and `applyCalm(creature, amount, opts)`, now the single entry point for adding calm; Pop, Clap and Hold call it, and the Clap radius reads `ABILITIES.clap.range`. `js/fx.js`: the burst pool grew from 3 to 6 slots and a cost budget (`FX_MAX = 3`, `FX_COST` per type) now decides how many play at once, so the on-screen limit is unchanged for now but can be raised per effect later.
+
+**How it was tested:** reloaded in the built-in browser: all scripts load, the frame loop runs, no JavaScript errors (the only console message is the known 404 for the Claude Design stylesheet). From the console: `applyCalm` raised an Ember Wisp's calm 0 to 3 and fired two `calm` events (with verb and weakness); six rapid bursts left exactly 3 active; filling the calm settled the creature and fired `settled`; `quickStart(1)` (Frost King) ran without error. Not tested by hand: real taps on Pop, Clap and Hold, and the visuals (the pane's screenshots are cropped in this tab).
+
+**Not done:** King hits still use their own code (planned for A6); nothing committed.
+
+## Phase A2: game feel pass (local prototype)
+
+**What changed (`design/prototype/`):** new `js/feel.js` (loaded after `abilities.js`, called once per frame beside the FX step). Wind-up: `windUp()` gives a short squash before Pop (0.15 s) and Clap (0.22 s), matching the existing delayed action. Follow-through: every `calm` event stretches Lumi (stronger on a weakness hit), leans her toward the target for about half a second, and adds a tiny camera nudge (spring, off with reduced motion); settling a creature gets a bigger stretch, nudge and happy face. Because these hang on the `calm` and `settled` events from A1, future abilities get the same feedback for free. Lean: a new `aimLean()` term in Lumi's lean spring. Idle life: when Lumi is awake and idle, her eyes follow the nearest active creature (or look up at the King during the fight), look around every 5 to 10 s, and yawn after 15 s of no input.
+
+**How it was tested:** reloaded in the built-in browser, no JavaScript errors (only the known 404). From the console in the village: `clap()` set a 0.22 s wind-up; `applyCalm` with a weakness hit set the aim lean, and moved the camera nudge from 0 down to about -0.12 world units and back to rest (-0.003); with the pointer still, the eye target moved to the nearby Ember Wisp. Not tested: how it looks (the pane's screenshots are cropped and rendering stalls when the pane is hidden), real taps, reduced motion by hand.
+
+**Not done from the A2 plan:** pose blending (the pose system still snaps), a distinct dash or roll (A4), and per-ability camera or hit-stop tuning. Nothing committed.
+
+## Phase A3: charge, release and projectiles (local prototype)
+
+**What changed (`design/prototype/`):** new `js/projectiles.js`. A fifth verb button, **Orb** (and the **F** key), at the bottom of the village verb column. Quick tap fires a **Glow Pop** (1 calm); press and hold charges the **Charged Orb**: a gold glow between Lumi's hands grows and pulses, passing level 1 at 0.55 s and level 2 at 1.3 s (a chime, a star burst and a small stretch at each), and fires 2 or 3 calm; holding past 2.2 s simply releases at full size (no penalty). The orb flies from Lumi toward the nearest active creature within 9 units (or straight up-screen if none), with light homing and a glow trail, and hits by a world-space circle test against creatures (radius grows with charge), then calls `applyCalm(..., {verb:'orb'})`, so the A2 feedback (lean, stretch, camera nudge) fires too. It fizzles softly against houses and trees (reads the obstacle list) and at the island edge or after 1.8 s, never causing damage. A pool of 8 projectiles, one shared charge sprite, reduced-motion aware (no pulse, fewer trail puffs). `ABILITIES` got `glow` and `orb` rows.
+
+**How it was tested:** reloaded in the built-in browser, no JavaScript errors (only the known 404). From the console in the village: a quick tap fired 1 projectile that hit a Frost Wisp (+1 calm); holding 1.5 s reached level 2, the glow opacity rose to 0.83, the projectile was the biggest size and added +3 calm; a shot with no target fizzled and left 0 projectiles; synthetic pointer down and up on the Orb button, and the F key down and up, started and ended a charge (level 1 after 0.7 s). The Orb button is 76 x 44 px, and the five-button column spans y 88 to 340 of a 473 px stage, above the dock.
+
+**Not tested:** how it looks on screen, real finger or mouse use, the 390 px layout with five buttons, sound, and the Frost King (icicles and crystals do not react to orbs yet; planned for A5 and A6). Nothing committed.
+
+**Update (A3 reviewed, three fixes):** read through `js/projectiles.js` and tested edge cases from the console. Fixed: (1) taps made during the 0.35 to 0.6 s recovery were silently dropped (3 of 10 taps at 100 ms spacing fired); presses and taps during recovery are now buffered and fire the moment it ends (5 of 10, one buffered at a time); (2) the charge glow and orb origin ignored the extra size Lumi gets when the camera is zoomed out (`lbst`, 1.33 at the default fit, up to 3 when far out), so they sat too low and small; Lumi's boost is now stored in `S.lbst` and used for the glow; (3) removed a duplicate pop sound at the start of a charge (it still pops on release). Checked and fine: the shared particle pool (64) is not starved by trails (4 orbs in flight left 62 free), a held charge still reaches level 2 after the buffer change, no JavaScript errors. Known and left for later: orbs do nothing to the King, icicles or crystals (A5 and A6); orbs and the glow draw over houses even when behind them; the five-button verb column was not checked at 390 px; a press between 0.2 and 0.55 s fires a level 0 orb that is nearly the same as a Glow Pop. Nothing committed.
+
+## Phase A4: dash-hop, tuck-roll, brace and counter, telegraph lanes (local prototype)
+
+**What changed (`design/prototype/`):** new `js/moves.js`. **Telegraph:** a rush now winds up for 0.45 s (was 0.28 s) and shows a soft lane on the ground in the creature's element colour pointing at where it will dash, brightening as the wind-up ends. **Dash** button (and Shift): a **dash-hop** of about 2.6 units toward the nearest creature or up-screen, with a ribbon trail and a short safe window, giving +1 calm to any creature it passes through; if a rush is winding up or dashing within 3.4 units the same button does a **tuck-roll** instead: a 1.5 unit sideways slip out of the lane with a spin (off with reduced motion) and 0.5 s of safety, and a "Nice dodge!" +1 calm when the creature rushes past. **Brace** button (hold, or B): hands up for up to 1.2 s; a rush that reaches Lumi is bounced back and gives +1 calm, or +2 with a star for a perfect brace within 0.35 s of pressing ("Counter!" or "Perfect counter!"), and no bump. Cooldowns: dash and roll 0.9 s, brace 0.8 s. Moves reuse the existing knockback lerp so house, tree and island-edge blocking still apply. New `COMBAT` events: `dodge` and `counter`. The verb column is now two columns (Clap, Cool, Warm, Hold and Orb, Dash, Brace).
+
+**How it was tested:** reloaded in the built-in browser, no JavaScript errors (only the known 404). From the console in the village: the telegraph lane appeared during the wind-up and pointed along the dash direction; rolling during a wind-up fired a `dodge` event and +1 calm; a brace against an incoming rush fired `counter` (not perfect in the test) and +1 calm with no bump; a dash-hop through a creature gave +1 calm and started the 0.9 s cooldown. The verb block is 160 x 200 px (x 619 to 779, y 88 to 288) on a 791 x 473 stage.
+
+**Not tested:** how it looks on screen (spin, lane, trail), real taps and held buttons, the 390 px layout with two columns of buttons, the Frost King (rush moves do not interact with his icicles yet; planned for A6), Gift Mimics and Frost Wisps (no telegraph for them yet), and balance (how hard the perfect-brace window feels). Nothing committed.
+
+## Phase A5: elements, Warm Beam, Frost Splash, Boing Wave, enemy reactions (local prototype)
+
+**What changed (`design/prototype/`):** new `js/elements.js`, no new buttons. **Element synergy:** the existing Cool and Warm buffs now change the Orb. Tapped Orb becomes an icy or warm orb (+1 calm extra against its weakness, with a star); **holding** Orb releases a **Frost Splash** after Cool (a lobbed blue orb that bursts into a calming ring of 1.5 units, leaves frost patches, and gives Ember Wisps 2 calm and others 1) or a **Warm Beam** after Warm (a 1.2 s amber ribbon 5.5 units long that ticks calm every 0.3 s into everything in the lane: Frost Wisps every tick with a bonus, others every second tick). The buff is used up when fired. **Boing Wave:** a Clap within 0.45 s of a dash-hop becomes a ground-slam shockwave of 3.2 units that pushes creatures back, forces Gift Mimics open (they take weak calm), stops rushing Ember Wisps for 1.1 s, and gives +1 calm to all (the combo chain: Dash, then Clap). **Enemy reactions:** a closed Gift Mimic blocks the first orb ("Clink! The lid pops open", no calm) so you need a second hit; a Frost Wisp slides aside from its first incoming orb (cooldown 6 s), the orb flies past, and for 2.5 s it is "exposed" so the next hit gets a bonus; creatures also flare, glow or wobble briefly depending on element and weakness. Shared shockwave ring pool (3). New `COMBAT` events `splash` and `boing`. Beam and Splash hint text updated in the Cool and Warm toasts.
+
+**How it was tested:** reloaded in the built-in browser, no JavaScript errors (only the known 404). From the console in the village: Warm then held Orb started the beam, a Frost Wisp in the lane gained 6 calm, the beam ended and the buff was used up; Cool then held Orb gave an Ember Wisp +2 and fired the `splash` event, buff used up; Dash then Clap pushed an Ember 0.91 units and gave +1 calm and fired `boing`; an orb at a closed Mimic opened it with 0 calm, a second orb gave +1; an orb at a Frost Wisp made it dodge (0 calm, exposed true), the next orb gave +2.
+
+**Not tested:** how any of it looks on screen (beam ribbon, rings, reactions), real input, the Frost King (the beam does not thaw crystals and the splash does not pop icicles yet; planned for A6), balance, sound (reuses existing cues), and the 390 px layout. Nothing committed.
+
+## Phase A6: Frost King exchange (local prototype)
+
+**What changed (`design/prototype/`):** new `js/king.js`, plus small hooks. **Abilities now reach the boss:** an orb pops an icicle it touches (counts toward the 10 pops), Frost Splash and Boing Wave pop icicles in their area, a warm orb (tap after Warm) or the Warm Beam thaws crystals in phase 2 (a plain orb says "Warm first"), the beam also pops icicles and warms the King a little in phase 3, and orbs that hit the King's body in phases 1 and 2 just make him squash; in phase 3 each orb adds a little warmth. **Phase 1:** every fourth icicle brings extras (a volley, still capped at 3 on screen). **Phase 2:** two helper Frost Wisps arrive about 1.4 s after the blizzard starts; calming one to full warms the next crystal ("The helper warmed a crystal"); the helpers are removed when phase 3 starts or the fight ends. **Phase 3, the breath:** every 10 to 14 s the King draws a deep breath (a glow grows at his mouth for 2.2 s and a pale lane on the ground points at Lumi, locked 0.4 s before release), then breathes for 1.1 s. There is no health and nothing is lost; the way you answer decides what you gain: a **Warm Beam clash** (beam active in the window) gives the most warmth (0.20, "Clash! The warmth wins", ring and star burst), a **brace counter** 0.14, a **dash or tuck-roll dodge** 0.10, **slipping out of the lane** 0.06, and standing in it gives nothing but a harmless bump ("Oops! No harm done"). The hold-to-warm mechanic is unchanged. New `COMBAT` events `phase` and `breath`; `enterPhase` emits `phase`.
+
+**How it was tested:** reloaded in the built-in browser, no JavaScript errors (only the known 404). From the console: an orb at an icicle and a splash area each popped one (p1 +1 each); a volley left 3 icicles at once; in phase 2 a plain orb did not thaw, a warm orb thawed one, a beam through another thawed it, two helper wisps appeared, and settling one thawed a crystal; in phase 3 each response produced the expected outcome (roll gave a dodge 0.10, brace a counter, beam a clash 0.20, moving out of the lane a sidestep, standing still no gain and a bump) and the natural cycle ran idle, charge (2.3 s), breath (1.1 s), idle with the next breath 11.5 s later. One test was wrong at first (I set the brace start time to 0, which cancelled it) and was re-run correctly.
+
+**Not tested:** how any of it looks on screen (the breath lane, glow, clash flash), real input timing (the 2.2 s charge plus 0.25 s resolve window is untuned and the frame rate in this pane was low, so timing feel is unknown), the cinematic win with the new progress sources, the phone layout, and whether helper wisps crowd the arena. Nothing committed.
+
+**Update (A6 bug: a pale strip that never goes away, fixed):** reported from a screenshot of the Frost King fight (a pale lane across the village between the tree and Lumi, who was asleep). Reproduced one real cause: the A4 telegraph lane for a rushing Ember Wisp was only hidden by its creature's own update, so when a creature was removed while winding up (starting the Frost King removes every creature) its lane stayed on the ground forever. Fix (`js/moves.js`): all lanes are hidden every frame and re-shown only for creatures still winding up. Also fixed: Lumi could fall asleep in the middle of the boss fight (and dim the whole scene); napping is now blocked while the fight or its cinematic is active (`js/frame.js`). Added `resetAbilityFx()` (`js/king.js`): when a fight starts, every leftover lane, orb, beam, splash, charge, brace and breath is cleared. Checked from the console: the lane disappeared after its creature was removed, starting the fight cleared a lane and a beam that were showing, and Lumi stayed awake for 60 s of no input during the fight. Checked and fine: the Warm Beam ends and hides after 1.2 s (also when Lumi naps mid-beam) and the King's breath lane hides after its 1.1 s. I could not confirm from the screenshot alone that this was the exact strip you saw. Nothing committed.
+
+## Phase A7: Spark meter, Spark Chain, Lantern Swarm, Aurora Burst (local prototype)
+
+**What changed (`design/prototype/`):** new `js/power.js`, a **Power** button (fourth slot of the second verb column, key Q) and a global time scale (`TS`, used by the frame loop). **Spark** is a soft meter (0 to 100, never drains or punishes) filled by good play: a calm hit +2 (+2 more on a weakness), dodge +6, counter +8 (perfect +12), settle +10, Boing, Splash and Dash +3, a breath clash +15; it fills the Power button from the bottom. **Spark Chain:** releasing a held Orb at level 1 with two or more targets in range (and no element buff) fires a zig-zag bolt of sparks hopping between up to three of the nearest creatures or icicles in turn (+1 calm each, +2 and opens a closed Gift Mimic); with fewer than two targets the Orb behaves as before. **Lantern Swarm** (Power at 40 Spark or more, needs settled friends): your friends fly out, orbit a target creature for 3.2 s and each give +1 calm per second (so more friends, more help); against the Frost King they pop icicles, warm him in phase 3 (+0.015 per friend per second) or thaw a crystal in phase 2; it says "Settle a friend first" or "Nothing to help right now" and costs nothing in those cases. **Aurora Burst** (Power at 100 Spark): the ultimate. A teal and violet shockwave, star burst and light curtain, a soft screen flash and 0.55 s of slow motion (0.4 speed); +2 calm to every creature within 9 units (opens Mimics), pops all icicles, thaws one crystal in phase 2, gives the King +0.25 warmth in phase 3 and counts as a clash if used during his breath. Reduced motion: no flash, no slow motion, fewer particles. The button label changes (Power, Swarm, Aurora!) and its aria-label states the Spark amount.
+
+**How it was tested:** reloaded in the built-in browser, no JavaScript errors (only the known 404). From the console: a pop plus a dodge raised Spark to 8 and filled the button to 8 percent; a level-1 Orb with three targets chained all three (Ember +1, Frost Wisp +1, Mimic +2 and open); with four friends the Swarm ran, cost 40, and took an Ember from 0 to its 9 calm cap in under 3.2 s; Aurora gave two creatures +2 each, slowed time to 0.4 and back to 1, the flash faded, Spark was spent; in the fight the Swarm popped all 3 icicles, Aurora in phase 3 added 0.25 warmth and flagged an incoming breath as a clash.
+
+**Not tested:** how any of it looks on screen (the bolt, orbiting lanterns, curtain, flash), real taps on the Power button, the Q key, balance (Spark gain rate, whether three friends is too strong), how the swarm interacts with friends' normal follow motion when it ends (they glide back from where they were), and the phone layout. Note that friends are saved in the browser, so a test page can start with friends already settled. Nothing committed.
+
+## X1: Advent calendar and daily/weekly quests (Christmas plan, step 1)
+
+**What changed:** new `design/prototype/js/advent.js` plus an "Advent" drawer (red dot on its tab when today's door is unopened). 24 doors in December (local date): today's door pulses, missed doors stay openable, future doors are locked. Rewards: 2 stardust, 8 on days 6/12/18, 20 on day 24. Three daily quests are chosen deterministically from a pool of 10 by date (settle, calm, dodge, counter, Boing, Chain, catch stars, find a present, hang ornaments, relight a window): +3 stardust each, +3 bonus for all three. One weekly goal (settle 10 creatures, +15). Progress is counted from COMBAT events and by watching festival totals (stars, presents, ornaments, windows), so no festival code was changed apart from adding `advStep` to the frame chain. Saved in `SV.adv/daily/weekly`; outside December only the calendar is hidden (dailies stay on). Debug drawer: Force December, Next day, Reset advent.
+
+**How it was tested:** reloaded, no new console errors. From the console: doors open once only, future door refused, rewards paid; completing the three dailies paid 3+3+3+3 bonus; weekly paid at 10; moving the date forward rolled the daily list and kept the weekly count; saved state round-trips; watched-total polling and COMBAT events both advanced progress.
+
+**Not tested:** how the drawer looks on screen and at 390 px, real play-through, a real new-day rollover at midnight with the page open (rolls on the next event/poll), timezone edge cases.
+
+## X2: Wardrobe (Christmas plan, step 2)
+
+**What changed:** new `design/prototype/js/wardrobe.js` and a "Wardrobe" drawer. Nine Christmas items in three slots, bought with stardust and saved in `SV.wd`: head (Santa Hat 10, Elf Hat 12, Reindeer Antlers 15, Star Topper 18, Holly Wreath 15), neck (Winter Scarf 8, Candy Scarf 12), body tint (Gingerbread 25, Frosty 20). Tap an item to try it on before buying (Buy and Cancel appear; the preview is dropped when the drawer closes); owned items toggle on and off; one item per slot; "Take everything off". Items are plain primitives parented to Lumi's body group so they squash and lean with her; body tints reuse the existing `PEACH` colour. A worn hat hides the Frost Crown. Cost, not unlock quests, gates items for now.
+
+**Differences from the plan:** 9 items instead of 18, and a drawer instead of a cottage building on the island (a building needs pathing and framing work, so it is deferred).
+
+**How tested:** reloaded, no new console errors (one name clash, `WD` already existed in festival.js, was found and renamed to `WDR`). From the console: trying, buying and equipping all nine items; purchase refused when stardust ran out (spent 90 of 135); one item per slot; tint applied and reverted; saved state round-trips; one screenshot showed the Santa Hat and Winter Scarf sitting on Lumi.
+
+**Not tested:** how every item looks up close (only Santa Hat and scarf seen), real taps, the drawer at 390 px, interaction with the share card and sleep poses, reduced motion (nothing animated).
+
+## X3: Santa's Workshop (Christmas plan, step 3)
+
+**What changed:** new `design/prototype/js/workshop.js`. A lit red-roofed cottage (glowing windows, spinning star, chimney smoke, a few wrapped presents by the door) in the Frozen Village at local (-0.9, 2.9), with an obstacle so Lumi walks around it. Tap it, or press Interact nearby, and Lumi walks to the door and a "Santa's Workshop" dialog opens: wrap a batch of 5 presents by tapping Wrap when a sliding bow is over the green zone (wider and slower in reduced motion). Missing is never a failure (still wrapped, plain bow). Reward per batch 3 stardust plus 1 per perfect bow (3 to 8), three paid batches a day, then it is play-for-fun ("the elves are resting"). Saved in `SV.ws`. Each wrap counts as a `wrap` event: a new daily quest "Wrap 5 presents in the Workshop" joined the Advent pool, and a `wrapped` COMBAT event fires at the end of a batch. The dialog does not pause the game and Escape or Close dismisses it.
+
+**Differences from the plan:** it is a mini-game dialog attached to one building, not a separate Workshop island or interior; no elves, no toy-making chain, no Christmas-specific unlocks yet.
+
+**How tested:** reloaded, no new console errors. From the console: the tap target exists, Lumi travelled to the village and walked to the door, the dialog opened; a scripted batch (3 perfect, 2 missed) paid 6 stardust, the next two batches paid 8, the fourth paid 0 and showed the resting message; the dialog closed. One screenshot showed the cottage in the village.
+
+**Not tested:** real taps and timing feel of the bow, balance of rewards, the dialog at 390 px, keyboard use, and the cottage's look and framing: in the screenshot it sits at the front edge of the village where the dock and drawer buttons partly cover it, so it may need moving or the village framing adjusted.
+
+### X3 follow-up: cottage placement
+
+The cottage sat at the front edge of the village (local 2.9 on z), which is where drawers and the dock cover the island. First tried moving it inward (z 2.4) and measured on screen: with a drawer open the whole front of the island below z 2 is under the drawer, so that still failed. Moved it to the right side at local (2.75, 1.05), scale 0.9, door distance 1.35. Measured projected position with the drawers closed and with Quests open: building at y 238..273 (drawers top 369) and 171..206 (drawers top 236), x 525 against the verb column starting at 619, so it is clear of drawers and the verb buttons in both states. Lumi still walks to the door and the dialog opens; a screenshot shows the cottage beside the pond. Not checked at 390 px width.
+
+## X4: Winter Wood (Christmas plan, step 4)
+
+**Scope decision:** the travel, camera, minimap, bridge and creature code assume exactly two places (home and village) and mention them in about 50 spots, so a third island would have been a large and risky change. The Winter Wood is instead a frosted grove on the east side of the home island, with the same "tap, Lumi walks there, something happens" pattern as the rest of the game. A real third location can still be done later if wanted.
+
+**What changed:** new `design/prototype/js/wood.js`. A snow patch with 9 pines (gap on the west side for walking in, all pines are obstacles), light falling snow while Lumi is near (slower in reduced motion), and six secrets: Snow friend (a mound that stands up), Frost fox (tracks lead to a fox that pops out), Hollow log (a gift rises out), Frozen lantern (warms and glows), Sleepy owl (opens its eyes, sits in a pine), Silver bell (swings and rings). Each pays 2 stardust once and counts as a `wood` event; a daily quest "Find 2 Winter Wood secrets" joined the Advent pool. Finding all six wakes the Heart of the Wood: +10 stardust, the Fox Ears wardrobe item (hidden until earned, `secret` flag) and a glowing purple cracked lantern in the clearing, which is the placeholder gate for the Corrupted Santa fight (step 5, not built). Progress saved in `SV.wood`; the Journal shows "Winter Wood n/6". The footbridge discovery was moved from (3.0, -4.6) to (1.4, -5.4) because the grove overlapped it.
+
+**How tested:** reloaded, no console errors (two name clashes, `WC` and `pineM`, found and renamed). From the console: six tap targets exist; Lumi really walked to and found the snow friend and the fox; the other four were triggered directly; stardust paid 12 + 10 as expected; the heart woke, Fox Ears were added to the wardrobe and could be worn, the gate lantern appeared; state persisted; Journal line shown. A screenshot shows the grove at the back-right of the island with Lumi wearing the ears. Test progress was reset afterwards.
+
+**Not tested:** how the individual secrets look up close (the screenshot tool cannot zoom in), the reveal animations on screen, real taps, whether the grove crowds or blocks other paths, the minimap (no wood markers), the layout at 390 px, and the sound of the bell.
+
+## X5: Corrupted Santa, the secret boss (Christmas plan, step 5)
+
+**What changed:** new `design/prototype/js/santa.js`. Once the Heart of the Wood has woken (X4), tap the glowing cracked lantern in the Winter Wood: Lumi walks over, crosses to the Frozen Village and Corrupted Santa appears (a big plum-coloured blob with hat, beard and belt, a new `coal` element with purple crystals). He is a boss-rarity "rush" creature (36 calm), so every existing verb works on him: Pop, Clap, Orb, Beam, Splash, Boing, Chain, Swarm, Aurora, dash, roll, brace, hold. Three stages driven by his calm: 1 Coal storm (slow rushes, dodge or brace), 2 Grumble guard at 34 percent (two coal sprites spawn and a "Guarded" shield blocks all calm until both are settled, then he rushes faster), 3 Sad Santa at 67 percent (slow and slumped, hold to soothe). Win at full calm: first time 30 stardust from the settle plus 20 bonus and the Santa Coat wardrobe item (hidden until earned); repeats pay 5. The gate lantern turns warm gold. Santa then joins the lantern friends. Compact HUD (name, stage, calm bar, Leave button) top-left; Leave or going home ends the fight with no penalty. Soft rules kept: bumps only bounce, he cannot be failed. Small supporting edits: `rushSp` and `rushPause` row overrides in the rush behaviour, `boss` rarity weight 0 so he never spawns randomly, and the King's helper cleanup no longer deletes the coal sprites.
+
+**Bug found and fixed (affects X1 to X5):** advent.js saved the game at load before the wardrobe, workshop, wood and Santa modules had registered their keys, so a reload wiped their saved progress (earlier "persistence" checks only looked inside one page session). Fix in stage2.js: a snapshot `RAW_SAVE` taken before any save, used by every later module to restore its data, and `save()` now merges the snapshot so a save can never drop keys. Verified across two real reloads: advent door, worn scarf, workshop count, wood secrets and Santa win count all came back.
+
+**How tested:** reloaded, no console errors. From the console with stepped simulation: the real gate tap target walked Lumi to the village and started the fight; stage 1 rushes show telegraph lanes; calm 12.5 moved to stage 2 with shield and two sprites; calm was blocked while shielded; settling both sprites dropped the shield; stage 3 hint and slower rush; full calm ended the fight, paid the rewards, gave the coat, added Santa as a friend and turned the lantern gold. A screenshot shows Santa in the village with the compact HUD clear of the verb column.
+
+**Not tested:** playing the fight by hand with real taps and keys (dodge timing, brace counter against his larger size, how long a fight takes, whether stage 2 is too chaotic with three rushers), balance of his speeds and 36 calm, sound, the look of the Santa Coat and other items, 390 px layout, reduced motion. The simulation tests used direct calm calls rather than real orbs and beams.
+
+## A8: Spark Stand, unlocks and upgrades
+
+**Decision:** lock only the big abilities (the open question from the proposal). Pop, Clap, Cool, Warm, Hold, the charged Orb, Dash, Roll and Brace stay free so Lumi is never stuck. The two-ability loadout from the proposal was dropped: with only six locked moves and fallbacks, a loadout would add menus without choices.
+
+**What changed:** new `design/prototype/js/stand.js` and a "Spark Stand" drawer (plus Debug buttons Unlock everything and Reset stand). Unlocks with stardust: Warm Beam 20, Frost Splash 20, Boing Wave 15, Spark Chain 25, Lantern Swarm 30, Aurora Burst 40. Upgrades: Wider Beam 25 (needs Beam; +50% width, +0.4 s), Longer Chain 25 (needs Chain; 5 hops), Quick Feet 20 (dash and roll cooldown -35%), Steady Brace 20 (perfect window x1.55), Spark Flow 30 (+30% Spark). Locked moves fall back softly: a charged Warm or Cool orb fires a normal orb with a one-line hint; a would-be Chain is a normal orb; dash-then-clap is a plain clap (Boing window set to -1); a full Spark meter explains what to buy, and Aurora falls back to Swarm if only that is owned. Saved in `SV.stand`. Daily quests that need Boing or Chain are never picked while those are locked, and the day's three quests are now stored (`SV.daily.ids`) so unlocking mid-day cannot change them.
+
+**How tested:** reloaded, no console errors. Console checks: with nothing owned, a Warm level-1 orb produced a normal orb and no beam (Warm buff kept), chain returned no points, a full Spark press did nothing; buying with too little stardust was refused; buying six items spent the right amounts; Boing window, chain and beam worked once owned; upgrades changed the numbers (beam 0.9 wide and 1.6 s, 5 hops, dash cooldown 0.59, perfect window 0.54, Spark +10 gave 13); the repeat purchase was a no-op; 200 simulated days never picked a locked quest and always gave three different ones; purchases survived a reload; the drawer renders.
+
+**Not tested:** real play with locked moves (whether the fallbacks feel clear), prices and balance, whether the Power button label (still says Aurora or Swarm at full Spark) is confusing when locked, the drawer at 390 px, and existing saves (nothing is grandfathered: a player who already used Beam in earlier test builds now has to buy it). The drawer repeats its title three times (tab, heading, header line).
+
+## A9: Polish pass (audio, reduced motion, leaks, Power label)
+
+**What changed:** new `design/prototype/js/audio.js` adds sound cues for charge level-up, dodge, counter, Boing, Splash, Beam, Chain, Swarm, Aurora, Advent door, Santa's guard and a creak, all hooked to the existing COMBAT events (sound is still off by default). The Power button label and aria text now name the moves Lumi owns instead of always saying Aurora or Swarm. Reduced-motion guards were added in the Winter Wood, Workshop and Santa code. Memory leaks fixed: Santa's hat, beard and belt are now disposed when he leaves, and the generic `removeCreature` in `creatures.js` now frees each creature's ring track, shadow and rim geometry and materials (shared geometries are skipped).
+
+**How tested:** reloaded, no console errors apart from one 404 for a resource that is not part of the game scripts. With stepped simulation, four Santa start/leave cycles left the renderer's geometry count unchanged (383 before and after); before the fix it grew by about 7 per cycle.
+
+**Measured, not fixed:** idle village is about 11 draw calls and 20k triangles. A Santa fight is 277 to 335 calls and 70 to 81k triangles. Hiding Santa removed only about 19 calls, so most of the extra calls come from the other creatures, rims, decals, embers and particles. Aurora burst costs about 17 ms per simulated step in the hidden software-rendered pane. Real device frame rate is unknown.
+
+**Not tested:** the sounds by ear, real taps and keys, 390 px layout, balance (prices, Santa speeds, Spark gain), frame rate on a phone. The Spark Stand drawer still repeats its title three times.
+
+## T1: Tour stop map and script (draft)
+
+**What changed:** only a document, `design/prototype/TOUR.md`. It maps all features from `video/showcase/FEATURES.md` to 20 stops in the world, with a spoken-style line for each (narrator Kokoro `af_heart`, same as the films). No game code, voice or video was made yet.
+
+**How tested:** not applicable (text only). Feature facts were taken from the existing feature inventory, not re-checked against the app.
+
+**Not done:** the stops have no code, camera moves, audio, captions or rendered video; several places (marked with a question mark) need a spot chosen in the world; the line wording is unreviewed.
+
+## T2: Tour player (camera, captions, controls)
+
+**What changed:** new `design/prototype/js/tour.js`, a "Tour" button in the dock and a tour panel. It plays the 20 stops from `TOUR.md` in a fixed order: the camera glides (about 2.4 s, using the existing glance override `GL`) to a landmark or to Lumi, Lumi acts a little (wave, cheer, moods, pet), then the line shows as a caption. Home stops come first, then the Frozen Village stops, then back home for Privacy and the finish; the player uses the normal travel to cross. Controls: Back, Pause or Resume, Next (Finish on the last stop), Try it (opens the matching drawer for Focus, Skins, Celebrations and Settings and pauses the tour), Voice on or off, Exit, Esc. Progress bar and "n/20", plus "Seen n/20" saved in `SV.tour` and a "Tour n/20 stops seen" line in the Journal. Voice is built but waits for audio: at open the player checks for `assets/tour/t01.wav`; if it exists a "Start with voice" button appears and files `t01.wav` to `t20.wav` play per stop, otherwise captions only, timed by word count. Sound only starts after the player taps that button. Reduced motion shortens the glide. Creatures stop spawning during the tour; it will not start during the Frost King, the Santa fight or a focus session. Each stop closes any open drawers first.
+
+**How tested:** reloaded, no new console errors (one 404 for a missing resource that was already there). With stepped simulation: Tour button opens the intro; captions-only start; all 20 stops reached in order with the camera landing on each target (for example stop 4 at 1.4, 5.4 for a target of 1.5, 5.5), travel to the village and back worked, the Workshop stop is framed at its real position (23.8, 1.1); Try it opened the Spark Stand and paused the tour, pause froze the timer and resume restarted it; Back returned to the previous stop; Exit hid the panel and released the camera; letting the last stop run out ended the tour with "Seen 20/20"; the Journal line appeared. A screenshot at phone width (315 px) shows the panel readable above the dock.
+
+**Not tested:** the voice path (no audio files exist yet, so playback, pause of audio and the voice toggle have not run), the look of each stop on screen (only the welcome shot and the panel were seen), real taps and keys, the panel height covering the scene on very small screens, reduced motion on a real setting, the Frost King/Santa gates, and the place choices marked with a question mark in `TOUR.md` (stops 3, 4 and 12 use open ground). The 3D view cannot be judged from the hidden preview pane.
+
+## T3: Tour voice and on-screen context
+
+**Feedback that triggered it:** the tour explained features (the island, the dashboard, the command bar) but the player could not see what was being described.
+
+**What changed:** each stop now shows the real Lumi app next to the caption, labelled "On your PC: ..." (tap to enlarge). Pictures are the real recordings and screenshots made for the films, copied to `design/prototype/assets/tour/media` (10 short clips and 8 stills, 2.6 MB): island, dashboard, note, focus, command bar, agents, chat, music, menu and guide as clips; voice settings, Try a reaction, skins, dress-up for the season, colour, Settings and AI model as stills. Stops with nothing real to show (Welcome, Touch, Finish) show no picture instead of a made-up one. Clips are muted, loop, and stay paused on the first frame in reduced motion. On wide screens the picture sits beside the caption so the 3D world stays visible; on narrow screens it sits above it. Voice: `tools/gen_tour_voice.py` generated `assets/tour/t01.wav` to `t20.wav` with Kokoro Heart (`af_heart`, +5 dB with a limiter, the same voice as the films); the "Start with voice" button now appears because the files exist. A failing clip falls back to timed captions.
+
+**How tested:** reloaded; the voice button appeared; with voice on, stops 1, 3, 6, 13, 15 and 18 each loaded their picture (clips decoded at 880 x 300, stills at their full size) and started their audio (9 to 10 s clips, playhead moving). Screenshots at 315 px wide and at 800 x 537 show the picture beside or above the caption; the first layout hid the world, so the wide layout was added; a label that covered the clip was moved below it.
+
+**Not tested:** how the voice sounds against the camera moves (by ear), audio on real devices and browsers that block autoplay, how the pictures read at phone size (the tall stills are small until tapped), the Pause button pausing the audio mid-line, and the stops without pictures. The island clips are small inside their frame. Voice generation failed once at clip 13 (the tool exited with an error) and succeeded on a rerun.
+
+### T3 follow-up: Lumi hidden behind the panel, clips starting on an empty frame
+
+**Feedback (from the phone, with a screenshot):** Lumi was hidden behind the tour panel, on the phone and on the PC, and the Dashboard clip began on a black frame with only the closed island.
+
+**What changed:** the tour now shifts the 3D view (the existing view offset `CAM.voT`) so the scene's centre sits in the free space between the top bar and the panel, re-measured four times a second as the panel's height changes, and released on exit. On narrow screens the picture is shorter (15 percent of the screen height), the caption text is slightly smaller and no space is reserved for it. Clips no longer begin on the closed island: each starts and loops from the moment the panel opens (dashboard 2.0 s, notes 2.7 s, focus 2.4 s, agents 3.0 s, chat 2.0 s, music 1.4 s, menu 1.3 s, guide 1.0 s; the start times are estimates from a fraction of each clip, not checked frame by frame).
+
+**How tested:** at 390 x 780 in the preview, Lumi's screen position was 156 to 225 px from the top for the stops sampled, between the 78 px top bar and a panel top of 274 to 339 px; a screenshot shows Lumi above the panel and the Dashboard clip showing the memory, battery, network, Note, Focus and Agents tiles. Landscape was checked earlier.
+
+**Not tested:** other stops and clips after the start-time change (only Dashboard was seen), other phone sizes and the PC's window sizes, tall stills at small size.
+
+## B1: Book World (novels, genres and Lumi's genre expressions)
+
+**What changed:** new `design/prototype/js/books.js`. A glowing storybook stands on the home island (west side, near the Mushroom ring); tapping it fades into the Book World, a round library island far to the west with a reading rug, a lamp, a wall of bookshelves and six genre shelves: Fantasy (castle), Action (rocket and bolt), Mystery (magnifier and lantern), Sci-fi (ringed planet), Romance (hearts) and Adventure (palm and treasure chest). Walking to a shelf (or tapping it) changes Lumi: a genre costume appears (wizard hat, red headband, detective cap with a magnifier, space helmet with antenna, a rose, explorer hat), her face switches to the genre's signature look, the sky takes the genre's colour, and romance spawns hearts. Each shelf holds two original short novels (12 in all, written for this game, gentle in tone), each three story beats. Reading shows each beat as a caption (auto-advance, Next, Stop) while Lumi acts it with a different expression and pose. Nine new face expressions were added to the existing face (awe, determined, thinking, sly, spooked, love, excited, curious, touched) next to the existing happy, surprised, shy and calm. First read of a novel pays 2 stardust, all 12 pay 10 more, saved in `SV.books`; a daily quest "Read a novel in the Book World" joined the pool; the Journal shows "Book World n/12 novels read". Leave button, Esc, travel and a short fade (instant in reduced motion; shelf floating stops too). Small edits elsewhere: `groundOK` in `festival.js` allows walking on the library island, `advent.js` got the new quest, the tour refuses to start inside the Book World. No voice: stories are captions only.
+
+**How tested:** reloaded after fixing a name clash (`BR` already existed). In the preview: the gate tap target exists and entering works; all six shelves can be tapped, Lumi walks there and the zone, costume, expression, sky colour and novel list are correct each time (fantasy awe, action determined, mystery thinking, sci-fi curious, romance love, adventure excited); reading a novel moved through three beats with the expressions curious, determined and awe, finished, paid 2 stardust once and 0 on rereading, auto-advanced on time, saved to the save file, and showed in the Journal; Leave returned to the home island with the costume removed and the camera released; travelling away from the Book World leaves it first. Screenshots show the library, and the wizard hat, detective cap with magnifier, space helmet, headband, rose and explorer hat on Lumi.
+
+**Not tested:** how the new face expressions read at normal size (the screenshots are small), the genre sky colours in the evening, the library at phone size (one 390 px check was inconclusive because the canvas had not resized), real taps on the shelves, the gate's placement among the trees and the Mushroom ring, the fantasy and romance dioramas up close, performance (extra meshes and draw calls were not measured), and whether the 12 stories read well. Travelling during the fade is ignored on purpose.
+
+## UX research: first-time use and a busy screen (no code changed)
+
+**Why:** feedback that a first-time user is not told what to do, and that the screen has too many buttons, on PC and phone.
+
+**What I found in the game (audit of the home screen, 801 x 537 window):** 31 controls are on screen at once: 7 dock buttons (Wave, Interact, Nap, Sound, Festival, Tour, Menu), 7 drawer tabs (Focus, Quests, Advent, Spark Stand, Wardrobe, Journal, Debug), the minimap and the stat chips. There is no first-run welcome, nothing tells a new player what to do first, and the only instruction line (eight controls in one sentence) is hidden on any screen narrower than 900 px, so phones get none. The Debug drawer (a developer tool) is visible to players. Words like Festival, Advent and Spark Stand are not explained. The 12 Advent doors are smaller than 44 px. The tour exists but is only one button among seven.
+
+**Research (sources in the reply):** Apple's game onboarding guidance (teach in small pieces at the moment they matter, let the player act early, hold non-essentials back, always allow skip, keep a reference); contextual tutorials that wait for the player to engage (Roblox docs); Fortnite and Unity mobile HUD guidance (contextual actions instead of more buttons, HUDs that expand and collapse, primary actions in the bottom thumb zone, less clutter); Nielsen Norman Group (fully hidden menus are used less and found less, so keep a few key items visible and group the rest); WCAG 2.2 (24 px minimum targets, 44 px recommended).
+
+**Not done:** no changes; the plan below is awaiting a decision.
+
+## U1/U2: first-time guidance and a calmer screen
+
+**What changed:** new `design/prototype/js/guide.js` plus edits to `Lumi-Island.html` and `js/tour.js`. A skippable welcome card on the first visit ("Show me around" starts the tour, "I'll explore" dismisses it). Then one small hint at a time, each shown once at the moment it matters (move, pet, pond, Focus meadow, storybook gate, Frozen Village, Collection, Menu), never during the tour, a panel, a fight or the Book World. A Help and controls dialog in the Menu (touch or keyboard wording) with Replay hints. Fewer buttons: the dock is now Tour, Collection, Menu, plus Frozen Village once found and a contextual Interact that appears only near something; Wave, Nap and Sound moved into the Menu; all seven drawers sit behind the Collection button; the Debug drawer is hidden unless the address has ?debug. The dock tour button reads "Tour" on narrow screens.
+
+**How tested:** fresh first run (cleared save) at 800 px: welcome card shows after ~2 s, only 3 dock buttons visible, Debug hidden, Interact hidden away from things, Collection opens and closes the tray, Help opens and closes, "I'll explore" saves the flag. At 390 px the dock fit but "Show me around" was truncated, so it is shortened to "Tour".
+
+**Not tested:** the hint sequence timing over a full session, Interact near each target, every drawer opened from the tray at 390 px, 44 px target sizes on all controls (Advent doors not changed), keyboard-only use, real phone.
+
+## M1: Music
+
+**Why:** the world has short synthesised sound cues (A9) but no music, so it feels silent next to the tour voice and the Music Grove idea in the world brief.
+
+**Proposed scope:** (1) a quiet looping ambient track per place (home island, Frozen Village, Winter Wood, Book World, Santa's Workshop), cross-fading when Lumi travels; (2) a calm theme during Focus sessions and a gentle lift in fights, with the Frost King and Corrupted Santa each getting their own short piece; (3) the Book World shifting tone with each genre shelf; (4) music ducks under the tour voice and Book World reading; (5) a separate Music toggle and volume in the Menu next to Sound, off by default, remembered in the save, silent in reduced-motion-style "quiet" settings, and paused when the tab is hidden; (6) tour stops 10 (Music) tie in by showing the Music Grove cue.
+
+**Open choice:** original tracks made locally (generated or synthesised, saved as small OGG/MP3 files, about 6 loops of 60 to 90 s) versus pure Web Audio synthesis (no files, smaller, simpler sound). Recommended: synthesised loops first, files later if wanted. Licensed or borrowed music is not used.
+
+**What was built:** `design/prototype/js/music.js` (original music synthesised live with Web Audio, no files). 13 themes: home, Frozen Village, Santa's Workshop, Focus, Book World library plus one per genre (fantasy, action, mystery, sci-fi, romance, adventure), the Frost King and Corrupted Santa. Each is a chord loop with a soft pad, bass, an arpeggio and (fights, action, sci-fi, adventure, workshop) a quiet drum tick, and they cross-fade over about two seconds when Lumi travels, starts a focus session, opens the Workshop or enters a fight. Menu got "Music: off/on" and a volume slider under Sound; volume is saved in `SV.music`, Music always starts off (browsers need a tap before sound). It ducks to 30 percent while a tour voice line plays or a novel is read, and suspends when the tab is hidden. Menu Help text mentions music.
+
+**How tested:** fresh load, no new console errors. Music button turns on the audio context (running) and starts the home theme; all 13 themes start without errors; setting the Book World with the action zone switches to the action theme and back to home on return; master gain follows volume (0.25 at 50 percent); ducking drops to 0.3 with a novel open and returns to 1; turning Music off stops the theme.
+
+**Not tested:** how it actually sounds (I cannot hear; levels, tempo and tunes are untuned guesses), the Frost King, Santa and Workshop themes in real play, the tour voice ducking with real audio, phone browsers (iOS needs the tap and may suspend on lock), battery and CPU use, the Music Grove tour stop tie-in (not built), and the slider at 44 px size.
+
+**M1 retune (after listening: "its sad music"):** the first version was slow, minor and low. Now home, village, library, workshop, focus and the genre shelves use major or Lydian chords (I-V-vi-IV style), tempos 66 to 132 bpm (home 100, village 92, library 88, fantasy 104, action 132), higher registers, busier arpeggios, a quieter pad with a shorter attack and a brighter filter. Only the Frost King, Corrupted Santa and Mystery stay minor. Checked that all 13 themes still start; not re-listened by me (cannot hear).
+
+## T4: tour landmarks and music cue
+
+**What changed:** the three tour stops that had no real place now have one (in `js/tour.js`). Dashboard: a stone table with three slowly turning rings (memory, battery, network) at the Dashboard stop. Quick note: a wooden notice board with three pinned notes. Guides: a three-arrow signpost in the Frozen Village. The Music stop: three small floating music notes bobbing over the pond (home island only). All four are permanent parts of the world, small obstacles keep Lumi from walking through the table, board and signpost, and the motion stops in reduced motion. The Music stop also shows a one-line hint that the Menu has a Music button.
+
+**How tested:** the page loads with no new errors; for the Dashboard, Quick note and Guides stops the tour glides there and the new prop sits in the middle of the free area above the panel with nothing in front of it (ray check from the camera). The preview window was hidden, so I drove the frame loop by hand and could not look at a live screenshot.
+
+**Not tested:** how the props look (no screenshot of them was possible), the music notes, the hint line, phone size, Lumi walking around the new obstacles, and whether the table and board collide with nearby rocks or trees.
+
+## B1 fix: Lumi walked through the bookshelf wall
+
+**Problem (your screenshot):** in the Book World Lumi could cross the bookshelf wall at the back and stand among the shelves.
+
+**Fix:** the five wall shelves are now obstacles (`js/books.js`), and the walkable ground behind the wall is closed: where the wall stands (the west side, about 54 degrees either side of due west) Lumi can only walk to 4.9 from the centre, elsewhere still to 6.3 (`groundOK` in `js/festival.js`).
+
+**How tested:** `groundOK` returns true at 4.6 and false at 5.2 and 6.2 along the wall's whole arc, and true everywhere on the open side; shelf obstacles are present. Not tested: walking and tapping near the wall by hand, and a tap behind the wall (Lumi should stop in front of it).
+
+**B1 fix, second part (still getting through):** the first fix only closed tap targets. Arrow-key moves, dashes and other hops do not use `groundOK`; they go through `blocked()` in `js/books.js`, which still allowed radius 6.1, and its obstacle push sends Lumi outward once she is past a shelf. `blocked()` now also stops Lumi at radius 4.9 along the wall's arc. Tested by driving the frame loop: repeated arrow-style hops toward the wall in five directions never passed radius 4.9 inside the wall arc (the rest of the island still reaches 6.1). Not tested by hand with a real keyboard, a dash into the wall, or the tour/Book World gate crossings.
+
+## U3 check: tap target sizes (no code change)
+
+Measured in the preview: at 390 px wide the 24 Advent doors are 51 x 44 px, and no dock button, drawer tab or drawer button in the tray is under 44 px in either direction (the "doors under 44 px" note in the UX research came from a measurement taken while the tray was still animating open). At 1024 px the doors are 74 px wide. No change made. Not checked: the tour panel buttons, the Help dialog and the Book World dialog at 390 px, and smaller phones (320 px).
+
+## P2: Santa-fight speed (measured, then adaptive sharpness)
+
+**What I found:** the earlier note that an idle village was about 11 draw calls was wrong. Measured again in the preview: home island about 340 calls and 84k triangles, village about 330 calls and 76k, and the Santa fight adds only about 10 calls. Hiding the home island's group drops the total to about 64, so nearly all of the cost is the island's many separate small props (about 250 meshes, one draw call each), not the fight. Merging them is risky because many animate (sway, bob, glow), so I did not.
+
+**What changed:** new `js/perf.js`. The game watches its own frame time; if it stays above about 24 ms for 2.5 s it steps the canvas resolution down (100, 80, 65, then 50 percent of the device pixel ratio, never below 0.75), waits 4 s between steps, and never steps back up in the same session so it cannot flicker. Nothing in play changes; the picture is just a little softer on slow devices. `perfDebug.state()` and `perfDebug.force(n)` exist for testing.
+
+**How tested:** forcing level 2 shrinks the canvas (805 to 523 px wide) and level 0 restores it; a simulated 4 s of 40 ms frames steps down exactly once to the next level; 10 s of simulated 60 fps afterwards changes nothing. No new console errors.
+
+**Not tested:** real frame rates on a phone (the preview is software-rendered and hidden, so its frame timer is not representative), how soft the 65 and 50 percent levels look, and whether merging static props would be worth it later. The 60 fps target on real devices is still unverified.
+
+## T5 check: tour clip start times (no code change)
+
+Extracted frames at each clip's start offset and 1 s and 2 s later (ffmpeg contact sheet) for the eight clips that use offsets: Dashboard (2.0 s), Quick note (2.7), Focus (2.4), Agents (3.0), Chat (2.0), Music (1.4), Menu (1.3) and Guide (1.0). Every start frame already shows the feature's panel open (rings and buttons, note being typed, 45-minute focus picker, agents prompt, chat bar, music card, right-click menu, guide card), none begins on the closed island. No change made. Not checked: the Menu clip is only 3.6 s long so its loop is very short, and how the clips loop in the browser (only frames were checked, not playback).
+
+## L1: launch-ready first visit and a draft LinkedIn post
+
+**Why:** you are launching on LinkedIn and first-time visitors, mostly on phones, would not know what the world is or what to do.
+
+**What changed:** the first visit now opens a centred welcome card over a dimmed world, right away (0.6 s): "Welcome to Lumi Island", what Lumi is (a companion on a Windows screen), that the island is a playable tour of about four minutes, a large "Start the tour" button (opens the tour with a voice or captions choice), "Explore on my own", and a small line "An experiment built with Claude Code". The Help dialog has an About line saying the same. The page title and link-preview tags (description, og:title, og:description) are set; there is no preview image yet. Draft caption in `design/launch/linkedin-post.md`, written honestly as a Claude Code experiment.
+
+**How tested:** fresh first run at 390 px: the card shows centred, both buttons are large, "Start the tour" opens the tour's voice and captions choice, the card does not return afterwards (saved). **Not tested:** desktop width, a real phone, and the card with the browser's own address bar on small screens.
+
+**Still to do before launch:** a hosting address (deployment is deferred), an `og:image` preview picture with a full web address once hosted, and checking the link on a phone outside your Wi-Fi.
+
+## L2: Netlify upload folder
+
+**What changed:** `design/prototype/tools/build_site.py` builds `design/netlify-site` (68 files, 10.9 MB): `index.html` (the game page), `js/`, `assets/` without the raw voice working files, and a `_headers` file (nosniff, short cache for scripts). It leaves out `Lumi.html`, `tools/`, `TOUR.md` and the Claude Design stylesheet link that only exists inside that tool. The page also got an inline favicon. The folder is generated, so it is git-ignored; run the script again after any change. Three.js still loads from the Cloudflare CDN.
+
+**How tested:** served the built folder locally and loaded it: the welcome card shows, every script and the tour voice file return 200, and no missing files (the one 404 was the design-tool stylesheet, now removed from the build).
+
+**Not done:** nothing is uploaded; the Netlify steps are yours. No preview image yet (needs the final web address).
+
+## L3: first-time-user fixes (from the stranger walkthrough)
+
+**What changed:** (1) every tour clip now has a poster frame (`assets/tour/media/*_poster.jpg`, 2 to 15 KB each) so the picture is never a black box while the video loads; (2) "Start the tour" on the welcome card goes straight into the tour with captions, and the tour's voice button now reads "Add voice" (it appears once the voice files are found, which now also refreshes the panel); (3) when the tour crosses between islands the caption says "Crossing the bridge to the Frozen Village. This snowy island holds the rest of the tour." or "Heading back to the home island."; (4) the Dashboard table and Quick note board are 35 percent bigger, stand on a coloured disc (orange and mint) with a small glow, the table is blue-grey instead of cream, and both moved to clear ground (table at -0.5,-2.5, board at -0.5,5.5, found by measuring the distance to trees, rocks, discoveries, pond, meadow, gate and workshop); the village signpost got a blue disc; (5) during the tour the dock shows only Menu, and the tour's buttons stay on one row (Back, Pause, Next, Add voice, Exit); (6) "Interact" is now "Use here". Welcome card small print says the tour has captions and you can add voice.
+
+**How tested:** fresh save at 390 px: welcome card, Start the tour begins stop 1 immediately, dock is only Menu, all tour buttons on one row (same y), dashboard poster set, crossing captions appear for both directions, the board stands out on its mint disc in a screenshot, no console errors. The upload folder was rebuilt (`python tools/build_site.py`).
+
+**Not done or not tested:** the empty sky above the island on tall phones (not changed), the moved table in a screenshot (the last view of it was before the move), the village signpost disc in a screenshot, desktop width after the changes, and a real phone.
+
+## M2: Music World (a concert island)
+
+**What was built:** new `design/prototype/js/musicworld.js` (a third place, like the Book World). A glowing speaker with a floating note stands on the home island (near the middle, at 2.25, -2.75, found by measuring clear ground); tapping it fades into Music World, a round violet island at x = -90 with: a stage with a lit front edge, truss, a big animated screen ("LUMI × THE TWINS", a bar equaliser and the song name), four sweeping light beams, two speaker stacks whose woofers pulse, a 5 by 4 dance floor of rainbow tiles that pulse in waves, a disco ball, 28 colour lights around the rim, seven balloons and a neon jukebox. On the stage are two twin DJs, Mix (green) and Match (charcoal with green), with headphones and decks. Six Lumi-like friends with different skins dance in their own styles: Mochi (cat, bounces), Clover (bunny, sways), Bruno (bear, jumps), Zip (alien, robot steps), Rosa (flower, spins), Goldie (star crown, waves). Lumi gets rainbow headphones whose colours follow the song, and dances on the floor on the beat. Tap a friend to meet them (+1 stardust each, +10 for all eight; saved in `SV.concert`, Journal line "Music World n/8 friends met"). A four-song setlist (Neon Pop, Bubble Beat, Sunset Funk, Starlight Slow Dance) changes the sky, beams, screen, headphones and, with Music on, the synthesised track (`cw1` to `cw4` added to `music.js`'s table). Panel: Cheer!, Music on/off, Leave, song chips. Daily quest "Join the concert in Music World", a one-time guide hint at the speaker, Esc leaves, the tour will not start inside, and the island can only be reached through the speaker. The show runs on a beat clock so it moves even with Music off; reduced motion shows a calm static concert. No outside brand, logo or recording is used. `groundOK` in `festival.js`, `guide.js` (no "Use here" inside) and `advent.js` got small edits; the upload folder was rebuilt.
+
+**Interpretation to confirm:** "the Spotify twins" was read as a pair of twin DJs in green and black as a loose nod to a streaming-service look, with no real brand names, logos or characters. If you meant specific people or characters, tell me which.
+
+**How tested:** page loads with no new errors; entering shows the whole show at both 800 x 536 and 390 x 800 (screenshots: colourful, readable, Lumi visible with headphones); song change updates sky and the "Now playing" toast; meeting a friend pays once and saves; the stage and island edge stop Lumi (stage clamp at z = -2.9, edge at 6.7); with Music on each song starts its own theme (cw2, cw3) and leaving returns to the home theme; the tour refuses to start inside; Leave returns Lumi home and hides the island; about 205 draw calls inside. A first attempt put the island at x = 44 inside the Frozen Village's night lighting, which made it dark; it now sits at x = -90.
+
+**Not tested:** how the four tracks sound, tapping each friend by hand, walking the dance floor with real taps, the Cheer button's look, the speaker's look on the home island after the last size increase, a real phone, performance on a phone (about 205 calls here plus the other islands), the tall-screen framing (the island is fairly small at phone size), and the Book World and Music World gates both being on the home island together.
+
+## M3: Music World, bigger (your own songs, more friends, sky effects)
+
+**What changed:** `design/prototype/js/musicworld.js` rewritten. (1) Your songs: list real audio files in `design/prototype/assets/music/songs.json` (see `assets/music/README.md`) and they appear as "♪" chips ahead of the four built-in songs; tapping one makes the twin DJs play it. The stage screen equaliser, lights, speaker cones and DJ platters follow the real song's bass and spectrum (Web Audio analyser); there is a Pause/Play button; the next song starts when one ends; it pauses when Lumi leaves or the tab is hidden and the built-in music is muted while a song plays. (2) The island is bigger (radius 7.4 to 11): a 7 x 5 dance floor, a wider stage with a 7 x 3.5 screen, bigger speaker stacks, 8 beams, a laser fan, 10 balloons, 44 rim lights. (3) Twelve friends plus the twins (14 to meet, +10 stardust bonus): new Fern frog, Pip penguin, Rex dino, Luna moon, Mushi mushroom, Spark unicorn, each with its own dance style. (4) Sky variety: shooting stars every few seconds, gentle fireworks (one pooled point cloud, one rocket at a time, more on a song change and on Cheer), a waving aurora ribbon, drifting lanterns. Reduced motion shows a calm, still version; nothing strobes. Song chips are now one scrolling row so the panel stays short.
+
+**How tested:** loaded at 800 x 536 and 390 x 800: whole island, stage and Lumi in view. With a generated test tone listed in songs.json, a real click on Play started it, the analyser returned live bass values and the pulse followed. The test file was removed; songs.json ships empty. No new console errors (only the known 404).
+
+**Not done or not tested:** no real songs added yet (waiting for yours; only use music you have the right to publish, the folder goes online with the site). Draw calls inside the world are about 320 to 350, up from about 205, so slow phones will lean on the adaptive resolution. Fireworks were not captured in a still screenshot. Whether "twin DJs in green and black" matches what you meant by the Spotify twins is still open.
+
+## M4: Jam, a tap-on-the-beat game in Music World
+
+**What changed:** a "Jam" button in the Music World panel. It swaps the song chips for a big "Tap on the beat!" button that pulses with the beat. For 32 beats, a tap near the beat counts (Perfect or Good), makes Lumi dance with sparkles, and every 8 in a row launches a firework; a tap off the beat just gives a small sparkle. Nothing can fail and Stop ends it any time. Trying it (4+ taps) pays 2 stardust once, 16+ on the beat pays 3 more once; the best score is saved. Works with touch, mouse and keyboard (Space or Enter), with any song, and leaving the world ends it. Code in `js/musicworld.js`.
+
+**How tested:** the preview pane was hidden so no frames ran; I stepped the show clock by hand and tapped on every beat: 32 of 32 counted, it ended itself, paid 5 stardust once, restored the song chips and saved the best. Found and fixed a score of 33 of 32.
+
+**Not tested:** how the pulse and timing feel under a real finger on a phone, with a real song (the beat window follows the song's bpm, not its actual drums, so a song with a different tempo than listed will feel off), and the button's look on screen.
+
+## L4: launch polish (tall phones, Help mentions the worlds)
+
+**What changed:** (1) On tall, narrow screens (aspect under 0.7) the camera now starts at a steeper angle (`js/explore.js`, once per visit, so dragging still works), which makes the island rounder and fills more of the screen instead of a flat disc with empty sky. (2) The Help panel has a new "Worlds" line pointing to the glowing storybook (Book World) and the glowing speaker (Music World) on the home island (`js/guide.js`).
+
+**How tested:** at 390 x 844 on a fresh save: tilt set to 1.15, island visibly taller and larger on screen, hints and dock unaffected.
+
+**Not tested:** the village and tour views at the new angle on a phone, a real tall phone, the Help line on screen. The link-preview picture (og:image) still needs the final Netlify address.
+
+## M5: your songs added
+
+**What changed:** seven songs added to `design/prototype/assets/music/` and listed in `songs.json` (Comfort, Tonight, Pretty Girls, Suffer, Tout Donner guitar remix, Your Number, How Far; the two identical Bex files became one). They show as "♪" chips in Music World ahead of the four built-in songs. `tools/build_site.py` now leaves the music out of the Netlify folder (and writes an empty song list) unless you run it with `--with-music`, and the audio files are git-ignored, so the commercial recordings are neither committed nor published by accident.
+
+**How tested:** all 11 chips load; tapping Comfort played it (146 s), the analyser read strong bass and the screen and lights followed. Not tried: the other six songs, Jam with each (bpm is the 110 default, not measured per song), auto-advance at the end of a song.
+
+**Decision for you:** publishing these recordings on a public Netlify site and a LinkedIn post is a copyright risk (takedown, or worse for the account). Options: launch without the music chips (the built-in songs remain), use songs you have a licence for, or ask the artists. Nothing is published.
+
+**Update (M5): you chose to include the songs.** `python tools/build_site.py --with-music` builds `design/netlify-site` with all seven recordings (about 58 MB, still fine for Netlify Drop). The plain build still leaves them out. The audio stays git-ignored. Risk acknowledged: takedown or account action if a rights holder objects.
+
+## M6: Music World close-ups, crowd, dance circle and photo booth
+
+**What changed (`js/musicworld.js`, small edits in `Lumi-Island.html` and `js/festival.js`):**
+- **Camera views** (a "View" button cycles them): Wide (as before, still draggable), Follow (behind Lumi, close), Face to face (camera in front of Lumi with the dance floor behind), Close-up (Lumi with the nearest friend), Orbit (slow circle round the show) and Cinematic (auto cuts every two bars between orbit, a DJ close-up, a low crowd view, Lumi's face, a friend close-up and a top-down view of the floor).
+- **Packed crowd:** about 166 little people (bodies, heads in different skin tones, arms) stand around the edge, bobbing and waving in time. They are three instanced meshes, so about 3 extra draw calls. Lumi's walking area is now a smaller circle (radius 9) so she never walks through them.
+- **Chatter:** three speech bubbles pop up over random friends ("Love this one!", "Come to the circle!", "Photo time?" and so on).
+- **Dance:** a "Dance" button runs a six-move routine on every beat (cheer, clap, wave, arms out, reach, spin) for Lumi. A "Circle" button walks Lumi to the middle and the twelve friends form a ring round her, turning slowly and jumping together (the Dance routine switches on with it).
+- **Photo booth:** "Photo" does a close-up with the nearest friend, then shows the picture in four designed frames: Neon, Sunset (purple duotone with zigzag border), Comic (halftone dots and a speech bubble) and Polaroid. "Save picture" downloads a 840 x 1120 PNG. First photo pays 1 stardust once.
+- The panel got shorter: Cheer, Jam, View, Dance, Circle, Photo and Music sit in one scrolling row; Pause and Leave are in the title row.
+
+**How tested:** desktop 800 x 536 and phone 390 x 800: every view rendered (orbit, follow, close-up, cinematic cuts), the circle formed with Lumi in the middle, all four photo frames drew correctly from a live capture, no console errors beyond the known 404. About 315 to 330 draw calls inside.
+
+**Not tested:** real taps on a phone, the Save download in the browser, long runs for speed on a slow phone, how the cinematic cuts feel in real time (they were stepped by hand), face-to-face and top-down views by screenshot. The friend in the caption is the nearest one, which in a circle may not be the one in the middle of the frame. The pictures are inspired by your references only in style (purple duotone, neon, comic), no characters or art are copied.
+
+## L5: link-preview picture
+
+**What changed:** `design/prototype/assets/og.jpg` (1200 x 630, 77 KB): a live capture of Music World facing the stage, with "Lumi Island" and "A playable tour of Lumi. Built with Claude Code." The page now has `og:image` and Twitter card tags pointing at it. Link previews need an absolute web address, so the build fills it in: `python tools/build_site.py --with-music --url https://YOUR-SITE.netlify.app` (run from `design/prototype`). Without `--url` the build leaves the image tags out, so nothing points at a broken link.
+
+**How tested:** built with and without `--url`: the tag becomes `https://example.netlify.app/assets/og.jpg` when given, and is removed when not; the image is in the build.
+
+**Not tested:** the real preview on LinkedIn (it only works after the site is live; LinkedIn caches previews, so use its Post Inspector to refresh if you change the picture). The picture shows the on-screen song title of whichever song was playing.
+
+## R1: Instagram Reel (30 s, 1080 x 1920)
+
+**What was made:** `design/launch/lumi-island-reel.mp4` (20 MB, silent, 30 fps, H.264) plus a draft caption in `design/launch/instagram-caption.md`. The video is real footage from the game, captured frame by frame at 540 x 960 CSS pixels (rendered at 2x) by stepping the game clock by hand, so it is smooth and not a screen recording. Shots: home island (5 s), the bridge crossing to the Frozen Village (5 s, sped up), Music World (15 s: wide, low stage view, orbit, DJ close-up, Lumi dancing, the dance circle from above, a crowd-level shot, fireworks), then an end card (5 s): "Play it on your phone, Link in bio", the honest line about the experiment, and a tip to turn Music on. Captions fade in and out over the shots.
+
+**Audio:** none, on purpose. Add a track from Instagram's own music library when you post (that avoids copyright flags on the Reel); the shots are cut to roughly 124 bpm.
+
+**Not done:** Book World and the tour clips are not in it; the video file is git-ignored (not in the repo); the Reel has not been watched on a phone.
+
+**R1 update (Story version):** the end card is removed, since it will be an Instagram Story (a link sticker is added in the app instead of "link in bio"). The video is now 25 s (home, village, Music World), and the captions sit lower (about 17 percent down the frame) so the Story profile bar does not cover them.
+
+## D1: Discover (guided exploring of everything in the world)
+
+**What changed:** new `design/prototype/js/discover.js`, a script tag in `Lumi-Island.html`, small edits to `js/guide.js`.
+- An **Explore n/14** button (top right, under the minimap, yellow and pulsing until first opened) opens "Discover Lumi Island": a checklist of 16 lines with a progress bar. Main lines (14): wave hello, walk around, catch a star at the pond, take the tour, visit the Book World, cross to the Frozen Village, open Santa's Workshop, relight a window, try the Focus meadow, join the concert, meet 5 friends, start a dance circle, take a photo, play Jam. Two bonus lines (Corrupted Santa, Frost King).
+- Lines **tick themselves** when the player does the thing. Each line has a **Take me** button that walks Lumi there (it leaves the Book World or the concert first if needed) or opens the thing; the next suggested line is highlighted and has a **golden marker bobbing in the world** (home and village stops) while Lumi is not already there.
+- A note appears on each discovery ("Discovered: ... (4/14)") and then "Next: ...". First time on each line pays 1 stardust, all 14 main lines pay 10 more once. Progress is saved.
+- A new guide hint after about 28 s ("Tap Explore...") and an Explore line in Help.
+
+**How tested:** 390 x 800 fresh save: chip shows, panel opens at the top and lists everything; Take me for the Book World walked Lumi to the storybook and entered it; Take me for Music World from inside the Book World left, crossed home and entered the concert; lines ticked on their own (4/14 after that); marker appears at the pond as the next stop.
+
+**Not tested:** Take me for the village lines (workshop, window), the focus line, the two bonus lines, desktop layout of the panel, a full run to 14/14 and the 10 stardust bonus. The chip is hidden in the Book World and during the tour, so it cannot be opened from inside the Book World.
+
+**D1 follow-up test:** Take me for the village crossing (walked the bridge and ticked), Santa's Workshop (opened it and ticked), relighting a window (ticked, 1 lit), and the Focus meadow (walked home across the bridge and stood on the meadow; it correctly does not tick until a focus session starts) all work. Bonus lines only show a hint. Finishing the 14 main lines paid the 10-stardust bonus once (stardust 20 to 31 with the last line's 1). Desktop panel layout is fine. After 14/14 the panel now says two optional bonus moments are left. Still untested: actually starting a focus session from the meadow, and the two bonus fights.
+
+## H1: Instagram in-app-browser hardening
+
+**What changed:** `design/prototype/Lumi-Island.html`, new `design/prototype/js/vendor/three.min.js` (Three r128, MIT, 603 KB).
+- Three.js is now **self-hosted** (loaded from `js/vendor/`), with the old CDN as a fallback. The page no longer depends on a third-party CDN being reachable inside Instagram's in-app browser.
+- If the device cannot start WebGL, a friendly overlay explains that Lumi Island needs 3D graphics and suggests opening the link in the phone's browser, instead of a blank page.
+- Inside Instagram / Facebook in-app browsers a small dismissible tip bar says "tap the menu and choose Open in browser" for the smoothest play (shown once per session).
+
+**How tested:** forced no-WebGL copy shows the overlay; forced Instagram user-agent copy shows the tip bar and OK dismisses it; the normal page loads with the local Three.js (r128), canvas present, no tip on desktop. Build rebuilt (91 files, 58.1 MB with music).
+
+**Not tested:** on a real phone inside Instagram (no device available); the one 404 in the console is pre-existing and harmless.
+
+## L6: Story text matches the Story format
+
+`design/launch/instagram-caption.md` now says "tap the link sticker" instead of "link in bio", with a short posting note (Link sticker, music from Instagram's library, Open in browser tip). Checked that the songs only download when someone presses play, so the 58 MB build does not cost visitors on mobile data until they pick a song. Nothing is posted or uploaded.
+
+## V1: Tablet and desktop layout check
+
+**What changed:** nothing in the code; this was a test pass (earlier phases were only checked at phone size).
+**How tested:** tablet 768 x 1024: home island fills the screen, buttons sit at the bottom, the Explore panel is centred and scrolls; Music World shows the stage, crowd and the tools panel fully (tools row scrolls sideways). Desktop 1280 x 800: Music World and tools panel centred, nothing overlaps or is cut off.
+**Note:** the tools panel stays about 530 px wide on big screens, so the last tool (Music) is reached by scrolling the row. Fine, but it could be widened later.
+**Not tested:** real devices, landscape phone.
+
+## V2: Wider concert panel and landscape phone
+
+**What changed:** `design/prototype/Lumi-Island.html` (CSS only).
+- The Music World panel is now up to 720 px wide (was 560), so all seven tools show without sideways scrolling on tablet and desktop.
+- On short screens (height under 450 px, a phone held sideways) the panel is slimmer: smaller padding and buttons, and the caption line is hidden.
+
+**How tested:** 812 x 375 landscape: panel went from 178 px to 154 px tall and the stage is visible above it; all tools in one row. Build rebuilt (with music).
+**Not tested:** real phone. In landscape the stage is still small because the panel takes about 40 percent of the height; a side-docked panel would be the next improvement.
+
+## V3: Walk pad and Hide panel in Music World (found after going live)
+
+**Problem (from the user, on the live site):** moving around in Music World was hard, especially going backwards. Lumi starts at the front edge of the dance floor, the tools panel covers the lower part of the screen, and a phone has no arrow keys, so there was no easy way to walk toward the camera.
+**What changed:** `js/musicworld.js` (v14), `Lumi-Island.html` CSS.
+- A **walk pad** (four arrows) floats just above the panel in Music World. Hold an arrow to keep walking; forward and back are relative to the camera. It uses the same movement as the keyboard arrows, so Music World's edge limits still apply. It hides during Jam and the photo booth.
+- A **Hide / Show** button in the panel header collapses the panel to its title bar so the whole floor can be seen and tapped.
+**How tested:** phone size: pad shows above the panel; holding down moved Lumi to the front edge (z 8.2 to 9, the limit), holding up walked her back across the floor (z 9 to 4); Hide shrank the panel to 64 px and the pad moved down with it. Build rebuilt.
+**Not tested:** real touch on a phone; the user needs to re-upload the folder to Netlify to get this.
+
+## V4: "Try this" prompts in Music World
+
+**Problem (from the user):** people should be prompted to try the different features in Music World.
+**What changed:** `js/musicworld.js` (v15), `Lumi-Island.html` CSS.
+- A yellow **"Try this"** line at the top of the panel names the next feature not yet used and how to use it, with a count (for example 3/8). Order: Cheer, Dance, Circle, Photo, Jam, View, Music, meet a friend.
+- The matching tool button **pulses** with a yellow outline (still, with reduced motion).
+- **Tapping the line does it** (it presses that tool for you; for friends it points at the dance floor).
+- It ticks off as each feature is used, hides during Jam, the photo booth and when the panel is hidden, and ends with "You have tried everything here" for a few seconds. It restarts on each visit.
+**How tested:** phone size: first prompt appeared; using Cheer moved it to Dance; tapping the line turned Dance on and moved on to Circle; the button highlight followed. Build rebuilt.
+**Not tested:** a full run to 8/8; real phone. Re-upload the folder to Netlify to publish.
+
+## F1: More expressions (from the desktop app) and new ways to explore
+
+**What changed:** new `design/prototype/js/feelings.js`; edits to `js/frame.js` (v2, per-eye wink), `js/discover.js` (v5), `Lumi-Island.html`.
+- **Feelings chip** (top right, under Explore) opens a panel with **20 faces**: Happy, Wink, Giggle, Love, Excited, Proud, Wow, Surprised, Curious, Thinking, Sly, Shy, Nervous, Spooked, Sad, Touched, Grumpy, Dizzy, Sleepy, Determined (a tick shows the ones tried). Many match the desktop app's moods. Eleven already existed in the web version or in the stories; new this phase: Wink (one eye closes), Giggle (shaking mouth), Sad, Dizzy (eyes circle), Proud, Grumpy, Nervous (eyes dart), Sleepy. Some faces add a hand pose and a bounce.
+- **Look around**: Wide, Close-up, From above, Left side, Right side camera angles (islands only; Music World keeps its own View button).
+- **Wander**: Lumi strolls the island by herself with the odd happy face while you watch; she pauses when you tap or press a key.
+- Explore checklist gains **Try 5 feelings** and **Watch Lumi wander** (now 16 main lines; people who had 14/14 see 14/16 and a new reason to come back).
+**How tested:** phone size: the panel lists 20 feelings; wink shows one eye closed (checked on a close-up), giggle shows happy arcs with hands on cheeks, sad shows drooped small eyes; all five angles set the right camera; Wander moved Lumi and stayed on the island; the two new checklist lines tick (16/16 main). Bug found on the way: a name clash with an existing constant (renamed), and the browser had cached the old `frame.js` (added a version number so visitors get the new one). Build rebuilt.
+**Not tested:** dizzy and nervous faces by eye, real phone, Wander in the village for long runs. Re-upload the folder to Netlify to publish.
+
+## F2: Feelings in Music World
+
+**What changed:** `Lumi-Island.html` (CSS), `js/musicworld.js` (v16), `js/feelings.js` (v2).
+- The **Feelings** button now shows inside Music World (top right, under Explore), and the panel opens over the concert. Faces work there (wink checked).
+- The "Try this" prompts in Music World gained a ninth step: **Feelings** (the button gets the yellow pulse).
+- Look angles and Wander are not available inside Music World (it has its own View button); the panel says so.
+**How tested:** phone size: button visible in the concert, panel opened, Wink applied while dancing floor was live, closed cleanly; prompt count now /9. Build rebuilt.
+**Not tested:** real phone; re-upload to Netlify to publish.
+
+## V5: Phone check of Book World and the Frozen Village
+
+**What changed:** nothing in the code; a test pass after the Music World walking problem.
+**How tested (phone size):** Book World: the whole round island is visible above a small panel (97 px tall), so every shelf can be tapped and Lumi can walk anywhere; no walk pad needed. Home island: the dock wraps to two rows when the "Use here" button appears (Menu drops to the second row), which is fine. The village walk could not be watched this time because the test browser pauses animation while its pane is hidden; the village crossing was tested earlier (D1 follow-up).
+**Not tested:** the village on a real phone.
+
+## B2: Book World expanded (library, readers, librarian)
+
+**What changed:** new `design/prototype/js/books2.js`; `js/discover.js` (v6); `Lumi-Island.html` (script tag, Librarian dialog styles, Feelings button now also shows in the Book World).
+- **Five readers** sit on cushions around the library island, each with a book, an accessory and a favourite genre: Ollie (Fantasy), Zip (Action), Marlow (Mystery), Nova (Sci-fi), Rosie (Romance). Walk up to one (or tap) to **meet them**: they look up, hop, say a speech bubble and a longer caption that recommends a book, and Lumi reacts with a face that suits them (awe, determined, sly, curious, shy) plus a hand pose and sparkles. Meeting again gives a different line each time. Wearing a reader's genre costume makes them cheer "A fellow fan!" (+1 stardust, once each). First meeting pays 1 stardust each, all five pay 5 more.
+- **Audience reactions:** while Lumi reads a novel, the three nearest readers react to every story beat with a bubble that matches the beat ("Ooh!", "Gasp!", "Aww..."), the others hop, and everyone cheers "Bravo!" with stars at the end.
+- **Librarian (Hazel)** at a desk at the back of the island, also one tap away from a new **Librarian** button in the panel: a 3-question **find my book quiz** (snack, weather, pocket item) that picks a genre and a novel she suggests, **"What should I read next?"**, a **Take me there** button that walks Lumi to the shelf, and a **library card** (stamps for each novel read, readers met, wall shelves browsed; levels New Reader, Page Turner, Bookworm, Head Librarian; completing it pays 5). The quiz pays 1 stardust once.
+- **Wall shelves:** the five wall bookcases can be browsed; each pulls out funny titles ("The Cloud Who Forgot His Rain", "Dragons Do Not Do Dishes"...), Lumi reacts, first time on each shelf pays 1.
+- Panel header now also shows readers met (n/5); the hint points at the new things. Explore checklist gains **Meet 3 readers in the Book World** and **Ask the librarian for a book**. Progress is saved.
+**How tested:** phone size: readers and desk show with their books and bubbles; meeting a reader gave the right face and counts (header 2/5 met); a reader nearby is also met automatically when Lumi walks close (after a 2.5 s grace on entering); the librarian quiz ran through all three questions to a result, paid once, and Take me there closed the dialog; shelf browsing and the library card showed correct counts; reading "The Lantern Dragon" made the readers react per beat and cheer at the end. Two bugs found on the way: a name clash with an existing constant (renamed), and Lumi auto-meeting the reader right in front of her the moment she entered (now waits 2.5 s). No console errors. Build rebuilt.
+**Not tested:** tapping each reader and the desk by finger on a real phone; the dialog on a small landscape phone; the 22-stamp card to completion.
+
+## U1: Mobile navigation and clutter pass
+
+**What changed:** `design/prototype/Lumi-Island.html` (CSS), new `js/ux2.js`.
+- **Bottom dock stays one row on phones.** Before, the "Use here" button (and the Frost King button) made the dock wrap to two rows, which shrank the 3D stage and made the picture jump every time. Now those two float just above the dock as bigger buttons (bottom right and bottom left), and the stage height never changes.
+- **"Frozen Village" shows as "Village"** on narrow screens, where it used to be cut off ("Frozen Vi...").
+- **Dock buttons** are at least 44 px tall.
+- **Top-right column** is tidier: the Explore and Feelings buttons are the same width and height (38 px), lined up under the map, instead of two different-sized pills.
+- **Notch-safe:** top items now leave room for the phone's top safe area.
+- **Music World:** when the "Try this" line is showing, the older grey hint under the songs is hidden, so the panel is shorter.
+**How tested:** phone size: dock one row at 64 px with the stage unchanged at 748 px when "Use here" is forced on; "Use here" sits above the dock at the bottom right; chips and map align; Music World panel and walk pad do not overlap the dock or the chips. Build rebuilt.
+**Not tested:** real phone (notch spacing), landscape phone with the floating buttons, the Frost King floating button.
+
+## U2: Menu closes with a Close button and an x (no more "Resume")
+
+**Problem (from the user):** "Resume" in the Menu was confusing.
+**What changed:** `Lumi-Island.html`, `js/ux2.js` (v3).
+- The "Resume" button is now **Close** and sits at the bottom of the Menu; there is also an **x** in the top-right corner of the Menu panel.
+- The Menu also closes by tapping outside the panel, or Escape (as before).
+- While the Menu is open the map, Explore and Feelings buttons are hidden so nothing sits on top of the x.
+(The Tour's own Pause / Resume button is a different thing and is unchanged.)
+**How tested:** phone size: the x, the Close button and a tap on the dark backdrop each close the menu; tapping inside the panel keeps it open; the corner buttons hide while it is open and come back after. Build rebuilt.
+**Not tested:** real phone.
+
+## U3: Close controls checked on every panel
+
+**What I checked (phone size):** Menu (fixed in U2), Help (had a Close button only), Collection and its sections (each has a Close button), Tour (intro has "Not now", running tour has Exit), Santa's Workshop (Close), Explore, Feelings, Librarian (each has Close), photo booth (Close).
+**What changed:** `js/ux2.js` (v4), `Lumi-Island.html` (CSS).
+- Help, Explore, Feelings, Librarian, Santa's Workshop and the photo booth now also have the same round **x in the top-right corner** as the Menu (it presses that panel's own Close button, so nothing else changes).
+- **Help also closes by tapping outside it.** Explore, Feelings and the Librarian already did; the Workshop (a mini-game) and photo booth deliberately do not, so a stray tap cannot lose progress.
+- While any panel is open, the map, Explore and Feelings buttons are hidden so they never sit on top of a panel.
+**How tested:** phone size: the x is present on all six and closes Help, Explore and Feelings; Help closes from the backdrop; the corner buttons hide and return. Build rebuilt.
+**Not tested:** the x on the Workshop and photo booth by tapping (they exist; checked by script), real phone.
+**Left alone:** the Tour's own Pause / Resume, Next, Back and Exit buttons.
+
+## U4: Phone held sideways (landscape) check, and two real bugs fixed
+
+**What I checked (812 x 375):** home island (dock, map, Explore and Feelings buttons), Menu, Feelings, Help.
+**Bugs found and fixed** (`Lumi-Island.html`, `js/ux2.js` v5):
+- **The Menu was taller than the screen** when the phone is sideways (561 px in a 375 px view), so its top half, including the x, Sound and Music, was cut off and could not be reached. The Menu now fits the screen and scrolls inside itself when it needs to.
+- **The corner x scrolled away** with the content in the long panels (Feelings, Help, Explore, Menu), so after scrolling there was no x to tap. The x now stays pinned at the top of each panel while the content scrolls.
+**How tested:** landscape: the Menu is 279 px tall and fits, its x does not move when the menu scrolls, the Close button can be scrolled into view; the Feelings and Help x stay at the top after scrolling the panel; each closes its panel. Portrait Menu looks the same as before. Build rebuilt.
+**Not tested:** real phone, Workshop and photo booth sideways (the photo booth keeps its fixed x).
+**Seen, not changed:** in landscape the island is small because the dock takes about 60 px of 375; acceptable.
+
+## B3: Lost bookmarks in the Book World
+
+**What changed:** `design/prototype/js/books2.js` (v2), `js/discover.js` (v7).
+- **Six lost bookmarks** (coloured ribbons with a small pulsing glint) are hidden around the library island: by the rug, near the desk, out on the rim. Walk over one, or tap it, to pick it up: sparkles, an excited face, a note ("Found a lost bookmark! 2/6") and 1 stardust each; all six pay 5 more and the librarian cheers.
+- Hazel the librarian mentions how many she has lost when you open her dialog; the **library card** now counts them (card is now out of 28 stamps) and shows "Lost bookmarks found n/6".
+- Explore checklist gains **Find 3 lost bookmarks** (19 main lines now). Found bookmarks are saved and stay gone on later visits.
+**How tested:** phone size: picked up bookmarks by script and by walking, count and stardust right (6/6, no double pay, picking one twice does nothing), after reloading the page only the unfound ones were still visible, library card showed 6/6 and 11/28 stamps, checklist ticked.
+**Not tested:** finding them by eye on a real phone (the glints are small); tapping a ribbon by finger.
+
+## A1: Your own Lumi (avatar)
+
+**Request:** when people enter they should have their own Lumi avatar, and later interact with other people. Decision with the user: **avatar first**; shared rooms (seeing and interacting with other visitors) is a later step that needs a realtime service the user sets up (Supabase Realtime or PartyKit), preset emotes only, no free chat, no accounts. Not built yet.
+**What changed:** new `design/prototype/js/avatar.js`; `Lumi-Island.html` (script, sheet styles, avatar sheet), `js/ux2.js` (v6, the sheet gets the same corner x), `js/discover.js` (v8).
+- **"Make your Lumi" sheet** slides up from the bottom (Lumi stays visible above it, the camera shifts up like the other panels): a **name** (up to 12 characters, letters, numbers and a few marks only), **8 body colours** and **9 accessories** (none, cat ears, bunny ears, bear ears, flower, sprout, unicorn horn, halo, headphones), a **Surprise me** button and **Done**. Lumi changes live as you pick, and says hello by name when you finish.
+- **Saved on the phone only** (nothing is sent anywhere). It first appears once the Welcome card has been answered and things are calm; **Menu > My Lumi** re-opens it any time; it closes with Done, the x, Escape or a tap outside.
+- The colour sits under the wardrobe's body outfits (Frosty, Gingerbread...) and the focus colours. The accessory steps aside while a wardrobe hat, a Book World costume or the concert headphones are on, and returns afterwards.
+- Name, colour and accessory are kept together (`AV`) ready for a shared-rooms version.
+- Explore checklist gains **Make your own Lumi** (20 main lines now).
+**How tested:** phone size, fresh save: the Welcome card showed first and the sheet did not appear on top of it; after "Explore on my own" it slid up about 6 s later; picking pink + bunny ears changed Lumi live above the sheet; the name box strips unsafe characters ("Ada<script>" became "Adascript"); Done saved it; after a reload the pink bunny Lumi and name were back and the sheet did not reappear; Menu > My Lumi opened it and closed the menu; the x closed it; the accessory hid in Music World and came back after. Cat ears, flower and headphones checked close up (cat ears and flower were small, so I made them bigger). Build rebuilt.
+**Not tested:** the sheet with the on-screen keyboard open on a real phone (it may cover the buttons until the keyboard closes); how Lumi's name will appear to other visitors (no shared rooms yet).
+
+## P0: Plan for shared rooms (no code)
+
+Wrote `design/multiplayer-plan.md`: what visitors would see, a small message design (ids only, no free text), rooms of up to 8 per world, a recommendation to start with Supabase Realtime (free plan 200 connections, 100 messages/second, 2 million messages a month; roughly 80 person-hours a month at this design) with Cloudflare Durable Objects as the cheaper-at-scale alternative, privacy and child-safety decisions, build phases S0 to S4 and the five questions the owner must answer. Nothing is set up or published; creating the service project is the owner's step.
+
+## S0: Robot visitors (shared rooms, local test only)
+
+**Request:** start the shared-rooms plan with robot visitors, to test drawing, smoothing and interactions with no real service.
+**What changed:** new `design/prototype/js/rooms.js`; `Lumi-Island.html` (script tag, visitor sheet styles), `js/ux2.js` (v7, the visitor sheet gets the corner x).
+- **One message format** (join, leave, move, act) with ids and numbers only, never text, and **one transport object** (`send`, `close`, incoming `srRecv`), so the real service can replace the robots later without touching the rest.
+- **Every incoming message is checked** before use: id shape, name/colour/accessory indices in range, positions clamped inside the dance floor and kept off the stage, per-sender rate limit, at most 8 visitors.
+- **Visitors** are cheap blob Lumis in their own colour and accessory, with a name tag (generated nickname like "Sunny Pip"), smoothed between updates, with walk hops, dance bounce, waving and short speech bubbles. Reduced motion removes the bobbing.
+- **Robots** (5 by default, up to 8) walk about, dance, wave, make faces, say preset phrases, leave and rejoin, and answer your wave, high-five and dance.
+- **Tap a visitor** for a sheet: Wave, High-five, Dance together, six preset phrases, Mute, Close. A completed high-five pays 1 stardust once.
+- **Off for everyone by default.** It runs only with `?robots=5` on the address, or `roomsDebug.start(n)`. The public build shows no fake people.
+**How tested:** phone size with `?robots=5`: five visitors joined in Music World, the sheet opened and fitted above the dock, a high-five walked a robot over, burst stars and paid 1 stardust once; bad messages (empty, out-of-range indices, text where a number belongs, a bad id, an unknown type) were all rejected and a far-off position was pulled back inside the floor; leaving Music World removed every visitor; without `?robots` nothing appears. No console errors.
+**Not tested:** frame rate with 8 visitors on a real phone; a real network (S1).
+
+## F3: Look-around buttons in Music World
+
+**Request:** the Look around buttons (Wide, Close-up, From above, Left side, Right side) did nothing in Music World.
+**What changed:** `js/feelings.js` (v3). In Music World the buttons now drive the concert camera: Close-up uses the concert close view, the others use the wide view with a raised, left or right angle. On the islands they behave as before.
+**How tested:** in Music World each button moved the camera to the expected angle and the "View:" label showed. Not tested on a real phone.
+
+## V6: Spinning camera in the dance circle
+
+**Request:** the screen was spiralling in Music World (Dance, Circle and the Close-up view all on).
+**Cause:** Close-up aims between Lumi and the nearest crowd member; in the dance circle everyone orbits, so the camera angle kept turning with them.
+**What changed:** `js/musicworld.js` (v17): with Circle on, Close-up holds a steady angle on Lumi instead.
+**How tested:** Circle plus Close-up: camera angle stayed at 0.5 for 8 seconds. Not tested on a real phone.
+
+## F4: Feelings sheet no longer covers Lumi
+
+**Request:** the Feelings panel covered Lumi, so you could not see the face when you tapped a feeling.
+**What changed:** `Lumi-Island.html` (panel styles), `js/feelings.js` (v4). Feelings is now a bottom sheet (up to 46% of the screen, lighter backdrop) and the camera lifts Lumi above it while it is open, like the avatar sheet.
+**How tested:** in Music World the sheet opened at the bottom, Lumi stayed visible above it and the Wink face was applied. Not tested on a real phone.
+
+## S1: Real shared room connection (built, waiting for Supabase keys)
+
+**Request:** next phase of shared rooms. Decisions so far: Supabase, generated nicknames, Music World first.
+**What changed:** new `design/prototype/js/rooms-config.js` (empty settings file), `js/rooms.js` (v2), `Lumi-Island.html` (script tags).
+- **Supabase Realtime connection** written directly over a WebSocket (no extra library, nothing downloaded from a third party): joins one room channel and sends and receives the same small messages the robots use. Every incoming message still goes through the same checks.
+- **Late joiners:** when someone new appears, everyone already there announces themselves and their position, so people see each other straight away. A quiet position message goes out every 8 seconds and anyone silent for 25 seconds is dropped, so a closed phone does not leave a ghost.
+- **Opt-in:** a new **Others: off/on** button in the Music World panel, shown only once the settings file is filled in. Turning it on says what is shared (nickname, colour, position; nothing saved).
+- **Solo fallback:** if the service is unreachable or the room closes, the visitors disappear, a note says "playing solo" and everything else keeps working.
+- **Settings file** `rooms-config.js` holds only the public URL and publishable key. Empty today, so the public site behaves exactly as before.
+**How tested (no real service yet):** with a small local stand-in server that speaks the same Realtime messages, two tabs saw each other join; one tab's walk (moved 3 steps), dance, feeling and phrase appeared in the other; leaving removed the person from the other tab; a wrong address fell back to solo with the note. Robots still work.
+**Not tested:** the real Supabase service (key format, project settings, limits), a real phone, many people at once.
+**Needs from the owner:** create the Supabase project and send the Project URL and publishable key; then I fill in `rooms-config.js`, test against it and rebuild.
+
+## V7: Screen glitch when the Feelings sheet opens
+
+**Request:** the screen glitches when the Feelings sheet opens.
+**Cause:** two things were moving the camera at once. In Music World (and Book World) the lower panel tells the camera how far to lift Lumi, four times a second. The new Feelings sheet (and the My Lumi and visitor sheets) did the same with a different number. The two kept overwriting each other (76 then 116, over and over), so the picture jumped up and down.
+**What changed:** `js/musicworld.js` (v18) and `js/books.js` (v4): while one of those sheets is open, the world panel stops setting the camera lift. The sheet owns it until it closes, then the panel takes over again.
+**How tested:** phone size, Music World, Feelings open: the lift stayed at one steady value for 4 seconds (before the fix it flipped between two values every few frames), and returned to the normal value after closing. Book World uses the same one-line change but was not opened in the test.
+
+## U5: Walk pad no longer covers Explore and Feelings in Music World
+
+**Request:** the direction keys (walk pad) caused problems on screen in Music World.
+**Cause:** the walk pad sits at the right above the panel, and on shorter screens it landed on top of the Explore and Feelings buttons, which also live at the right edge.
+**What changed:** `Lumi-Island.html` only. In Music World Explore and Feelings move to the left, under the score chips. On short landscape screens there is no room beside the panel, so they hide while the panel is open and come back when you tap Hide.
+**How tested:** normal and landscape sizes in Music World: no overlap with the walk pad; in landscape the buttons were hidden with the panel open and returned after Hide. Not tested on a real phone.
+
+## D1: More dance moves and reactions to the music
+
+**Request:** the characters need a variety of reactions to the music and different dance moves.
+**What changed:** new `design/prototype/js/dancemoves.js`; `js/rooms.js` (v3, visitors use the same moves); `Lumi-Island.html` (script tag).
+- **Ten extra moves** on top of each dancer's own style: shuffle, twirl, headbang, disco point, wiggle, clap, slide, kick, flex and cheer. Each dancer switches move every 8 beats and no two are on the same one, so the floor keeps changing; changes blend smoothly.
+- **Everyone together:** every 4th phrase, the whole crowd does the same jump with hands up.
+- **Reactions:** small hearts, stars and sparkles float up from dancers now and then on the bars; when you change song they all hop and cheer one after another; with real music playing, hard hits make some of them react.
+- **Friends clap along** when Lumi dances close to them. The dance circle and reduced motion are left as they were.
+- **Robot and real visitors** dance with the same moves (each person gets their own sequence).
+**How tested:** over 20 seconds in Music World all ten moves plus the clap and the group cheer showed up on different dancers, the reaction hearts and stars appeared, positions stayed valid and there were no new console errors. Visitors' dances ran with 4 robots. Not tested: frame rate on a real phone, and how each move reads close up on the small screen.
+
+## S2: Shared rooms switched on (Supabase project connected)
+
+**Request:** set up Supabase with the owner's own account and connect it.
+**What was done:** the Supabase connector was moved from the company account to the owner's own organization. A new project **lumi-island** (region eu-west-1, free plan, $0/month) was created there; the existing `aws-quiz` project was not touched. No tables or database changes are needed: only Realtime Broadcast is used.
+**What changed:** `design/prototype/js/rooms-config.js` now holds the project's public URL and publishable key (public by design; the secret keys are never used).
+**How tested:** a script with two clients joined a room on the real service and a message from one reached the other. In the game, two tabs with **Others: on** saw each other in Music World ("1 here" in the header), the dance state arrived, and leaving removed the visitor. Nothing was stored.
+**Not tested:** a real phone, more than two people, long sessions, free-plan limits under load.
+**Notes:** anyone with the site can join the room (that is the design), so every incoming message is checked by the game before use. Opt-in is per person through **Others: on**. Remember to add the short privacy note before sharing widely.
+
+## P1: Things to do together in the shared room
+
+**Request:** the shared room was not exciting. Chosen: group dance challenges, conga line and dance circle, group photo and song vote, shared star showers and goals (all four).
+**What changed:** new `design/prototype/js/party.js`; `js/rooms.js` (v4: a small extension point for new message types and robot behaviour); `Lumi-Island.html` (script, banner and button styles). All of it appears only when someone else is in the room (friends or robots).
+- **Dance challenge:** a new **Challenge** button. One person calls a move, everyone taps **Copy!** on a banner above the panel, friends visibly do the move, and the room combo grows with fireworks and cheers (5 rounds, nobody can fail; low turnout just resets the combo kindly). Stardust at combo 3 and 6.
+- **Conga:** a **Conga** button starts a line; tap a friend's Lumi and choose **Join conga** to follow behind them (it snakes around as they walk; pressing a walk key leaves). Stardust for lines of 3 and 5. **Circle:** friends who turn Circle on form an outer ring around the crowd's ring.
+- **Group photo and vote:** with friends in the room, **Photo** frames the whole floor and captions it "Lumi × 3 friends". Tapping a song becomes a **vote** (counts show on the song buttons); when more than half of the room agrees, everyone's song switches.
+- **Star showers:** every so often, at the same moment for everyone (a shared clock), stars fall; walk into them to catch them. A room goal (a few stars, grows with the room size) sets off a light show for all, with a little stardust, a few times per visit.
+- **New messages** (challenge, copy, conga, vote, star) go through the same checks as the rest; unknown ones are dropped.
+- **Robots** join in: they copy challenges, vote, join your conga, run after the stars, and sometimes start a challenge or conga themselves, so a lone tester sees the invitations.
+**Bug found while testing:** the first version forgot to label its messages, so every one was rejected; fixed and re-tested.
+**How tested (robots, phone size):** a challenge with 5 of 5 copying gave combo x1 with fireworks; a conga of 4 robots followed in a chain, the button counted 5 and stardust was paid once; a song vote switched the song; a star shower spawned and robots caught stars with the banner counting; the group photo used the wide view with the "friends" caption. **Not tested:** two real phones, clock differences between phones for the star showers, frame rate with 8 people, the shared circle ring with real friends.
+
+## W0: Sky Boat and World Map
+
+**Request:** add four new worlds (dock island, stilt village, two little planets) with careful navigation. Chosen: start with the World Map and Dockside Cove, in Lumi's soft pastel clay style. The plan is in `design/worlds-plan.md` (original designs, not copies of the pictures).
+**What changed:** new `design/prototype/js/worlds.js`; `js/ux2.js` (the map sheet closes like the other sheets); `Lumi-Island.html` (script and sheet styles).
+- **Sky Boat:** a little sailboat with a balloon on the home island (it rocks gently; still with reduced motion). Tap it and Lumi walks over and the **World Map** sheet opens.
+- **World Map:** a card per world (Music, Book, Dockside Cove, plus greyed "Soon" cards for Stilt Village, Little Planet and Pond Planet), a "visited" mark saved in the game, and a **Go** button that takes you straight there, even from inside another world (it leaves the current world first). Close with the button, outside tap or Escape.
+- **Worlds** button added to the Music World, Book World and Cove panels, and **World Map** to the Menu. Two new Explore lines.
+**How tested:** map opened with six cards; Go from the island to the cove worked, then Worlds to Music World from inside the cove worked, and both were ticked as visited. Not tested: tapping the boat on a real phone, landscape, screen readers.
+
+## W1: Dockside Cove
+
+**What changed:** new `design/prototype/js/cove.js`; `js/festival.js` (ground check knows the cove); `Lumi-Island.html` (script, panel and pad styles).
+- A round sand islet with a campfire, a snack stall, a "Today's catch" board, hammock, umbrella, palms, lanterns, a flamingo float, three wooden piers with moored boats and a ferry, distant islets and a sailboat. Soft teal water with gentle shallows.
+- **Walking:** Lumi walks only on sand and planks; tapping a far spot makes her follow the planks (including between piers). Pad and arrow keys work; the pad sits at the right above the panel.
+- **Fishing = Focus:** stand at a pier end and pick 30 s (try), 5, 15 or 25 minutes. A bite is always caught; eight kinds of fish are collectable and counted on the board; stardust on first catches. **Stop fishing** any time.
+- **Boats:** tap a boat to be rowed to the next mooring. The campfire button warms Lumi up. The lanterns glow more as your catch grows.
+**How tested:** entered from the Sky Boat map; Lumi walked down a pier by herself to fish, a fish was caught and saved, the boat ride ran and Leave brought her home. The browser pane in my test setup ran at only a few frames a second (home island too, measured on the GPU/render side at about 6 ms, so not a regression), so the 60 fps goal was NOT measured on a real device. Not tested: real phone, landscape, reduced motion, shared-room walking on the piers (comes in W5).
+
+## W2: Little Planet
+
+**Request:** build the cartoon-globe world (second of the four new worlds).
+**What changed:** new `design/prototype/js/planet.js`; `js/worlds.js` (the map card is live, Explore lines added); `js/festival.js` (tap ground check knows the planet); `Lumi-Island.html` (script and panel/pad styles).
+- **The planet:** a small green ball (soft patches, white poles) with a winding cream road, a tiny town of five pastel houses, a red barn, two windmills that turn, four cows, 24 flowers in four colours, about 56 trees and a yellow toy bus that drives round the road by itself.
+- **How walking works (the navigation mechanic):** Lumi stays at the top and the planet turns underneath her, so "up" is always away from the planet's middle and the camera, pad, arrow keys, taps and hops all behave exactly as in the other worlds. Houses, barn, mills and trees gently push back instead of blocking. Walking all the way round takes about 15 seconds.
+- **Things to do:** walk over flowers to pick them (a tick per colour, a bonus for all 24); **Wave at the bus**; **Visit the cows** (hearts); **Outfits at the barn** opens the outfit sheet; **Globe view** zooms out and slowly turns the planet; the buttons walk Lumi there by herself (any key or tap cancels).
+- **Weather (the "Around you" idea):** rain over one patch (Lumi opens an umbrella, raindrops fall) and snow near the two poles; a short message when it changes. Reduced motion keeps the bus, mills, cows, spin and weather still.
+**How tested (browser, phone-ish size):** entered from the World Map; held forward and Lumi went round the planet picking flowers; barn, bus and cow buttons walked there and finished (outfit sheet opened, bus and cows paid once); rain, snow and the umbrella appeared; Globe view worked; Leave returned to the island. The test pane was throttled, so I stepped the game by hand; this also exposed a bug (walking sent Lumi towards the island edge), which is fixed. Not tested: real phone, 60 fps, landscape, reduced motion, tap-to-walk by finger, shared-room walking (W5).
+
+## W3: Stilt Village
+
+**Request:** build the water-village world (third of the four new worlds).
+**What changed:** new `design/prototype/js/stilt.js`; `js/worlds.js` (map card live, two Explore lines); `js/festival.js` (tap ground check); `js/ux2.js` (house card closes like other sheets); `js/planet.js` (a first-frame error guard found while testing); `Lumi-Island.html` (script, panel, pad and card styles).
+- **The village:** five stilt houses on round platforms over bright water, joined by a spider's web of walkways: a hub with a swaying crane, five plank spokes and a ring of lighter rope bridges between neighbours. Lanterns on every walkway, boats tied under the houses, crates and ripples. Warm teal sky tint.
+- **Navigation mechanic:** Lumi walks only on platforms and planks. Tapping anywhere follows the web: a tiny shortest-path search over six junctions (hub plus the five doors) picks the way, so she crosses a rope bridge or goes back through the hub as needed. The panel has one chip per house that walks her to its door (a "map" of the village), and tapping a house does the same.
+- **Each house is one feature of the real Lumi app** (text taken from Lumi's own guides): Post Office = reminders (a 15-second demo reminder), Harbour Office = the command bar with the real shortcut Win+Alt+Space (a typing demo), Music Cafe = music (a button to the Music World), Workshop = coding agents (three roof lamps light as a pretend agent thinks, reads, edits), Lighthouse = your PC at a glance (a lens card with example numbers, a turning beam).
+- **To do:** deliver three parcels (pick up at a door, follow the arrow), and light the 10 lanterns by walking close to them. First visits to each house and each delivery pay a little stardust once.
+**How tested (browser):** entered from the map; chips walked Lumi across spokes and ring bridges to three different houses and the cards opened; a parcel was picked up and delivered; lanterns lit as she passed; the command-bar demo typed and showed results; the agent demo ran; no new errors. Not tested: real phone, 60 fps (the pane was throttled, so the game was stepped by hand), landscape, reduced motion, boats you can ride, shared-room walking (W5).
+
+## W4: Pond Planet
+
+**Request:** build the quiet low-poly planet (last of the four new worlds).
+**What changed:** new `design/prototype/js/pond.js`; `js/worlds.js` (map card live, two Explore lines); `js/festival.js` (tap ground check); `Lumi-Island.html` (script, panel, pad and bond-meter styles).
+- **The planet:** a smaller ball in a faceted low-poly look: a wooden cabin with a glowing window at night, a round lily-pad pond with a line of stepping stones across it, a fenced pen with three sheep, about 70 pine trees all the way round (some hang underneath) and six rocks floating above the ground. Lilac-blue calm sky.
+- **Navigation mechanic:** same "Lumi stays on top, the planet turns underneath her" walking as the Little Planet (pad, taps, hops, camera unchanged). New here: the **pond** gently pushes Lumi back like a soft wall, except on the **stepping stones**, which she can walk across; the fence and cabin push back softly too. **Globe view** zooms out and slowly turns the planet.
+- **Friendship and play (the Lumi feature):** a **bond meter** in the panel that only ever grows. **Sit by the pond** (walks to the shore; standing still near the water slowly fills the bond with little hearts), **Feed the sheep** (walks to one, hearts), **Play with Lumi** (squish and giggle, the real petting animation), **Visit the cabin**. At 100% a "Best friends!" card and a one-time stardust bonus. Nothing ever goes down.
+**How tested (browser):** entered from the map; Sit by the pond walked to the shore and the bond rose; Lumi crossed the pond along the stones to the far shore; Feed the sheep and Visit the cabin walked there and finished; Play squished and gave bond; Leave returned to the island. Not tested: reaching 100%, real phone, 60 fps, landscape, reduced motion, shared-room walking (W5). Floating rocks are decoration only (hopping onto them was left out to keep it simple).
+
+## S1 (Lumi World review): every world names its Lumi feature
+
+**Request:** after a by-hand review of the worlds (the `/ccgs` skills were not available), the shortlist starts with telling players which real Lumi feature each world shows and what to do first.
+**What changed:** `design/prototype/js/worlds.js` (v5) and one style rule in `Lumi-Island.html`. No other files.
+- **World Map cards** now have a "Teaches: …" line (Music, a quiet story break for Book World, Focus sessions, command bar and friends, weather and looks, playing together).
+- **Panels** of Music World, Dockside Cove, Stilt Village, Little Planet and Pond Planet get a short "In the real Lumi app: …" strip under the title. The text follows Lumi's own guides (focus lengths, music, play gestures, weather, looks). Book World has no strip because it is an island extra, not a Lumi feature.
+- **Arrival line:** about 2 seconds after entering a world a short "do this first" message appears (for example "Walk to a pier end and tap Fish: try 30 s").
+**How tested (browser):** the map shows six "Teaches" lines; five panels carry the strip; entering the cove showed the arrival line; no new console errors. Not tested: phone width, the other worlds' arrival lines, reduced motion. Note: the cove strip describes the amber, quiet focus look that the cove itself does not show yet (that is S2). Nothing committed.
+
+## S2 (Lumi World review): Dockside Cove shows Focus
+
+**Request:** make the cove teach the real Focus feature, not just run a timer.
+**What changed:** `design/prototype/js/cove.js` (v3), one condition in `js/stage2.js` (now v1 in the page) and the version numbers in `Lumi-Island.html`.
+- While fishing, **Lumi turns amber** (the colour she uses in a real focus session) and goes back to her normal peach when fishing ends or stops.
+- The panel title becomes a **countdown** ("Focus time · 4:32") that ticks every second, and the hint says Lumi turns amber and keeps quiet "like in a real focus session". The panel strip from S1 still lists the real lengths (15, 25, 45, 60).
+- It does not start the home island's real focus mode, so nothing else locks while fishing.
+**How tested (browser):** a 30-second try showed the countdown (title "Focus time · 0:12", then back to "Dockside Cove · 4/8 fish"), Lumi's body colour went to amber while fishing and returned to peach, no console errors. Not tested: the 5/15/25-minute sessions in real time, phone width. Nothing committed.
+
+## S3 (Lumi World review): Stilt Village recap
+
+**Request:** turn the five house demos into one takeaway the player can use in the real Lumi.
+**What changed:** `design/prototype/js/stilt.js` (v4) and a few style rules in `Lumi-Island.html`.
+- When the fifth house has been visited and its card is closed, a **"You have seen it all"** card opens once. It says "Press Win+Alt+Space from anywhere on your PC, then type one of these" and lists the five features with real phrases from Lumi's own guides: `remind 20m stretch`, the command bar (`focus 45`, `note call mum`), music (`next`, ask what is playing), coding agents (`claude fix the login bug`) and the island ("click the island"). A little sparkle burst and one-time +3 stardust.
+- The Lighthouse "example numbers" label from W3 stays (it is already clearly marked as an example).
+**How tested (browser):** with four houses already visited, opening and closing the fifth showed the recap with five rows, saved so it shows only once, no console errors (the recap uses the same sheet as the house cards, so it closes with Close or Escape). Not tested: opening the recap from a fresh save by visiting all five houses by walking, phone width. Nothing committed.
+
+## S4 (Lumi World review): Little Planet teaches "Around you"
+
+**Request:** make the weather and outfit parts of the Little Planet point at the real Lumi features.
+**What changed:** `design/prototype/js/planet.js` (v7) and its version number in `Lumi-Island.html`. Text only, no new objects.
+- **Rain zone:** the first time you walk into it the message says "Rain zone! In the real app, Lumi can show your local weather" (later visits keep the short "It starts to rain. Lumi opens an umbrella"). The panel hint names the zone too.
+- **Snow zone:** the first time, "Snow zone! Lumi also has seasonal looks in the real app" (then the short line). The panel hint explains it.
+- **Barn:** arriving says the barn is where Lumi picks a look and that the real app also has seasonal looks (a rain-specific line if it is raining there).
+- Honest note: the barn's outfit sheet only has colours and accessories (ears, flower, halo...), nothing weather-specific, so I did not make it auto-pick a "rain outfit". The weather link is by wording.
+**How tested (browser):** with the first-time flags reset, jumping to the rain zone and the snow zone showed the new messages and hints; no console errors. Not tested: the barn message in rain, phone width. Nothing committed.
+
+## S5 (Lumi World review): World Map "what you've learned"
+
+**Request:** make the Sky Boat map show which real Lumi features the player has actually tried.
+**What changed:** `design/prototype/js/worlds.js` (v6) and a style rule in `Lumi-Island.html`.
+- Each world card shows **"✓ Tried"** once its feature was done, or **"To try: …"** with one concrete action until then: Music = visit the concert; Cove (Focus) = catch a fish, for example with the 30-second fishing; Stilt Village = visit all five houses (with an "x/5 houses" count); Little Planet = walk into the rain or snow zone; Pond Planet = try Play with Lumi. Book World has none (it is an island extra).
+- The map's top line now reads, for example, "Features tried: 2 of 5. Still to try: Music, Weather and looks." and "You have tried them all!" when done.
+**How tested (browser):** with a save where everything was done, all five cards showed the tick and the summary said all tried; with the progress flags cleared in memory, the cards showed the "To try" lines, the 2/5 house count and the "Still to try" list; no console errors. Not tested: phone width, a fresh save played through by hand. Nothing committed.
+
+## S6 (Lumi World review): early Sky Boat hint
+
+**Request:** make sure a new player learns in the first minute that the Sky Boat opens the other worlds.
+**What changed:** `design/prototype/js/worlds.js` (v7). It adds one entry to the existing first-minute hint list (placed right after the Frozen Village hint): after the player has walked around and about 50 seconds have passed, on the home island and with the map closed, one hint appears once: "See the little Sky Boat with the balloon? Tap it (Click on desktop) to open the World Map and visit new worlds." It uses the same hint box, timing and "shown once" saving as the other hints.
+**How tested (browser):** with the other hints marked seen and the walking/time conditions set, the hint appeared with the right text and no console errors. Not tested: it appearing naturally in a fresh first minute, phone wording ("Tap" is chosen on touch devices by the existing check). Nothing committed.
+
+## Lumi World review: summary of S1 to S6
+Method: the `/ccgs` skills were not available here, so each review step was done by hand. Files changed (all uncommitted): `design/prototype/js/worlds.js`, `cove.js`, `stage2.js`, `stilt.js`, `planet.js`, `Lumi-Island.html`, `PHASES.md`. `lumi/*.py` and the settings UI were not touched.
+
+## P1 fixes (Frozen Village audit): buttons, labels, King hint, ice glide
+Method: the `/ccgs` skills were not used for these fixes; the audit and fixes were done by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/`):**
+- **HUD overlap:** at about 800x537 the Explore and Feelings chips covered the Cool and Dash buttons. When the ability grid is showing, both chips now sit on the left under the title card (CSS in `Lumi-Island.html`).
+- **"Use here" says what it will do:** festival targets now carry a name (`nm`), so the button reads "Relight the window", "Pick up the present", "Catch the ornament", "Say hi to the wisp" or "Open Santa's Workshop". It stays "Use here" when nothing named is close (`festival.js` v9, `workshop.js` v2, `guide.js` v7). Travelling away from the village now also closes the Workshop panel.
+- **Frost King idle hint:** new `js/kinghint.js`. After 10 seconds with no progress the current step is said again with more help (every 14 seconds after that). It never costs anything.
+- **Soft ice glide:** new `js/icefx.js`. When a hop lands on the frozen pond Lumi slides a little further and slows to a stop, with a few sparkles. It stops at the pond edge or any solid, and is off with reduced motion.
+
+**Not done here:** the village is still small (about 4.4 units); that is Part 3 (world scale).
+
+**How tested (built-in browser, test pane at about 3 fps):** at 801x537 no HUD buttons overlap (checked all pairs); the button label changed to "Relight the window" near a dim window and "Open Santa's Workshop" near the workshop; the Workshop panel closed when travelling; in the King fight the idle hint appeared at 10 s; a hop onto the pond slid about 0.3 units further and stopped. No new console errors (the only entries are the old `_ds` stylesheet 404 and a stale crash from an older page load).
+
+**Not tested:** real phone, 60 fps, reduced motion, King phases 2 and 3.
+
+## C1 (Lumi World cast, item 1): Pip the courier and a simple memory
+Method: built by hand from `design/worlds-cast.md` (the ccgs skills were not used). Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/`):**
+- New `js/cast.js`. Pip is a small orange frog built with the existing `mwChar`, holding a parcel. He stands in two of his three worlds each day (Home by the Sky Boat, Dockside Cove on the first pier, Stilt Village near the hub), turns toward Lumi when she is within 5 units, and bobs gently (still with reduced motion, and still during Focus or a boss fight).
+- Tapping him, or pressing "Say hi to Pip", walks Lumi up and shows a speech bubble for 5 seconds. Lines teach each world's feature: the World Map at Home, Focus at the cove, the five houses at Stilt Village.
+- Memory: `SV.npc` records who Lumi has met, how many times she has talked in each world, and where she last met each character. Lines: first meeting introduces him; later talks rotate; if Lumi last talked to him in another world he says so; every fourth talk he nudges toward a world Lumi has not visited. Saved values are validated on load.
+- The "Use here" button now names the nearest target only if that target has a name; the Sky Boat is now "Open the World Map" (`guide.js` v8, `worlds.js` v8). This fixed a bug where the button said "Say hi to Pip" while the boat was actually nearer.
+
+**Not done:** Pond Planet (it is a sphere, so placing a character needs separate work). Pip's other lines for Pond come with item 2.
+
+**How tested (built-in browser, test pane):** Pip appeared and talked at Home, Dockside Cove and Stilt Village; the bubble followed him; the memory object saved and the lines rotated (introduction, teaching line, rotating lines, a "Book World" nudge); a placement check showed all three spots are on walkable ground. No new console errors.
+
+**Not tested:** real phone, reduced motion, Pip's day rotation across real days, and how his bubble looks on a narrow portrait screen.
+
+## C1 (Lumi World cast, item 2): Old Bram, Mira and Rook
+Method: built by hand from `design/worlds-cast.md`. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/js/cast.js` v3):**
+- Three more recurring characters, each with a look, a prop, a greeting and 2 to 3 lines per world, the first of which teaches something: **Old Bram** (brown bear with a lantern; Frozen Village: light up dim windows, Stilt Village: reminders), **Mira** (lilac cat with a backpack; Home: the World Map, Frozen Village: seasonal looks, Book World: stories), **Rook** (navy penguin; Dockside Cove: Focus keeps Lumi quiet, Frozen Village: a friendly race).
+- A character with three worlds shows in two of them each day; Bram and Rook (two worlds) always show.
+- Placement is checked against walkable ground and the existing obstacles (the cove spot is computed from the pier). Mira in the village was moved off the workshop.
+- All cast members hide during the Frost King cinematic and fight.
+
+**Not done:** Little Planet and Pond Planet (spheres, so placing a character needs separate work); Mira's planet weather line and Bram's pond line wait for that.
+
+**How tested (built-in browser, test pane):** a placement check for all 10 spots (all walkable, none overlapping an obstacle by more than a hair); in the Frozen Village Bram, Mira and Rook all appeared, the button read "Say hi to Rook", and each gave an introduction plus a teaching line; in Book World Mira talked from a tap target; memory saved for all four characters. No new console errors.
+
+**Not tested:** Rook at the cove and Mira at Home on screen (placement only), real phone, reduced motion. In Book World the "Use here" button stays hidden (existing behaviour), so Mira is reached by tapping her.
+
+## C1 (Lumi World cast, item 3): Neighbours row in the World Map
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/js/cast.js` v4):** the World Map now ends with a "Neighbours: N of 4 met" section under the world cards. Each cast member has a coloured initial, their name, a "met" tag once Lumi has talked to them, where Lumi last talked to them, and the worlds they are often in ("Not met yet. Often in: ..." before that). It redraws every time the map opens. Built with `textContent` only.
+
+**How tested (built-in browser):** the map showed all 6 world cards and 4 neighbours, with "met" tags and last-seen worlds; with the memory cleared it showed "Not met yet" for all four, then the memory was restored. No new console errors.
+
+**Not tested:** a real phone (the list makes the map scroll longer on a short screen), and the layout on a narrow portrait screen.
+
+## C1 (Lumi World cast, item 4): a bigger Frozen Village
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/`):**
+- `js/core.js` v2: the village layout scale `VS` goes from 1.6 to 2.2. Houses, presents, wisps, the pond, creature spawns and the disc itself are all laid out from `VS`, so the village is now about 5.5 units in radius and its walkable area went from 61 to about 109, while objects keep their size (so it feels roomier, not zoomed in).
+- `js/festival-init.js` v2: the village moves from x=21 to x=24, so the bridge from the home island stays a comfortable length.
+- `js/cast.js` v5: a small **Snow Lookout** (a snowy rise, a bench and a lamp) on the north-west edge, where Old Bram now keeps watch.
+
+**Cut:** the lantern path to the Workshop. The middle of the village is already busy (tree, pond, Workshop), so there was no clean line for it.
+
+**How tested (built-in browser, test pane):** the village disc measured 6 units to its edge and 109 in area; all 5 windows relit by auto-walking in about 20 seconds; the Workshop opened; the ice glide still works on the pond; the home to village and back trip lands Lumi on walkable ground; the Frost King cinematic and phase 1 start with the King behind the island and the cast hidden; forced phases 2 and 3 placed crystals and the King without errors; all cast members were still reachable. No new console errors.
+
+**Not tested:** the rest of the King fight (win), Santa's fight, ornaments and presents, the minimap and camera framing on a narrow phone, and real-phone frame rate.
+
+## C1 (Lumi World cast, item 5): calm pips above creatures
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**Note on the Part 2 finding:** creatures already had a calm ring on the ground that fills as they calm (I had not looked at it on screen when I wrote the audit). It is small and low contrast from the village camera, so pips are added above the creature rather than replacing it.
+
+**What changed (`design/prototype/js/pips.js` v2, new):** each creature shows one small dot per calm point it needs, floating above it. Filled dots are warm gold, empty ones are faint white. They appear on the first calm, pop slightly when a point is added, and fade two seconds after the last change. They hide when the creature settles. With reduced motion they do not pop. Cosmetic only; nothing depends on them.
+
+**How tested (built-in browser):** an Ember Wisp and a Frost Wisp were calmed step by step; the dots were created with the right count (4 and 5), the filled count tracked the calm value (3 of 5, and 3 of 4 before it settled), the group showed after a calm and hid after the creature settled, and a new calm showed it again. A zoomed screenshot showed the pips as a small gold smudge above the Frost Wisp. No new console errors.
+
+**Not tested:** how readable the pips are on a real phone, and with several creatures at once (they are small at the village camera distance).
+
+## W5: Shared rooms in Dockside Cove and Stilt Village (robots tested, real service not)
+Method: built by hand. Nothing committed. `lumi/*.py` and the settings UI were not touched.
+
+**What changed (`design/prototype/js/rooms.js` v6):**
+- The room code that only worked in Music World now runs from a small world table (`SRW`): each world has its own group, x offset, ground check and "spokes" (the lines visitors are placed on). Music World keeps its original behaviour. Cove and Stilt Village are new.
+- Visitors in the cove stand on the piers and in Stilt Village on the planks (incoming positions are moved toward the hub until they are on ground). Tapping a visitor, or "Use here" near one, opens the same sheet: wave, high-five, dance together (a little hop dance outside Music World), say a phrase, mute. The tap prompt reads "Say hi to <nickname>".
+- Real sharing is a separate opt-in per world (`SV.sr.w`): an "Others: off" button now sits in the cove and Stilt panels (shown only when a service is configured). Turning it on in Music World never shares you in another world. Each world uses its own channel (`lumi-cove`, `lumi-stilt`).
+- Robot visitors (`?robots=N`, up to 8) now work in all three worlds.
+- Music World's party activities (challenge, copy the dance, song vote, star showers) stay in Music World.
+
+**How tested (built-in browser, robots only):** Music World with 5 robots still works (5 visitors on the floor); the cove and Stilt Village each showed 5 visitors, all on valid ground, attached to the right world group, with tap targets; a high-five in the cove paid out; leaving a world removed its visitors; the new "Others: off" buttons appeared with the service configured and nothing connected. No console errors.
+
+**Performance (8 robots, test pane, so only relative):** 8 visitors add about 87 draw calls and 35,000 triangles in the cove, 82 and 34,000 in Stilt Village, and about 98 and 41,000 in Music World (already the heaviest, at about 300,000 triangles). Each visitor costs about 4,400 triangles, mostly the smooth spheres in `mwChar`. Step times were too noisy to trust (the cove 6.7 to 7.7 ms, Stilt 9.8 to 14.9 ms, Music World 18 and 11 ms in two orders), so a real-phone check is still needed.
+
+**Not tested:** the real service in the cove and Stilt Village (I did not switch it on, since that sends your nickname and position to the shared service), real phones, reduced motion, and Little Planet, Pond Planet and Book World (spheres and a different layout; not added).
+
+**Suggested follow-up:** lower the sphere detail on visitors, which would cut about two thirds of their cost.
+
+## Dragon World, Step 1: research (2026-12-06)
+
+**What changed:** added `design/dragon-world-research.md` only. No code touched.
+
+**Contents:** per-game notes (BotW/TotK, Fortnite, HTTYD, Skyrim/Elden Ring, Sky, Pokémon Arceus/Scarlet-Violet, Flight Rising, Journey, Monster Hunter Wilds) and mobile notes (Genshin, Fortnite Mobile, Alto/Subway Surfers, Pokémon GO, touch-control pitfalls), each with copy/avoid, ending in a 17-rule design list. Every claim is tagged as sourced from a search or as my own judgement.
+
+**Gaps:** searches returned little for Skyrim dragon handling, Legends: Arceus, Flight Rising, the HTTYD game controls, and camera motion sickness; those parts are marked as my own knowledge. Nothing here is tested on a device.
+
+## Dragon World, Step 2: design (2026-12-06)
+
+**What changed:** added `design/dragon-world-design.md` only. No code touched.
+
+**How:** `/ccgs:quick-design` ran but is meant for changes under a week and points whole systems to `/design-system`, which needs `.claude/docs` and `design/gdd/` (missing here). I wrote the design by hand following the brainstorm / systems / level / narrative / ux structure, then did a self-review (12 issues, fixes already in the text).
+
+**Contents:** flight config table, flight rules (take-off, landing, dismount, energy, collisions, camera), Roost layout, ring course, sky routes, five dragons with bond, Keeper Juno plus recurring cast, picker and HUD, controls (portrait, landscape, one-thumb, tilt, movable buttons, keyboard, gamepad), performance, save shape, six checkpoints.
+
+**Open:** all tuning numbers are untested guesses to be checked in play.
+
+## Dragon World, checkpoint 1: the Dragon Roost (2026-12-06)
+
+**What changed (nothing committed):**
+- New `design/prototype/js/dragon-config.js`: `DRAGON_CFG` (every flight number from the design) and `DRAGONS` (Bloop, Sunny, Zip, Plum, Ember: colours, personality, voice line, handling multipliers). Data only.
+- New `js/dragonworld.js` (v7): the Dragon Roost at `DWX=-340`, `S.loc='roost'`. A round island on a sea of clouds with a small volcano (lava glow, puffs), stream and waterfall off the rim, a tower, Juno's hut, a nest with five moss mounds and a sleeping dragon on each, a ring-course arch, the sky-route gate, four launch pads, lantern posts, bushes, far islets. Panel (Hide, Worlds, Leave, chips for Juno, each dragon, The view), walk pad, speech bubble, camera that follows Lumi, warm peach sky. Tapping a dragon walks Lumi up, wakes it (head lifts, eyes open, tail glows), shows its voice line and a heart burst; first time per dragon pays 1 stardust, all five pays a bonus. Saved in `SV.dw` (met list, chosen dragon).
+- `worlds.js` (v9): "Dragon World" card in the World Map, `wmWhere`, feature line, arrival hint. `cast.js` (v6): Juno the keeper (new), Pip and Old Bram also appear at the Roost; scarf prop. `festival.js` (v10): `groundOK` knows the Roost. `Lumi-Island.html`: new script tags and version bumps.
+- The sky gate and ring arch only show a one-line "opens once you can fly" note for now (flying is checkpoint 3).
+
+**How tested (built-in browser, manual frame stepping):** enter and leave through the World Map; leave straight to Stilt Village from the Roost (the Roost hides, Stilt shows); walk to a dragon and see its line and the "Say hi to" prompt; Juno talks and is added to the Neighbours; saves persist across reload; no console errors from the current code (the pane's `_ds/styles.css` 404 is the test harness, not the game). Phone portrait 375x812 and landscape 812x375 checked: the island fits, the panel and walk pad stay inside the screen, and in landscape the panel starts minimised.
+- Found and fixed while testing: a dragon property named `z` clashed with its z-position, which broke the frame loop (nothing rendered); a duplicate `let _cw` was avoided by renaming; camera zoom tuned (1.35 wide, 1.5 narrow screens).
+- Draw cost in the Roost: about 85,000 triangles in the test pane (the home island is similar), so cheap, but real-phone speed is untested.
+
+**Not tested:** real touch, real phone speed, reduced-motion by eye (code stops all idle motion), night look, the Roost inside the guided tour.
+
+## Dragon World, art pass: five redesigned dragons (2026-12-06)
+
+Redesigned the five Roost dragons using the six reference images as direction (anatomy, silhouette, heads, wings, scale and glow patterns), not as copies. Style decision: friendly-majestic, not aggressive, to match Lumi's soft clay world and a kid-safe tone. Everything is drawn in code.
+
+**What changed (nothing committed):**
+- New `design/prototype/js/dragonmodel.js` (v9): a procedural dragon rig. Canvas scale texture, vertex-colour gradients, segmented neck and tail chains, bone-and-membrane wings rebuilt from joint points, three poses (sleep, wake, fly), one recipe per dragon. Functions use the `dg*` prefix because `dancemoves.js` already owns `dm*`.
+- Each dragon now has its own silhouette and identity: Bloop (leaf-green, big soft head, small rounded wings), Sunny (golden, sun-ray crest), Zip (sky-blue feather wings, fins, slim and fast), Plum (violet crystal-membrane wings, cloud-fluff tail tip), Ember (coral, tall spined crest, lava-glow marks).
+- `dragonworld.js` (v12) builds the dragons through `dgBuild` and drives them with `dgStep`; sleeping dragons fit their moss mounds at the default camera.
+- Review rounds: audit, redesign, detail, visual check at gameplay distance with a debug camera (`dragonDebug.shot/all/look`), final polish. Fixed along the way: folded wings sticking up like sticks, floating nostril dots, bead-like necks, tiny heads, near-invisible crystal membranes.
+- Performance: first build was about 15,000 triangles and 100+ meshes per dragon. Dropping the shared sphere from 14x10 to 9x6 segments cut it to about 6,000 to 7,300 per dragon with no visible change at gameplay distance. Whole Roost frame is about 99,000 triangles in the test pane (was about 139,000). Still above the 3,000 target; merging neck and tail chains into single meshes is the next saving if phones struggle.
+
+**How tested (built-in browser, manual frame stepping):** all five in sleep and wake poses at the default camera and with the debug camera, tap-to-wake flow, no console errors from current code.
+
+**Not tested:** real phone frame rate, reduced-motion by eye, fly pose in actual flight (checkpoint 3), night look.
+
+## Dragon World, checkpoint 2: the dragon picker (2026-12-06)
+
+**What changed (nothing committed):** `dragonworld.js` (v17), `Lumi-Island.html` (version bump).
+- A picker sheet with a swipe row of five cards (name, personality, three handling bars for Speed, Turn and Glide worked out from each dragon's multipliers, three bond hearts, a "your dragon" badge), arrow buttons, a big "Ride [name]" button (56 px) and Close. Swipe, tap a side card, the arrows, or Left/Right keys all move focus; Escape closes it; the arrow and WASD keys no longer walk Lumi while it is open.
+- Instead of a mini 3D viewer (a second renderer would cost phones), the real dragon in the nest wakes, turns to face the camera and sways gently (still under reduced motion), with its voice line in a bubble. The camera frames it above the sheet. On short landscape screens the sheet becomes a right-hand panel and the dragon sits in the free left half.
+- Ways in: the "Choose a dragon" chip, a new "Choose a dragon" board beside Juno's hut (tap target "Choose a dragon"), and talking to Juno (opens it once per visit). Browsing counts as meeting a dragon (same 1 stardust per first meeting).
+- Ride saves the chosen dragon in `SV.dw.dragon` and shows a note that flying opens next. `SV.dw.bond` (0 to 3 per dragon, validated on load) is saved; hearts show 0 until flying exists because bond only grows from flight (checkpoints 3 and 4).
+
+**How tested (built-in browser):** open from chip and from Juno; arrows and keyboard; Escape closes the picker without leaving the Roost; Ride saves (checked in localStorage); desktop 1280x800, phone portrait 375x812 and landscape 812x375 (sheet fits, dragon visible, nothing overlaps). No console errors. Found and fixed: pips drawn grey (bad markup), Explore and Feelings chips over the sheet, the sky gate blocking the camera for southern dragons (higher angle).
+
+**Not tested:** real touch swiping and momentum, tablet size, screen readers, bond hearts filling (no bond source yet).
+
+## Dragon World, checkpoint 3: take-off, flying, landing and the chase camera (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/dragonfly.js` (v4); `dragonworld.js` (v19: obstacle heights, riding hook, a few guards, the Ride button now starts a ride, `SV.dw.fl` flight count); `Lumi-Island.html` (new script tag, version bumps).
+- **Ride flow:** Ride [name] in the picker makes Lumi walk to that dragon, hop on (0.7 s), and the dragon takes off from its own mound (1.7 s climb to about 9 units), then you fly. This differs from the design (take-off from the launch pads): it needs no extra walking and lets landing return to the same mound. The pads stay as decoration for now.
+- **Steering:** floating stick (appears under the first touch on the left 60% of the screen; a faint ghost stick shows before the first touch), or arrows / WASD. Flap button or Space climbs, Dive button or C swoops, Land button or L lands. Banking into turns, no camera roll. Speed, turn rate, climb and sink come from `DRAGON_CFG` times each dragon's handling multipliers.
+- **Landing:** a tap on Land starts an autopilot that flies back to the dragon's mound, slows and settles; tapping again ("Keep flying") cancels. Lumi hops off to the plaza and the panel returns. There is no way to land badly or in the wrong place.
+- **Soft rules:** no energy, no fail. Tower, volcano, hut, arch and gate nudge you around them (they have heights now; fly above about 10 units and nothing is in the way). Past 100 units from the Roost the dragon is gently turned back. Ceiling 70 units, floor 2.2.
+- **Camera:** third-person chase, smoothed (0.18 s; 0.35 s with reduced motion), 9 units back and 3.2 up, field of view 32 to 62 blended in over about 1.2 s and back out on landing. Soft shadow under the dragon to read height. Lumi sits on the dragon's back, scaled to a fixed size, and faces the camera.
+- **Bond:** flying time now fills hearts (about 3, 8 and 15 minutes per heart, saved every 15 s and on landing, a card and hearts when one is earned).
+- **Guards:** Leave and the World Map are refused while flying or walking to a dragon ("Land first"); Roost tap targets are off while flying; the keyboard walk keys are captured while flying.
+
+**How tested (built-in browser, manual frame stepping with `flyDebug`/`dragonDebug`):** all phases (mount, take-off, fly, land, dismount) on Sunny, Zip and Ember; the Ride button path through the picker; right turn confirmed to turn right; pitch, flap and Dive change height; autopilot lands on the mound; a synthetic touch drag on the stick steers; desktop 1280x800, phone portrait 375x812 and landscape 812x375 (buttons fit, nothing overlaps); no console errors. Found and fixed: Lumi far too large on tall screens (scale now fixed in world units).
+
+**Not tested:** real touch and multi-touch (stick plus buttons at once), real phone frame rate in flight, reduced motion by eye, tablet size, the far edge of the sky, flying with the menu open.
+**Not built yet (later checkpoints):** boost and energy, trick roll, rings, wind streams and the ring course (checkpoint 4); sky routes to other worlds and the Fly-home rings (5); wing and trail particles, wind sound, one-thumb auto-fly and tilt, movable buttons (6). The sky and ring-course signs still say "opens once you can fly"; they will be updated in checkpoint 4/5.
+
+## Dragon World, checkpoint 4: boost, energy, trick, rings, ring course and wind streams (2026-12-06)
+
+**What changed (nothing committed):** `dragonfly.js` (v5), new `dragonrings.js` (v2), `dragonworld.js` (v20: saved `cd` courses done and `tips` skipped; Roost sign texts), `Lumi-Island.html`.
+- **Energy:** a round glowing ring top-left (no number). Each dragon's maximum is 100 times its energy multiplier (Bloop 120, Zip 80). Flap costs 8 per second, boost 22 per second; gliding gives 2 per second back, landing 30 per second. When it runs out, boost and flap stop and the dragon glides down gently (about 1 unit per second, scaled by the dragon), the ring pulses, and near the ground (5 units) the dragon lands itself at the nest and refills. Never a fall, never a penalty.
+- **Boost:** Boost button or Shift, speed 26 times the dragon's boost multiplier, camera pulls back a little and widens 62 to 68 degrees (neither under reduced motion; boost also 20% slower then).
+- **Trick:** Trick button or F, a barrel roll (0.8 s, cooldown 1.2 s times the dragon's trick multiplier, so Ember rolls more often), sparkles, small bond gain. Under reduced motion it only sparkles and does not roll.
+- **Rings:** twelve big soft rings around the Roost; the first is the golden arch. Only the next ring glows (strong orange with a halo); the others wait pale, passed ones turn green. Flying through the glowing ring gives +15 energy, sparkles and a small bond gain. Missing a ring is fine: a message says so and the next lights up. Finishing gives stardust once (3), a card, bond, and restarts the course for replay.
+- **Tips:** one line per ring (high ring: Flap, low ring: Dive, long straight: Boost, ring in a wind stream, barrel roll ring, last ring), shown in a pill with a Skip tips button (remembered). Wording follows the input (Tap or Hold vs Space, C, Shift, F). An arrow chip points toward the next ring and says near or far, up or down.
+- **Wind streams:** four visible swirls (two near the Roost, one beside ring 6, one at ring 10): scrolling streaks plus drifting rings. Inside, energy refills at 35 per second and you rise gently.
+- **Controls cluster** now Boost (largest), Flap, Dive, Trick and Land, all 48 px or bigger, rearranged to fit the short landscape screen too.
+
+**How tested (built-in browser, manual frame stepping with `flyDebug` and `ringDebug`):** boost speed (25.6 u/s), field of view 67.5, energy drain; trick roll starts; teleported through all twelve rings in order with one deliberate miss (ring skipped, next lit, course finished, `cd` saved); energy ring, arrow, tips pill; running out of energy then gliding then auto-landing and refilling; phone portrait 375x812 and landscape; no console errors. Made the lit ring stronger after seeing it was too faint against the pale sky.
+
+**Not tested:** real flying through the whole course by hand with touch, real phone frame rate with the streams (about 35 extra transparent meshes), reduced motion by eye, wind streams by eye in a full flight (only seen from the side), sound.
+**Still to come:** sky routes and Fly-home rings (checkpoint 5); wing and trail particles, wind sound, calls, streak counter, collectibles and photo mode, one-thumb auto-fly and tilt, movable buttons (checkpoint 6). The sky-route gate still only says routes open later.
+
+## Dragon World, checkpoint 5: sky routes and Fly-home rings (2026-12-06)
+
+**What changed (nothing committed):** new `dragonroutes.js` (v1, loaded after `cast.js`), `dragonfly.js` (v6: flight limit and input lock hooks, far plane 420 and fog 90/330 while flying), `dragonrings.js` (v3: the guide chip follows the chosen route), `dragonworld.js` (v21: bigger sea of clouds, new sign texts), `Lumi-Island.html`.
+- **Six sky routes** leave the Roost: Stilt Village, Dockside Cove, Pond Planet, Little Planet, Music Stage, Book World. Each has eight thin rings (+10 energy, 8 s cooldown), a soft landing ring at 198 units, a simple low-poly silhouette of the destination and a floating name label.
+- **Guide chip:** tap it (or press G) to cycle: ring course, then each route. It says "To <world> · about N s" with an arrow.
+- **Fast travel:** flying through the landing ring fades out, lands the dragon quietly and drops Lumi in that world ("<dragon> dropped you off"). First visit of each world gives 1 stardust once; visited routes are saved.
+- **Fly-home rings:** an orange ring (with label) in Home, Music, Book World, Dockside Cove and Stilt Village once you have flown; also a bottom-bar target "Fly home to the Dragon Roost".
+- Flight is locked during the fade so nothing drifts; camera, field of view, far plane and fog reset on arrival.
+
+**How tested (built-in browser, `routeDebug`):** route to the Cove (guide text, far plane, fog), landing-ring crossing triggers travel, Fly-home from the Cove returns to the Roost, then all six routes completed end to end (all saved in `SV.dw.rt`). Silhouette seen from 45 units on the Little Planet route: reads clearly with its label. No console errors.
+
+**Not tested:** real touch, phone frame rate (about 75 extra meshes plus the longer fog), reduced motion by eye, phone portrait/landscape look of the route chip and labels, Fly-home rings by eye in Music, Book World and Stilt.
+**Not built:** no Fly-home ring in Little Planet or Pond Planet (sphere worlds; use the World Map). The Roost gate only shows a tag, there is no on-ground Sky Routes card. Silhouettes are simple proxies.
+**Still to come (checkpoint 6):** wing and trail particles, wind sound, calls, streak counter, collectibles and photo mode, one-thumb auto-fly and tilt, movable buttons.
+
+## Dragon World, checkpoint 6: polish and comfort options (2026-12-06)
+
+**What changed (nothing committed):** new `dragonpolish.js` (v3); small edits in `dragonfly.js` (v7: stick zone follows the chosen side, tip pill moved lower), `dragonworld.js` (v22: saved `sw` side, `bs` best streak, `st` best star count), `dragonroutes.js` (v2: route rings count toward the streak), `Lumi-Island.html`.
+- **Trail sparkles:** soft sparkles stream from both wing tips (every 0.075 s, 0.035 s when boosting, warmer colour); under reduced motion fewer, smaller, no drift. One pool of 36 sprites.
+- **Wind sound:** a quiet filtered-noise whoosh that follows speed. Only plays when Sound is on (off by default); fades out and is torn down after landing.
+- **Call:** Tools > Call (or V): the dragon sings back, hearts, tiny bond gain, 1.6 s cooldown.
+- **Sky stars:** 14 glowing stars scattered around the Roost, they come back every flight. Each gives +6 energy; all 14 gives a card and 2 stardust once. A counter pill shows "★ 3/14".
+- **Streak:** rings, route rings and stars chain if each comes within 10 s of the last; "Streak ×N" pill, cards at 3, 5, 8, 12 and 20; best streak saved. A missed course ring resets it. Never punishing.
+- **Photo mode:** Tools > Photo (or P) hides all controls and the dragon cruises straight, hands-off. Snap flashes and saves `lumi-dragon.png` through the browser; Done returns.
+- **Auto-fly:** Tools > Auto-fly steers toward the guide target (ring course or chosen route) so one thumb on Boost is enough; any steering input takes over. Turns off on landing.
+- **Tilt steering:** shown only on touch devices that have motion sensors; opt-in per flight, asks for motion access on iOS.
+- **Swap sides:** mirrors the controls cluster and the stick zone for left-handed play; saved.
+- **Tools** is one small button (bottom corner) that opens a panel; the panel hides the tip pill while open, and sits in a single row in landscape.
+
+**How tested (built-in browser, `plDebug`):** trail and stars appear on take-off; call cooldown; teleported through 3 stars (counter, streak ×4, best saved); auto-fly turned the dragon about 2.5 rad toward the ring; side swap mirrors correctly (text not mirrored) and saves; photo mode hides controls and the dragon keeps a straight line; synthetic tilt events steer; wind source starts when Sound is on; landing cleans everything up (tools, stars, trail, pill); phone portrait 375x812 and landscape 812x375 (landscape overlap found and fixed). No console errors.
+
+**Not tested / needs a real device:** real tilt (axis signs in landscape are a best guess, iOS permission prompt), hearing the wind and call sounds, touch with Tools and the stick together, the Snap download on phones, frame rate with trail plus stars, reduced motion by eye, photo save on iOS Safari.
+**Not built:** movable buttons by dragging (only the left/right swap), a Sky Routes card at the gate, extra dragon animations beyond the call burst.
+
+## Dragon World, QA pass (2026-12-06)
+
+**Checked by hand in the built-in browser** (phone 375x812, 812x375, tablet 768x1024, desktop 1280-ish; flight, picker, rings, routes, Fly-home, polish tools, landing cleanup):
+- **Performance found and fixed:** in the Roost the five dragons are about 100 to 140 meshes each, so a flight frame drew about 850 to 1,200 calls (12.5 ms per step+render on this desktop, which would be far worse on a phone). `dragonpolish.js` (v5) now hides the four resting dragons while the rider is more than 70 units away and shows them again on landing. Result: about 250 draw calls over the Roost, about 175 away from it, 5.7 ms per frame. Checked two flights back to back that all five dragons come back after each landing (an early version forgot to restore them on the second flight; fixed).
+- **Layouts:** controls, Tools panel, guide chip, tip pill and streak pill fit on portrait, landscape, tablet and desktop; the landscape Tools panel overlap was fixed earlier. Swap sides mirrors correctly.
+- **No console errors** beyond the pane's own `_ds/styles.css` 404.
+- **Save data:** new fields `sw`, `bs`, `st` are validated as small integers on load, so a damaged save falls back to 0.
+- **Rules kept:** nothing can fail or punish (running out of energy glides, a missed ring just resets a streak), sound is off by default and the wind only plays with Sound on, no network calls were added, nothing is committed.
+
+**Still needs a real device (cannot be proven here):** frame rate on a mid-range phone with the longer fog and 14 stars plus trail sprites (the Roost group is still about 840 meshes; merging each dragon's parts would be the next saving if it is slow), multi-touch (stick plus buttons plus Tools), real tilt including landscape axis signs and the iOS motion prompt, how the wind and call sounds sound, the Snap download on iOS and Android, reduced motion by eye (the `RM` branches are in place but the preference could not be switched in this pane), flying with the menu open, long play sessions.
+**Known gaps:** buttons can only swap sides (no dragging), no Sky Routes card at the gate, Little Planet and Pond Planet have no Fly-home ring (use the World Map), route silhouettes are simple proxies, dragon animation extras beyond the call are not built.
+
+## Lumi's Nook, N0: the room, the door and a feet/outfit spike (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook.js` (v5), `festival.js` (v11: `groundOK` knows the Nook), `Lumi-Island.html`. Design: `design/lumi-nook-design.md`. Choices used where the plan had open questions: name "Lumi's Nook", entry by door and World Map card, feet only inside the Nook, mic and seasonal toggle left for later steps.
+- **The room:** a cutaway cream wall arc with a round window (soft sky and sun glow), a round pink rug, and six corners built from simple clay shapes: Bed, Mirror (wardrobe and standing mirror), Kitchen (table, fruit bowl, treat jar, fridge), Bath (round tub with bubbles and a duck), Play (toy chest, ball, blocks), Window seat (bench, plant). About 110 draw calls, 42k triangles.
+- **Getting in:** a round pink door in a green mound on the Home island (tap it or use the bottom-bar "Go into Lumi's Nook"), and a "Lumi's Nook" card at the top of the World Map. Leave, Worlds, Hide/Show and Escape work like the other worlds; leaving puts Lumi back outside the door.
+- **Moving around:** tap the floor to walk (bounded by the room, pushed out of furniture), or tap a corner or its chip to walk there; each corner gives Lumi a small reaction and a one-line hint (placeholders until their steps arrive).
+- **Lumi's small life (placeholder for N1):** every 7 to 14 s she picks one of five whims: yawn, look at a corner, happy hop, wave and wink, or stroll to a corner. Never repeats back to back.
+- **Feet:** two small mitten-style feet (same body material and outline) appear only in the Nook and swing when she walks; the swing is softer with reduced motion.
+- **Outfit shell spike:** a striped jumper built as a slightly larger copy of her own body surface, cut below the face, with a rib hem; it squashes, hops and leans with her. Try it from the Mirror chip ("Try jumper"); it is remembered (`SV.nk.jm`) and shown whenever she is in the Nook. This proves the shell approach for N3.
+- **Save:** one new key `SV.nk` (`v` visits, `jm` jumper), validated as small values on load.
+
+**How tested (built-in browser, `nookDebug`):** entry through the World Map and through the Home door tap target; walking to the Mirror and toggling the jumper (close-up check: shell sits on the belly, below the mouth, feet visible); leaving restores Home, hides feet and shell and clears the body class; all five whims run and the scheduler fires them on its own; desktop, phone portrait 375x812 and landscape 812x375 (landscape starts with the panel minimised); no console errors beyond the pane's own 404. Fixed along the way: camera was too far and Lumi hid behind the panel (target moved toward the front, closer zoom), the big room-light glow washed out the picture (much dimmer), jumper first covered the mouth (cut moved lower).
+
+**Not tested / needs a real device:** tap and touch walking inside the room, a second reload with the jumper saved (checked once), tablet size, reduced motion by eye, frame rate on a phone.
+**Not built yet:** everything interactive beyond walking (touch zones, mind, food, bath, bed, toys, wardrobe, Christmas, voice, diary). Lumi's feet and the jumper are not shown outside the Nook. The room has no walking pad yet (floor taps only).
+
+## Lumi's Nook, N1: touch and personality (2026-12-06)
+
+**What changed (nothing committed):** new `nook-mind.js` (v1) and `nook-touch.js` (v8); small edits in `nook.js` (v7: the whim scheduler now asks the mind, save fields `cl` and `fs`) and `Lumi-Island.html`. Built with phones as the main device.
+- **Touch zones:** the body is read as head, cheek, belly, hands, feet and back. A touch within about 34 px of her middle counts as a hit, so a fat finger or a small Lumi is not a miss.
+- **Gestures:** slow drag = stroke (each zone reacts differently; belly rub escalates), quick back-and-forth = tickle, quick tap = pat, boop, cheek poke, high five or toe tap by zone, press and hold = hug (hearts, a squeeze every 2.4 s, a hug back once closeness is 2+), drag her upward = pick her up (feet dangle) and drop her on a corner and she walks there. Three quick pokes make her a statue; many make a playful huff, and one gentle stroke melts it ("...fine. Mmm."). Nothing is punishing.
+- **Cuddle view (the mobile part):** touching her glides the camera to a close-up, folds the panel to its minimal bar and shows four big buttons (Pat, Rub, Hug, Tickle) as a plain alternative to every gesture. It eases back after about 9 s of quiet. Touch handling takes over only on her body in the Nook; Home petting is untouched; `touch-action:none` on the canvas already stopped page scrolling.
+- **Mind:** moods (joy, energy, curiosity, affection, calm) become a label (happy, excited, playful, affectionate, curious, sleepy, calm, huffy); wants (peckish, drowsy, playful, cuddly) rise slowly to a ceiling and never punish; a memory of the last 12 events. 19 reaction pools with 2 to 4 faces/poses each, never repeating the last two and leaning toward ones that match her mood, plus a phrase pool per event.
+- **Whims on her own** (every 5 to 14 s, weighted by mood and wants, never the same twice in a row): yawn, stretch, look around, wave, ask for a belly rub (closeness 1+), hum, peek at a corner, wiggle dance, sneeze, bring a gift (closeness 3+), doze off when very drowsy.
+- **Closeness:** first-time moments ("First time: a hug") give xp, capped at 70 per session so it cannot be ground; levels at 20, 50, 100, 180, 300 xp (0 to 5), never decays; level-up gives a card and hearts. Saved in `SV.nk.cl` and `SV.nk.fs` (first-time list).
+- **Speech bubble and babble:** short phrases in a bubble that follows her (text only, never stored), plus synthesised chirps per mood (hm, happy, giggle, aww, boop, wow, yawn, huff, hum), silent until Sound is on. Optional vibration on a hug, tickle or lift where the device has it and reduced motion is off.
+
+**How tested (built-in browser, phone 375x812 and 812x375, real mouse tap plus synthetic touch pointer events):** a real tap on Lumi gave "First time: a pat", a bubble and the cuddle view; scripted stroke, tickle, hold-hug (800 ms), lift and drop (she went to the Kitchen), seven quick taps (huff) then melt, closeness level-up card, the four buttons; every reaction pool and every whim ran without errors (40 random whims, 19 pools); camera close-up, bubble and buttons in portrait and landscape. Found and fixed: lift never started during an upward drag (now vertical-dominant over 100 px), cuddle view was not close enough on phones, the action buttons were hidden inside the minimised panel (now their own bar), and in landscape Lumi sat behind the panel (camera target shifted). Test data was reset from the saved game afterwards.
+
+**Not tested / needs a real device:** real multi-touch use (a second finger on the screen while stroking), how strokes feel under a thumb (thresholds: 64 px per stroke step, 100 px to lift, 450 ms to hug are first guesses), vibration, sound, reduced motion by eye, frame rate on a phone, tablet size, and the mood balance over a long session.
+**Known gaps:** only the head, belly, cheek, hands and feet are distinguished (no tail or ears), strokes are not yet linked to the outfit she wears, the "askBelly" whim only asks (it does not wait for the rub), and the camera ease is a little slow in the test pane.
+
+## Lumi's Nook, N2: feeding (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook-food.js` (v2); small edits in `nook-touch.js` (v9: in landscape the camera shifts further up while the food tray is open), `Lumi-Island.html`. Built phone-first.
+- **Kitchen tray:** walking to the Kitchen (or its chip) opens a bottom tray with big food buttons (68 px), a tummy bar, a Back button and a one-line hint. The row scrolls sideways only (`touch-action:pan-x`), so dragging a food never scrolls the page. The camera glides to the cuddle close-up and the panel and action bar fold away.
+- **Two ways to feed, both plain:** tap a food (it flies to her) or drag it up onto Lumi (a ghost follows the finger; she gets excited as it nears her mouth). Release anywhere else and nothing happens.
+- **Foods (15, all drawn in code):** start with apple, berries, toast, soup, cookie, milk, lemon (sour), mint (cool). Unlocked by closeness: honey (2), pie (3); by play: fish (after a Cove catch), starfruit (after a Dragon World star); December only: ginger biscuit, cocoa, candy cane. An unlock gives a "New food" card.
+- **Taste:** each save gets a random favourite and a food she dislikes (kept in `SV.nk.fav/dis`). Outcomes: love, yuck, sour, cool, warm, like, each with its own face and phrase chain (e.g. lemon: surprised, spooked, chew, giggle). A heart marks the favourite once she has tried it.
+- **Eating:** food flies to her mouth, three chews (mouth animation), then the reaction. She is gently "full" above 85% tummy or straight after a big meal and politely says no ("Full! Maybe a game?"). Tummy empties slowly; the peckish want drops as she eats. First time for a food or a favourite gives closeness xp (shared 70/session cap).
+- **Mind link:** feeding raises joy and calm, lowers peckish, and a new whim "rumble" (tummy) appears when she is hungry.
+- **Save:** `SV.nk.fd` (tried counts), `fu` (unlocked), `fav`, `dis`, `fr` (favourite found), validated on load.
+
+**How tested (built-in browser, `foodDebug`, phone 375x812 and landscape 812x375):** tray opens from the Kitchen; tap-feed; sequences for lemon, mint and toast (love); full-tummy decline; unlock card (Pumpkin pie, Candy cane since today is in December); favourite heart reveal; drag-to-feed with synthetic touch pointer events (ghost shows, Lumi gets excited when near, release on her feeds the cookie, ghost disappears). Landscape: the tray hid her lower half, so the camera now shifts further up (her face stays above the tray, tight but workable). No new console errors (old pane 404 only). Test data (closeness, foods, Dragon stars) reset from the saved game.
+
+**Not tested / needs a real device:** how the drag feels under a thumb (14 px start threshold, 120 px "near" radius are first guesses), a real horizontal swipe on the food row, chew look at 60 fps, sound (muted by default), vibration, reduced motion by eye, frame rate on a phone, December unlock on a real date change (only today's date checked), tablet size.
+**Known gaps:** the focus-snack link is not built; honey and pie stay hidden until closeness 2 and 3; no food spills or crumbs yet; fullness is not saved between visits.
+
+## Lumi's Nook, N3: wardrobe and mirror (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook-wardrobe.js` (v6). Small edits: `wardrobe.js` (v2: six slots head, face, neck, body, back, feet; Nook-only items hidden from the Home panel), `avatar.js` (v4: body colour no longer breaks when the worn body item has no tint), `nook.js` (v8: outfit shell UVs wrap around her so patterns can have dots), `nook-touch.js` (v13: landscape camera for the Mirror tray), `Lumi-Island.html`. Same save key `SV.wd` as the Home wardrobe (additive only); the old jumper (`SV.nk.jm`) is migrated into an owned, worn "Striped Jumper".
+- **Mirror tray:** walking to the Mirror opens a tray: six slot tabs (Head, Face, Neck, Outfit, Back, Shoes) with Back at the right, one scrolling row of 72 px item buttons (emoji icon, name, state). Tap an unowned piece to try it on (shown on Lumi at once, "Trying X, N stardust", Buy / Cancel); tap an owned piece to wear or take off. No timers, no real money; stardust only.
+- **25 pieces total (23 new, all code-drawn):** Head: bunny ears, cat ears, big bow, flower crown, party hat, halo (plus the existing Christmas hats). Face: round specs, sunnies, heart specs, moustache. Neck: bow tie, bell collar, bandana. Back: fairy wings, backpack, hero cape. Shoes (Nook only, on her feet): sneakers, rain boots, slippers. Outfits as shells that squash and lean with her (Nook only): striped jumper (free), polka dress, blue hoodie, star pyjamas. Head, face, neck and back pieces also show on Home.
+- **Reactions:** wearing something gives hearts, a hop, a "look at me" pose and a line per slot ("Is it straight?", "Jingle jingle!"); three or more slots worn gives "Fancy! Look at me!". First time wearing each piece is a closeness moment (shares the 70 xp/session cap). Hats still hide the Frost Crown.
+- **Phone layout:** portrait: tray at the bottom as in the Kitchen; landscape: tray on the right 56%, camera shifted so Lumi stands whole on the left; the try bar overlays the tab row so the tray never grows.
+
+**How tested (built-in browser, 375x812 and 812x375):** tray opens at the Mirror; try then buy bunny ears; bought and wore hearts, bow tie, wings, sneakers, dress together and reloaded (everything restored, Home panel shows only Home pieces); second set (halo, sunnies, bell, cape, boots, pyjamas) checked in close-up; landscape layout checked three times (tray first hid her, now side-by-side). Fixed along the way: avatar colour went black when a tint-less outfit was worn (two files set the body colour from `tint`), pieces did not appear after a reload (wardrobe was re-read before the new items existed), sunglasses sat behind her eyes. No new console errors. Test purchases and test closeness were reset from the saved game.
+
+**Not tested / needs a real device:** tapping tabs and items with a thumb, horizontal swipe on the item row, how the wings and cape look when she turns, shoes during walking, frame rate with many pieces, reduced motion by eye, tablet size, sound.
+**Known gaps:** the shell patterns are only visible on her lower half (the jumper's cut is low), no "found in other worlds" rare pieces and no colour/tint picker in the tray yet, no photo snap (diary comes in N8), Christmas pieces are listed all year (no seasonal gating), she does not yet have favourite colours or reacts to her reflection beyond the cheer.
+
+## Lumi's Nook, N4: bath and sleep (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook-care.js` (v3); `nook-touch.js` (v14: landscape camera shift also for the care tray), `Lumi-Island.html`. No save changes (a bath and a nap are "first times" in the existing `SV.nk.fs`).
+- **Bath (Bath corner opens a tray):** Hop in (she arcs into the tub), Scrub (rub her with a finger, or tap or hold Scrub; foam grows from 14 bubbles over her body, hat and beard, never over her face), Shower (tap or hold; a shower head on the wall, falling drops, foam shrinks, she sings), Towel (tap, hold or rub; sparkles), then Fresh and fluffy (hearts, joy and calm up, "First time: a bubble bath"), she hops out by herself. A thin progress bar shows each stage. Back at any time lets her climb out; "Wash again" is offered at the end. There is no way to fail or get it wrong; the stages can be done by gestures or by plain buttons.
+- **Sleep (Bed corner opens a tray):** "Tuck in for a nap" hops her onto the bed, eyes closed, slow breathing and floating Zs (the existing nap), the room dims with a soft blue vignette, the camera turns to a side view, soft lullaby notes if Sound is on, a dream bubble every 10 to 14 s ("zzz... berries..."). Energy rises and drowsiness falls while she sleeps. She wakes by touching her (tap, stroke, tickle, hug), "Wake gently", leaving the Nook, or on her own after 75 s (50 s with reduced motion). A real nap (6 s or more) gives a "First time: a nap" moment, a little energy and calm and "Mmm... that was nice!"; a short one gives "Mm? Okay, I'm up." No bedtime, no timer, no guilt.
+- **Accessibility and comfort:** reduced motion removes the jump arcs, foam wobble and halves the drops; sound is silent unless Sound is on; every action also has a plain button.
+
+**How tested (built-in browser, 375x812 and 812x375):** a full bath through all four stages with gestures simulated by calls and the Shower held with real pointer events (hold progresses, she ends up back at her spot, y reset, "bath" recorded); sleep: nap, dimming, dream, wake by touch (tap), wake with the button, leave the Nook while asleep (she wakes at Home, dim and nap lock cleared); landscape for both trays (Lumi visible above the tray). Fixed along the way: leaving while asleep left her napping at Home with auto-nap locked off, the bed camera showed a wall edge (now a side angle), the dim was too heavy. No new console errors. Test closeness data reset.
+
+**Not tested / needs a real device:** how rubbing her with a finger feels (the stroke steps feed the scrub), holding the buttons with a thumb, the lullaby by ear, the dim on a bright phone screen, reduced motion by eye, frame rate (about 14 foam spheres and 26 drops, small), tablet.
+**Not built:** the "style" step (brush, bow), a real-clock daily rhythm (night drowsiness, morning stretch), a blanket that pulls up, sleeping on the rug when left alone, a lamp that dims the window sky, bath toys. Outfits and shoes stay on in the tub.
+
+## Lumi's Nook, N5: toys and games (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook-play.js` (v3); `nook-touch.js` (v15, tray camera shift), `Lumi-Island.html`. New save field `SV.nk.pl` = `{rb, sb}` (best ball bumps, best star count), validated as small integers.
+- **Play corner tray** (walk to Play or its chip): five big buttons: Ball, Catch stars, Duck, Blocks, Music box. Blocks unlock at closeness 1 and the Music box at 2 (shown locked with a lock; tapping says "Unlocks at closeness N").
+- **Ball:** a red ball with a shadow bounces round a circle of floor (clear of the furniture). Tap anywhere on the floor to kick it that way; Lumi chases it with little hops and bumps it back (towards your last tap), "Boing!" "Got it!". "Kick it" button = plain alternative. Title shows the bump count; best is saved. No end, no score pressure; Stop leaves.
+- **Catch the stars (30 s):** drag left and right anywhere on the scene to slide Lumi under falling gold stars; silly pink socks fall too (a "Boing!" and a surprised face, never a penalty). Sparkles and a tone on each catch, a result line at the end ("No stars, but that was fun!" or "N stars! A new best!"), hearts and a cheer.
+- **Toys:** Duck (each Squeak! squashes it, giggles, a squeak tone; the sixth makes it her best friend), Blocks (stack five, then she pushes them over with a boing; they reset), Music box (wind it up: 12 soft notes, sparkles and little dance hops, lid opens). All three are "first time" closeness moments.
+- **Behaviour:** the Nook whims pause during games; touch gestures on the scene are taken over only for Ball and Stars; Leaving the Nook or Stop clears everything. Sounds are silent unless Sound is on; reduced motion drops the hops and slows her chase.
+- **Phone layout:** menu and toys use the same bottom tray as the Kitchen; in landscape the Ball and Stars tray moves to the right and the camera shifts so the scene is on the left.
+
+**How tested (built-in browser, 375x812 and 812x375):** the page ran at only 1 to 2 fps this session (the pane was throttled), so the games were stepped with fixed 1/30 s calls to the per-frame code: ball (7 bumps in 8 s, stays in bounds, best saved), full 30 s star round (20 stars with a following hand, result and best saved, round ends), duck, blocks (stack, knock over, reset), music box (melody finishes); real clicks on the menu and Ball buttons and a synthetic floor tap (ball kicked); screenshots of stars (portrait), ball (landscape), duck. Found and fixed: the default Nook camera is too far for games (now a closer play camera), and in landscape the tray hid her (now a right-hand column). No new console errors. Test data reset.
+
+**Not tested / needs a real device:** real-time feel and frame rate, dragging to move her with a thumb, whether tap-to-kick or flick feels better, star speed, sound, reduced motion by eye, tablet.
+**Not built:** Hide and Seek, Memory pairs (socks), Dance challenge, Drawing wall, the other toys (kite, plush dragon, telescope), stickers for the diary (N8), toys unlocked by other worlds. The bundled ball and blocks in the corner are still just decoration.
+
+## Lumi's Nook, N6: the Christmas nook (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook-xmas.js` (v3), `Lumi-Island.html`. New save field `SV.nk.xm` = `{o: 12 ornament slots (0 empty, 1 to 6 type), l: lights mode 0 to 2, gd: date of the last present, gn: presents opened}`, all validated on load.
+- **When it shows:** December by the real date, or `?xmas=1` on the address (for testing out of season). Outside December the Window corner is the plain window seat and its hint says the tree comes back in December. No toggle yet (the plan's "Dress up for the season" link is not built).
+- **The corner:** a small three-tier tree beside the window seat with a star on top that sways, 18 string lights that twinkle (steady with reduced motion), three wrapped presents, a red stocking hung on the bed headboard, and snow falling inside the round window (40 points kept inside the circle).
+- **Tree tray** (Window corner): six ornaments (red, gold, blue, pink ball, star, bell), "Lumi helps" (she hangs one herself), Lights (twinkle, steady, off) and Present. Tapping an ornament puts it on a free slot with a pop and a line from Lumi; ornaments stay saved between visits; when the tree is full (12) she says so, hearts and "First time: a full tree". When full, more taps swap one at random.
+- **Present:** one a day (by the device date). Lumi guesses, shakes the box, opens it: +3 stardust, stars and hearts, "First time: a Christmas present". The button then says Tomorrow.
+- **Already in place from earlier steps:** gingerbread, cocoa and candy cane in the Kitchen (N2) and the Christmas hats, scarves and coats in the Mirror (N3), all December-gated or always available as before.
+- **Phone layout:** portrait: the usual bottom tray, camera frames the tree and Lumi together. Landscape: the tray moves to the right and the camera shifts so the tree sits on the left.
+
+**How tested (built-in browser, 375x812 and 812x375, about 47 fps this time):** tray opens from the Window corner; five ornaments hung, reload keeps all five and re-places them; Lumi-helps adds one; lights mode cycles; the present gives +3 stardust once, saves today's date and then reads Tomorrow; non-December simulated by faking the month (no tree, no stocking, tray does not open, hint changed); portrait and landscape screenshots; no new console errors. Test data (ornaments, stardust, closeness) reset.
+
+**Not tested / needs a real device:** how the tree and Lumi frame on other phones (the camera is a fixed guess), the snow and lights by eye on a phone, sound, reduced motion by eye, a real day change for the present, tablet.
+**Not built:** dragging ornaments from a box (tap only), tying the lights to the radio, a snow globe and jingle bells, a Santa's Workshop gift, a stocking you can open, daily gift reuse of the Advent calendar's own state, a season toggle. Presents under the tree do not change after you open one.
+
+**Decision (2026-12-06):** N7 (voice, "say something to Lumi", optional mic level) is skipped for now at the user's request. Babble chirps from N1 stay as they are. Revisit later if wanted; the mic mode stays deferred.
+
+## Island signs: floating place names on the home island (2026-12-06)
+
+**Why:** on the home island it was not obvious where to go to reach each world; only a Sky Boat and a few unlabelled landmarks existed.
+**What changed (nothing committed):** new `design/prototype/js/signs.js` (v2), `Lumi-Island.html`.
+- Four small floating name pills over the places you can go: Book World (its gate), Music World (its gate), Lumi's Nook (the round door) and the Sky Boat with "All other worlds" (the boat opens the World Map, which reaches Cove, Stilt Village, Little Planet, Pond Planet and Dragon World). A little tail points at the place.
+- Tapping or clicking a pill does exactly what tapping the place does (Lumi walks there and goes in, or the map opens). They are real buttons: keyboard focus and screen-reader names ("Go to Book World").
+- They follow the 3D spot every frame and bob a little (no bob with reduced motion). They hide when Lumi is in another world or the Nook, when the Menu, World Map, tour, focus session or a boss fight is on screen, when a place is behind the camera or off-screen, and fade back afterwards.
+**How tested (built-in browser):** phone 375x812 and desktop: pills appear in the right places; a real click on the Sky Boat pill opened the World Map, pills hid while the map was open and came back when it closed. No new console errors.
+**Not tested / needs a real device:** how crowded they look on small phones when the camera is zoomed far out (they sit close to the island in the overview), tapping a pill with a thumb while Lumi walks, tablet size.
+**Known gaps:** Frozen Village is still reached by its existing bottom-bar button, not a label; a sign cannot be turned off (it would need a setting); the other five worlds are not labelled on the island because they all go through the boat.
+
+## Island bridges and cleaner place tags (2026-12-06)
+
+**Why:** the first set of floating name pills (above) looked crowded, and the five worlds behind the Sky Boat had no visible way in. The user asked for cleaner labels and for bridges like the Frozen Village's.
+**What changed (nothing committed):** new `design/prototype/js/bridges.js` (v1), rewritten `design/prototype/js/signs.js` (v3), `Lumi-Island.html`.
+- Five short glowing bridges leave the rim of the home island, each ending at a small floating islet with a prop for its world: Dockside Cove (boat), Stilt Village (stilt house), Pond Planet (pond and sheep), Dragon World (volcano), Little Planet (tiny planet). Each bridge uses its own stones (shells, planks, lily pads, ember rocks, leaves) that pulse softly; islets bob (not with reduced motion).
+- Tapping an islet (or its tag) makes Lumi hop along the stones and step into that world through the world's normal gate. From inside a world the same call just goes there. If a gate refuses (focus session, boss fight), a watchdog walks her back to the island instead of leaving her on the islet.
+- Tags are now small, flat and translucent with no tail or subtitle: Books, Music, Nook, World map, plus one per islet. An islet whose position is off-screen keeps its tag at the screen edge with a small arrow. Tags still hide when another screen, the tour, focus mode, a boss fight or the Nook is up. The boat is renamed "World map".
+**How tested (built-in browser, 375x812):** islets, stones and tags render and no longer collide; Little Planet and Stilt Village crossed by the real route and entered; Pond Planet entered by a real tap on its islet; exits from Little Planet, Stilt Village and Pond Planet returned to Home; 5 islet tap targets registered. No new console errors (the one 404 predates this).
+**Not tested / needs a real device:** the focus/boss refusal path by eye, edge-arrow tags on other phone sizes, thumb accuracy on small islets, tablet, reduced motion by eye. Frozen Village keeps its own existing bridge.
+**Known gaps:** leaving a world still drops Lumi at the island's south side rather than at her bridge; islets sit near the camera's edge on tall phones.
+
+## N8: Lumi's diary, keepsakes and closeness decor (2026-12-06)
+
+**What changed (nothing committed):** new `design/prototype/js/nook-diary.js` (v3); `nook-mind.js` (v2: the saved "firsts" list now allows ids up to 31 characters; before, `food-gingerbread` and similar were dropped on reload); `nook-touch.js` (v17: camera makes room for the diary tray); `Lumi-Island.html`.
+- **Diary button** in the Nook header opens a tray with three tabs. **Pages:** each first-time moment written in her words, newest first, plus the closeness hearts. **Keepsakes:** one small souvenir per world visited (fish from Dockside Cove, lantern from Stilt Village, clover from Little Planet, wool tuft from Pond Planet, dragon scale, song note, bookmark, snowflake). **Notes:** 24 warm milestones, ticked when done, no streaks, no timers.
+- **Keepsake shelves:** two wall shelves beside the round window. Worlds already visited (`SV.wm.seen`) are brought home one at a time when Lumi steps into the Nook ("I brought a wool tuft from Pond Planet!"), with a pop-in, a first-time diary line and a little closeness gain. Several waiting keepsakes arrive a few seconds apart.
+- **Closeness decor:** bunting across the wall from level 2, a glowing star lamp from level 4.
+- Opening any other tray closes the diary and the other way round; leaving the Nook closes it.
+**How tested (built-in browser, 375x812 and 812x375):** keepsakes arrived on entering the Nook (4 delivered in turn), shelves and bunting visible, three tabs render, closeness 4 showed the lamp flag, Back returns to the Nook bar, portrait and landscape screenshots show Lumi clear of the tray. No new errors. Test data (closeness, keepsakes, diary, visited worlds) reset.
+**Not tested / needs a real device:** how the shelves read on other phones, the Frozen Village keepsake (the home page never records that visit, so the snowflake stays locked for now), real milestone progress over days.
+**Not built:** the photo-snap button (would need to store images), placing keepsakes anywhere other than their shelf slot, wallpaper and rug choices.
+
+## N9: QA and polish pass over the Nook, bridges and tags (2026-12-06)
+
+**What was checked:** syntax of every Nook, bridge and sign file; duplicate global names across the Nook files (none); every tray (Kitchen, Wardrobe, Bath/Bed, Toys, Tree, Diary) opened, closed, and checked for "only one open at a time"; leaving the Nook with a tray open; entering a world through a bridge, exiting, and coming back to the Nook; save size; frame rate; accessible names.
+**Bugs found and fixed (nothing committed):**
+- Only some trays closed the others when opened, so two could be open at once. Now opening any tray closes every other one (`nook-diary.js` v7).
+- Escape: the page-wide Escape opens the Menu, so with a tray open Escape did nothing useful (and the Nook's own Escape-to-leave has never fired because of this). Now Escape closes the open tray and keeps the Menu shut; with no tray open it still opens the Menu as before.
+- The Bath/Bed tray had no accessible name (`nook-care.js` v4).
+- On a wide, short window the edge-clamped island tags piled on top of each other. `signs.js` v5 now spreads tags that land in the same row (they can wrap to a second row).
+**Measured (built-in browser, 375x812 and a wide desktop pane):** about 61 fps inside the Nook and on the home island with all five bridges; saved progress about 2 KB; no unnamed buttons, no touch targets under 36 px in the Nook trays; no new console errors (the one 404 is the preview pane's own stylesheet).
+**Not tested / needs a real device:** frame rate on a real phone, reduced motion by eye, screen-reader pass, Escape with a physical keyboard, tablet, a day-long play session for the whims and milestones.
+**Known gaps:** when tags are spread they can sit a little away from their door and, on wide short windows, near the Feelings button; leaving a world still lands Lumi on the island's south side; the Frozen Village keepsake cannot unlock yet; N7 (voice) stays skipped.
+
+## Final usability pass before publishing (2026-12-06)
+
+**How it was done:** a first-time visitor on a fresh save (375x812), a returning visitor, a wide desktop pane, keyboard-only (Tab, Enter), every world's exit buttons listed, the map, Menu and bridges walked. Nothing committed.
+**Friction found and fixed**
+- *High:* the bottom-bar button read just "Village" on phones, easy to mistake for Stilt Village. It now reads "❄ Frozen" (screen readers: "Go to the Frozen Village"). (`ux3.js`)
+- *High:* the Frozen Village was the one place missing from the World Map, and a world's "Worlds" button could not reach it. It is now a map card, ticks "visited", and unlocks the snowflake keepsake. First arrival shows one line explaining the move buttons. (`ux3.js`)
+- *High:* the home camera ignored the islets, so on phones the top ones sat under the title and the labels crowded the island. The home view now fits the bridges and islets, with room for the title and bottom bar. (`explore.js` v5)
+- *High:* labels on the home island overlapped each other. Door labels now stack downward, islet labels spread sideways. (`signs.js` v6)
+- *Medium:* brief messages ("Next: Catch a falling star...") were cut off by the Explore and Feelings buttons; they now sit above. (`ux3.js`)
+- *Medium:* coming back from a world you entered by its bridge dropped Lumi at the island's south edge. She now steps out at that bridge. Entering from the map still returns her to the south spot. (`bridges.js` v3)
+- *Medium:* desktop mouse gave no sign what was tappable. Hovering an islet, the boat, a door or any object now shows a pointer cursor and its name. (`ux3.js`)
+- Earlier in the day: trays close each other, Escape closes a tray, the Bath/Bed tray got a name (N9).
+**Checked and fine:** every world has a "Worlds" button and a "Leave/Home" button; Menu has Recentre and Reset view for anyone lost; keyboard Tab reaches the place labels with a visible outline and Enter walks Lumi in; Frozen Village round trip from the map works; the first-visit welcome and Make-your-Lumi sheet can be skipped.
+**Remaining limits (not fixed)**
+- On wide, short windows (about 800x540) the two bottom islets (Cove, Stilt Village) sit behind the bottom bar; their labels still show with an arrow and work. Taller windows are fine.
+- Esc in the worlds opens the Menu (it never left a world). It is consistent, so left alone.
+- The first-visit "Make your Lumi" sheet opens straight after the welcome; it can be skipped but is a lot for a first minute.
+- Not tested on real devices: thumb comfort of the small islet labels, other phone sizes, tablet, screen readers, reduced motion by eye, performance on a mid-range phone.
+
+### Follow-up to the usability pass: the remaining limits (2026-12-06)
+- **Bottom islets hidden on wide, short windows: fixed.** The home view was being fitted before the bridges existed, so the new framing never applied on load. `ux3.js` v5 now re-fits once everything is loaded, and `explore.js` v9 fits a ring just inside the islets (a little further out on tall phones). Checked at 800x540 and 375x812: all five islets and their labels are on screen and clear of the bottom bar. Cost: the island is a bit smaller in the first view; pinch or scroll to zoom.
+- **"Make your Lumi" sheet no longer pops up by itself** after the welcome (`avatar.js` v5). A short tip points to Menu, then My Lumi; the sheet still opens from there, from the Explore list and from the barn.
+- **Esc in a world left as is:** it opens the Menu everywhere, which is consistent, and every world has a visible Leave button.
+- Fresh-save first run at 800x540 checked after the change; test data reset; no console errors.
+
+### Icons instead of names on the island (2026-12-07)
+After the first real-phone look (screenshot from the deployed site) the name tags made the home island too busy. `signs.js` v7: every place tag is now a small round icon (book, music note, sofa, sailboat, rod, house, sheep, dragon, globe). The name stays as the screen-reader label and the desktop hover tooltip; edge arrows still show for off-screen islets. Checked at 375x812: the island reads clearly. Not checked: whether the icons alone are clear enough to first-time visitors (the World Map and the contextual "Cross to ..." button still carry full names).
+
+### Quieter island: names only when needed (2026-12-07)
+The all-icons version was still too busy on a real phone and a wide window. A short search (map-label and game-UI declutter guidance: hide by default, reveal on proximity, hover or zoom, minimal markers for secondary items, nudge colliding labels) led to `signs.js` v10:
+- The four island doors (Books, Music, Nook, World map) show nothing until Lumi walks close or the mouse is over them; the 3D landmarks already say what they are.
+- The five bridge islets keep one small round icon each. Names show for about 8 s at the start of a visit, then only for the islet Lumi is near, the one under the mouse, or one with keyboard focus.
+- Off-screen islets stick to the screen edge with an arrow. The old limits were wrong (they counted the bottom bar twice), which pinned tags inside the island; fixed.
+- Hidden tags stay reachable by keyboard and appear on focus. Checked at 375x812 (names show first, then calm). Not checked: whether first-time visitors work out the icons, real phone, tablet.
+
+## World guides and zoom fix (prototype)
+- **Zoom glitch:** place tags that are off-screen are now hidden instead of pinned to the screen edge, so zooming in no longer leaves floating icons (`signs.js` v11).
+- **World guides:** new `wguide.js` (v3). The first time Lumi enters a world (Music, Books, Cove, Stilt, Pond Planet, Dragon Roost, Nook, Frozen Village) a small "How this place works" card with three steps appears after about 2 seconds, with a "Got it" button. Seen guides are saved in `SV.wm.gd`. It replaces the old arrival toast, waits for the welcome screen, tour and Menu, closes with Escape, and sits above the HUD chips.
+- **Menu:** "Guide for this place" reopens the guide for the current world (or the home island) at any time.
+- **Testing:** checked on phone-portrait emulation (card shows, "Got it" and Escape close it, Menu not left open, no overlap with chips; zoomed out, no stray tags). Not yet tested on a real phone or in landscape.
+
+## Support note (prototype)
+- New `support.js` (v1): every 2 minutes of on-screen play a card asks the player to support the maker by mobile money (Kenya from 50 KES, Uganda from 3,000 UGX), with a Copy button per number and "Maybe later" (or Escape). No payment happens in the page.
+- It waits while a menu, map, guide card, welcome screen, focus/break timer, tour, fight, flight or bridge crossing is active.
+- Tested on phone-portrait emulation: appears, closes, stays closed until the next interval, holds while the Menu is open. Copy buttons and a real phone not yet tested.
+
+## Layout fixes for phone and PC (prototype)
+- **Sideways slide (real phone, Music World):** a panel header was wider than the screen, and focusing one of its buttons scrolled the scene sideways. Panel headers now wrap, the stage is clipped and stray scroll is reset (`layout.js`).
+- **Also fixed:** smaller "Fly home" ring; Explore/Feelings chips clear the star counters; on phones the short message shows as a top banner; shorter Music World panel on sideways phones (arrow pad was off-screen) and short PC windows; action button sits above an open world panel; support card stays above the dock in landscape.
+- **Testing:** emulated 360x680, 800x360, about 801x537 and 1280x720 (not every world re-run at every size after the last edits); popups checked at 360x680 and 800x360. Not yet tested on a real phone.
+
+## Release 1.1.0 (7 Dec 2026)
+- `VERSION` in `lumi/config.py` and `AppVersion` in `installer/LumiIsland.iss` set to 1.1.0. The README's hash example names the new file.
+- Built with PyInstaller 6.22.3 (185 MB folder) and Inno Setup: `LumiIsland-Setup-1.1.0.exe`, SHA-256 `eefde72b645e1ba0008c8f15db156169932200a649958c455cea992fb4ee910e`. Published as GitHub release v1.1.0 (marked latest), tagged on this branch.
+- Includes everything since 1.0: AI setup, focus beside agents, the companion features, reminders, and the island flash fixes.
+- **Tested:** the built `LumiIsland.exe` launched 20 times while the top of the screen was recorded: no light frames, and it was still running each time. The island and Lumi drew correctly over a bright background.
+- **Not tested:** running the Setup.exe itself (it would upgrade the copy of Lumi already installed and running on this PC), a clean PC, and Windows 10.
+
+## Support Lumi: mobile money (8 Dec 2026)
+- **GitHub:** `.github/FUNDING.yml` adds a Sponsor button (custom link only, since GitHub takes links, not numbers). It points to a new **Support Lumi** section in the README, which gives the Kenya (M-Pesa, from 50 KES) and Uganda (Mobile Money, from 3,000 UGX) numbers, each in its own code block so GitHub shows a copy button. A line under the download link points to it.
+- **Release notes:** v1.1.0 on GitHub now ends with the same Support section.
+- **App:** Settings > About has a Support Lumi card with both numbers and a Copy button each. Copying goes through `SettingsAPI.copy_support_number(country)`, which only copies one of the two fixed numbers in `SUPPORT_NUMBERS` (`lumi/api.py`). The clipboard code is shared with `copy_agent_resume` through `_copy_to_clipboard`.
+- **Why not the browser clipboard:** `navigator.clipboard` refused in the browser test, so the copy goes through Python instead.
+- **Tested:** the About page in a browser (layout, both rows). The method from Python (right number copied, unknown country refused). In the real app from source: the Settings window opened, Copy was clicked through the page, it showed "Copied +254707582239", and the Windows clipboard held that number.
+- **Not yet in an installer:** the Settings card ships with the next release; 1.1.0's installer doesn't have it. The Sponsor button and README section show once this branch is merged to `main`.
+- The numbers are public on GitHub, so they may attract spam or scam calls. An M-Pesa Till number would avoid that.

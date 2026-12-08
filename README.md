@@ -2,13 +2,23 @@
 
 <p align="center"><a href="https://github.com/Drjeey/Lumi-Island/releases/latest"><b>&#11015; Download the latest installer for Windows</b></a><br><sub>Open the link, then click the <code>.exe</code> file under Assets. Windows 10 or later.</sub></p>
 
+<p align="center">&#128155; Enjoying Lumi? <a href="#support-lumi">Support my work</a> by mobile money.</p>
+
 # Lumi Island
 
 A Windows desktop "Dynamic Island" overlay with Lumi, a small AI pet you can talk to.
 
 ## Install
 
-Download `LumiIsland-Setup-<version>.exe` from the [latest release](https://github.com/Drjeey/Lumi-Island/releases/latest) (under **Assets**, not "Source code") and run it (Windows 10 or later, no admin rights needed). Windows may show a SmartScreen warning because the installer is not code-signed: choose **More info → Run anyway**. Your settings are kept in `%APPDATA%\Lumi Island`.
+Download `LumiIsland-Setup-<version>.exe` from the [latest release](https://github.com/Drjeey/Lumi-Island/releases/latest) (under **Assets**, not "Source code") and run it (Windows 10 or later, no admin rights needed). Your settings are kept in `%APPDATA%\Lumi Island`.
+
+The installer isn't code-signed yet, so Windows SmartScreen may say the publisher is unknown. Only download it from the releases page above, and check that the file's SHA-256 matches the one listed in the release notes:
+
+```powershell
+Get-FileHash .\LumiIsland-Setup-1.1.0.exe -Algorithm SHA256
+```
+
+If Microsoft Defender reports a threat (not just an unknown publisher), don't run the file. [Open an issue](https://github.com/Drjeey/Lumi-Island/issues) with the warning text instead.
 
 ## Run from source
 
@@ -22,7 +32,7 @@ Then run:
 python island7.py
 ```
 
-To chat with Lumi, add your Gemini API key in **Settings → Lumi and voice** (it's stored in Windows Credential Manager, not in a file), or set it as an environment variable (which takes priority):
+To chat with Lumi, open **Settings → AI and voice** and follow the "Set up AI" banner: paste a Gemini key (it's stored in Windows Credential Manager, not in a file), or use a model on your PC such as Ollama. Lumi also offers this on first run. Or set the key as an environment variable (which takes priority):
 
 ```bash
 setx GEMINI_API_KEY "your-key-here"
@@ -40,12 +50,34 @@ setx GEMINI_API_KEY "your-key-here"
 - **Scroll** on the island to change the volume; the level shows in the island.
 - **Hover** over Lumi and click the mic at its lower right to talk (or type `talk` in the command bar). Lumi answers in a natural online voice; choose another, or the offline Windows voice, in Settings. The first click explains where your voice is sent; click again to start. In Settings you can switch to **Live (preview)** voice, a flowing conversation you can interrupt (headphones recommended).
 - **Drag** the island to another display; it snaps to the top centre. Choose "Free" in Settings to leave it where you drop it.
-- **Dress Lumi up** in Settings → Lumi and voice → Skin: cat, bunny, bear, robot, pixel, hologram, cloud, slime, sprout, pumpkin, party, or for Christmas a star, Santa hat, reindeer, snowman, gingerbread, elf or jumper. Turn on **Dress up for the season** to have Lumi change by itself for Halloween, Christmas (a different skin each day, plus snowfall, presents and a few other festive moments) and New Year.
-- **Sounds** are off until you say yes (Lumi asks once). Turn them on or set the volume in Settings → Lumi and voice. Lumi stays quiet while it's listening or speaking, and while a full-screen app is in front.
+- **Reminders:** in the command bar type `remind 20m stretch`, `remind at 15:30 call mum` or `remind tomorrow at 9 report`, or ask Lumi in chat or by voice. A due reminder shows under Lumi until you press Done or Snooze, and comes back after a restart or when the PC wakes. Type `reminders` to see or cancel them. Reminders need Lumi to be running.
+- **Make it yours:** in **Settings → Lumi**, give your Lumi a name and pick a personality (playful, calm or cheeky).
+- **Play:** rub the pointer over Lumi to pet it, double-click for a giggle, press and hold to squish it, or shake the island. The **Play with Lumi** guide shows each one.
+- **Around you** (Settings → Lumi): turn on reactions to downloads and password boxes (off by default), choose outfits, and type your town for an umbrella in the rain (the name is sent to open-meteo.com).
+- **Share:** Settings → Lumi saves a card of your Lumi and focus streak to your Pictures folder.
+- **Friendship:** playing, chatting, focusing and starting your day together build a bond that never goes down. It unlocks moves and things to wear.
+- **Dress Lumi up** in Settings → Lumi → Skin: cat, bunny, bear, robot, pixel, hologram, cloud, slime, sprout, pumpkin, party, or for Christmas a star, Santa hat, reindeer, snowman, gingerbread, elf or jumper. Turn on **Dress up for the season** to have Lumi change by itself for Halloween, Christmas (a different skin each day, plus snowfall, presents and a few other festive moments) and New Year.
+- **Sounds** are off until you say yes (Lumi asks once). Turn them on or set the volume in Settings → Lumi. Lumi stays quiet while it's listening or speaking, and while a full-screen app is in front.
 - Panels close when the mouse leaves them, or with **Esc**. Use **Tab** to move between buttons.
 - The island hides itself while a full-screen app (video, game, slideshow) is in front.
 
 The microphone uses `sounddevice`, which installs on any Python version. If `PyAudio` is installed, SpeechRecognition's own microphone is used instead.
+
+## Support Lumi
+
+Lumi is free and made by one developer. If it helps you, please send any amount you can by mobile money. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you!
+
+**Kenya** · M-Pesa, from 50 KES
+
+```
++254707582239
+```
+
+**Uganda** · Mobile Money, from 3,000 UGX
+
+```
++256752634420
+```
 
 ## Code layout
 
@@ -69,7 +101,7 @@ The microphone uses `sounddevice`, which installs on any Python version. If `PyA
 
 ## config.json
 
-Created next to `island7.py`. Everything here can also be changed in Settings. Focus history is kept in `focus_log.json` and your note in `notes.txt`; the Gemini key is not stored in any file.
+Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Island` for an installed copy. Everything here can also be changed in Settings. Focus history is kept in `focus_log.json` and your note in `notes.txt`; the Gemini key is not stored in any file.
 
 | Key | Meaning |
 |---|---|
@@ -85,7 +117,12 @@ Created next to `island7.py`. Everything here can also be changed in Settings. F
 | `gemini_model` | Chat model, default `gemini-2.5-flash` |
 | `voice_mode` | `standard` (listen, then reply) or `live` (Gemini Live, preview) |
 | `live_model` | Gemini Live model used in live mode |
-| `agent_watch` | `false` to stop showing Claude Code and Codex sessions you run yourself |
+| `pet_name`, `personality` | What your Lumi is called, and `playful`, `calm` or `cheeky` |
+| `bond_points`, `bond_today`, `accessory` | Your friendship with Lumi, today's counted moments, and what Lumi wears |
+| `react_to_pc` | `true` to react to downloads and password boxes (off by default) |
+| `outfits`, `weather_city` | Outfits on or off, and your town for the umbrella (empty: no weather check) |
+| `island_priority` | `focus` (the timer stays on the island, with a small agent badge) or `agent` (the agent's steps) while both run |
+| `agent_watch` | `true` to show Claude Code and Codex sessions you run yourself (off by default; it reads their local logs) |
 | `agent_kind`, `agent_mode`, `agent_cwd` | The agent, permission (`edit` or `read`) and folder used last in the Agents panel |
 | `voice_notice_seen`, `live_notice_seen` | Set after the first mic click in each voice mode shows the privacy notice |
 | `onboarding_done` | Set after the getting-started tour |

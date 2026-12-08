@@ -1,3 +1,5 @@
+import base64
+import binascii
 import os
 import subprocess
 import threading
@@ -8,29 +10,36 @@ from pathlib import Path
 
 import webview
 
-from . import credentials, providers
+from . import bond, credentials, notes, providers, reminders
+from .config import DATA_DIR
+from .pcwatch import PICTURES_ID, known_folder
 from .agents import AGENTS
-from .config import EDITABLE, LIVE_VOICE_NOTICE, LUMI_COLORS, NATURAL_VOICE_NOTICE, NOTES_PATH, SKINS, VOICE_NOTICE
+from .config import EDITABLE, LIVE_VOICE_NOTICE, LUMI_COLORS, NATURAL_VOICE_NOTICE, SKINS, VOICE_NOTICE
 from .providers import PROVIDERS
 from .speech import VOICES
 from .system import SystemHelpers, Volume
+from .tools import ToolFailed, media_result
 
 # Command-bar keywords, matched on the first word as you type
 COMMANDS = [
     ('focus', 'Start focus', 'hourglass'),
     ('break', 'Take a 5-minute break', 'hourglass'),
     ('note', 'Add to your note', 'note'),
+    ('remind', 'Set a reminder', 'hourglass'),
+    ('reminders', 'Show reminders', 'list'),
     ('chat', 'Chat with Lumi', 'lumi'),
     ('talk', 'Talk to Lumi', 'mic'),
     ('summary', 'Show your focus summary', 'hourglass'),
-    ('play', 'Play or pause', 'playpause'),
-    ('pause', 'Play or pause', 'playpause'),
+    ('play', 'Play', 'playpause'),
+    ('pause', 'Pause', 'playpause'),
     ('next', 'Next track', 'next'),
     ('previous', 'Previous track', 'prev'),
     ('music', 'Show what\'s playing', 'music'),
     ('claude', 'Run Claude Code', 'agent'),
     ('codex', 'Run Codex', 'agent'),
     ('agents', 'Show agent sessions', 'agent'),
+    ('dashboard', 'Open the dashboard', 'settings'),
+    ('card', 'Share your Lumi card', 'lumi'),
     ('settings', 'Open Settings', 'settings'),
     ('quit', 'Quit Lumi Island', 'power'),
 ]
@@ -44,6 +53,7 @@ GUIDES = [
     ('notes', 'Your quick note', 'note notes notepad'),
     ('music', 'Music', 'music media song player volume'),
     ('agents', 'Coding agents', 'agents agent claude codex code coding'),
+    ('play', 'Play with Lumi', 'play pet petting giggle squish shake friend friendship bond name personality moves'),
     ('looks', "Lumi's looks and sounds", 'looks skin skins colour color christmas seasonal sound sounds'),
     ('menu', 'The menu', 'menu settings hide quit'),
 ]
@@ -58,6 +68,10 @@ def guide_results(rest):
     return [{'kind': 'command', 'id': 'guide', 'arg': g[0], 'title': f'Guide: {g[1]}', 'glyph': 'list'} for g in matches]
 
 
+REMINDER_WORDS = {'remind', 'reminder', 'reminders'}
+REMIND_EXAMPLE = 'Try: remind 20m stretch, or remind at 15:30 call mum'
+
+
 # A query starting with one of these (or ending in "?") is probably meant for Lumi
 QUESTION_WORDS = {'what', 'why', 'how', 'who', 'when', 'where', 'which', 'is', 'are', 'can', 'could', 'should',
                   'would', 'do', 'does', 'tell', 'explain', 'write', 'help', 'give', 'summarise', 'summarize',
@@ -65,12 +79,80 @@ QUESTION_WORDS = {'what', 'why', 'how', 'who', 'when', 'where', 'which', 'is', '
 
 
 
+CARD_MAX = 6 * 1024 * 1024  # the share card is a small picture; anything bigger isn't one
+PNG_PREFIX = 'data:image/png;base64,'
+
+
+def save_card_picture(data_url, folder, day=None):
+    """Writes the share card the Settings page drew into folder, never over an earlier one. Returns its path;
+    raises ValueError for anything that isn't a reasonably sized PNG. The page never chooses the name."""
+    if not isinstance(data_url, str) or not data_url.startswith(PNG_PREFIX) or len(data_url) > CARD_MAX:
+        raise ValueError('not a card')
+    try:
+        picture = base64.b64decode(data_url[len(PNG_PREFIX):], validate=True)
+    except binascii.Error as e:
+        raise ValueError('not a card') from e
+    if not picture.startswith(b'\x89PNG\r\n\x1a\n'):
+        raise ValueError('not a card')
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = f'lumi-card-{(day or datetime.now()).strftime("%Y-%m-%d")}'
+    for number in range(1, 1000):
+        path = folder / (f'{stem}.png' if number == 1 else f'{stem}-{number}.png')
+        try:
+            with open(path, 'xb') as out:
+                out.write(picture)
+            return path
+        except FileExistsError:
+            continue
+    raise OSError('too many cards today')
+
+
+# Where to get a key for each provider (opened from Settings and never taken from the page), and Ollama's download
+KEY_PAGES = {'gemini': 'https://aistudio.google.com/apikey', 'claude': 'https://console.anthropic.com/settings/keys',
+             'openai': 'https://platform.openai.com/api-keys', 'ollama': 'https://ollama.com/download'}
+
+
+def ai_state(config):
+    """Whether Lumi can chat yet, for the first-run offer and Settings' "Set up AI" banner."""
+    name = providers.chosen(config)
+    info = PROVIDERS[name]
+    has_key = bool(credentials.get_api_key(name))
+    # Claude's SDK can also use a signed-in profile, so a missing key doesn't prove it won't work
+    ready = (not info['needs_key']) or has_key or name == 'claude'
+    return {'ready': ready, 'provider': name, 'label': info['label'], 'needs_key': info['needs_key'], 'has_key': has_key,
+            'key_url': name in KEY_PAGES}
+
+
+def _local_server_running(url):
+    """True if something is listening where the custom server address points (Ollama's default is localhost:11434),
+    False if nothing is, and None for a server on another computer, which isn't probed."""
+    import socket
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(url or '')
+        host, port = parts.hostname, parts.port or (443 if parts.scheme == 'https' else 80)
+        if not host:
+            return False
+        if not providers.is_loopback(host):
+            return None
+        with socket.create_connection((host, port), timeout=0.4):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
 def _whom(config, provider):
     """Where typed and spoken words go, for the privacy notice."""
     if provider == 'custom':
-        url = config.get('custom_url') or ''
-        return 'your own model on this PC' if '//localhost' in url or '//127.0.0.1' in url else 'the server at ' + url
+        return providers.describe_custom_url(config.get('custom_url'))
     return PROVIDERS[provider]['label']
+
+
+def _voice_destinations(config, provider):
+    """Everyone standard voice sends something to. The notice is shown again whenever this changes."""
+    return '|'.join(['google-speech', _whom(config, provider),
+                     'microsoft-voice' if config.get('voice_engine') == 'natural' else 'windows-voice'])
 
 class IslandAPI:
     """Methods the island page can call. Underscore names keep pywebview from listing (and recursively scanning) them;
@@ -82,9 +164,33 @@ class IslandAPI:
     # --- startup ---
     def init(self):
         c = self._ctrl
-        return {'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(),
+        reached = bond.award(c.config, 'visit')  # counted before prefs, so a new unlock is already in them
+        return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(),
                 'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'offer_sounds': self._offer_sounds(),
-                'guides': self._guides_state()}
+                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup(),
+                'offer_play': self._offer_play()}
+
+    def _offer_play(self):
+        # Once: how to play with Lumi, and where to name it. Asking counts, answered or not
+        c = self._ctrl.config
+        if c.get('play_offered') or 'play' in (c.get('guides_seen') or []):
+            return False
+        c['play_offered'] = True
+        c.save()
+        return True
+
+    def played(self):
+        """You petted, tickled or squished Lumi (counted a few times a day at most)."""
+        self._ctrl.award('play')
+
+    def _offer_ai_setup(self):
+        # Lumi offers to help set up chatting once, when there's no AI behind it yet; asking counts, answered or not
+        c = self._ctrl.config
+        if c.get('ai_setup_offered') or ai_state(c)['ready']:
+            return False
+        c['ai_setup_offered'] = True
+        c.save()
+        return True
 
     # --- guides ---
     def _guides_state(self):
@@ -130,8 +236,8 @@ class IslandAPI:
         self._ctrl.config.save()
 
     # --- window plumbing ---
-    def set_hit_areas(self, shapes, page_width, content_height=0):
-        return self._ctrl.update_hit_areas(shapes, page_width, content_height)
+    def set_hit_areas(self, shapes, page_width, content_height=0, seq=None):
+        return self._ctrl.update_hit_areas(shapes, page_width, content_height, seq)
     def track_pointer(self, on): self._ctrl.set_pointer_tracking(bool(on))
     def activity_snapshot(self): return self._ctrl.activity.snapshot()
     def cancel_run(self): return self._ctrl.cancel_run()
@@ -143,9 +249,7 @@ class IslandAPI:
     def open_music(self): self._ctrl.push('music', self._ctrl.media.state)
     def open_focus(self): self._ctrl.push('focus', self._ctrl.focus.state())
     def open_notes(self):
-        content = ""
-        if NOTES_PATH.exists(): content = NOTES_PATH.read_text(encoding='utf-8')
-        self._ctrl.push('notes', {'note': content})
+        self._ctrl.push('notes', {'note': notes.read()})
     def open_chat(self):
         chat = self._ctrl._chat
         self._ctrl.push('chat', {'messages': chat.messages if chat else []})
@@ -153,19 +257,37 @@ class IslandAPI:
         self._ctrl.push('agents_panel', dict(self._ctrl.agents.state(), pick=agent, prompt=prompt))
     def open_command_bar(self): self._ctrl.open_command_bar()
     def command_closed(self): self._ctrl.restore_foreground()
-    def open_settings(self): self._ctrl.open_settings()
+    def open_settings(self, page=None): self._ctrl.open_settings(page if page in ('general', 'lumi', 'ai', 'guides', 'about') else None)
     def hide_for(self, minutes): self._ctrl.hide_for(float(minutes))
     def quit(self): self._ctrl.quit()
 
     # --- actions ---
+    def reminder_done(self, ident):
+        return self._answer_reminder(self._ctrl.reminders.remove, ident)
+    def reminder_snooze(self, ident):
+        return self._answer_reminder(self._ctrl.reminders.snooze, ident)
+    def _answer_reminder(self, act, ident):
+        try:
+            return {'ok': act(str(ident))}
+        except OSError as e:
+            print(f"Reminder Save Error: {e}")
+            return {'ok': False}  # it's still due, so it comes back
     def save_note(self, text):
-        try: NOTES_PATH.write_text(text, encoding='utf-8')
-        except Exception as e: print(f"Note Save Error: {e}")
+        """Returns {'ok': True} only once the note is on disk; the panel shows Saved or Couldn't save from this."""
+        try:
+            notes.save(str(text))
+            return {'ok': True}
+        except OSError as e:
+            print(f"Note Save Error: {e}")
+            return {'ok': False}
     def scroll(self, delta):
         if not self._ctrl.config.get('scroll_volume', True):
             return None
         return Volume.change(-1 if delta > 0 else 1)
-    def media(self, action): self._ctrl.media.control(action)
+    def media(self, action):
+        """The music panel's buttons: its middle button is a play/pause toggle, shown with the right icon."""
+        if action in ('toggle', 'play', 'pause', 'next', 'prev'):
+            threading.Thread(target=self._ctrl.media.control, args=(action,), daemon=True).start()
     def start_focus(self, minutes): self._ctrl.focus.start(int(minutes))
     def start_break(self, minutes=5): self._ctrl.focus.start(int(minutes), kind='break')
     def stop_focus(self): self._ctrl.focus.stop()
@@ -178,9 +300,11 @@ class IslandAPI:
         # Live voice is Gemini Live; with any other provider the mic uses standard voice
         live = c.config.get('voice_mode') == 'live' and PROVIDERS[provider]['live']
         seen_key = 'live_notice_seen' if live else 'voice_notice_seen'
-        if not c.config.get(seen_key):
-            # First use: say where the audio goes before the mic ever opens
-            c.config[seen_key] = True
+        # Live voice only ever goes to Gemini; standard voice goes to whoever Settings picks now
+        destinations = 'gemini-live' if live else _voice_destinations(c.config, provider)
+        if c.config.get(seen_key) != destinations:
+            # First use, or someone new would get your voice or words: say where before the mic ever opens
+            c.config[seen_key] = destinations
             c.config.save()
             spoken = NATURAL_VOICE_NOTICE if c.config.get('voice_engine') == 'natural' else ''
             notice = LIVE_VOICE_NOTICE if live else VOICE_NOTICE.format(provider=_whom(c.config, provider), spoken=spoken)
@@ -221,13 +345,7 @@ class IslandAPI:
         command = self._ctrl.agents.resume_command(session_id)
         if not command:
             return {'error': "That chat has no id to resume yet."}
-        import win32clipboard
-        win32clipboard.OpenClipboard()
-        try:
-            win32clipboard.EmptyClipboard()
-            win32clipboard.SetClipboardText(command, win32clipboard.CF_UNICODETEXT)
-        finally:
-            win32clipboard.CloseClipboard()
+        _copy_to_clipboard(command)
         return {'ok': True, 'command': command}
     def stop_agent(self): return self._ctrl.agents.stop()
     def choose_folder(self):
@@ -236,6 +354,24 @@ class IslandAPI:
         return picked[0] if picked else None
 
     # --- command bar ---
+    def _reminder_results(self, query, word, rest):
+        """"remind 20m stretch" offers to set it; "reminders" lists what's waiting, each one ready to cancel."""
+        help_row = {'kind': 'command', 'id': 'remind_help', 'title': REMIND_EXAMPLE, 'glyph': 'hourglass'}
+        if not rest or (word != 'remind' and rest.lower() in ('me', 'list')):
+            rows = [{'kind': 'command', 'id': 'cancel_reminder', 'arg': i['id'], 'glyph': 'close',
+                     'title': f"Cancel: {i['text']} · {reminders.describe(datetime.fromtimestamp(i['due']))}"}
+                    for i in self._ctrl.reminders.pending()[:6]]
+            return rows + [help_row]
+        found = reminders.parse(rest)
+        asking = bond.named('Ask Lumi', self._ctrl.config)
+        others = [{'kind': 'ask', 'id': 'ask', 'arg': query, 'title': f'{asking} "{query}"', 'glyph': 'lumi'},
+                  {'kind': 'web', 'id': 'web', 'arg': query, 'title': f'Search the web for "{query}"', 'glyph': 'globe'}]
+        if not found:
+            return [help_row] + others
+        due, text = found
+        return [{'kind': 'command', 'id': 'remind', 'arg': rest, 'glyph': 'hourglass',
+                 'title': f'Set reminder · {reminders.describe(due)} · {text}'}] + others
+
     def search(self, query):
         q = query.strip()
         if not q:
@@ -246,7 +382,9 @@ class IslandAPI:
             # "guide", "guide focus", "tour agents", "help": Lumi's guides (help with more words is a question)
             found = guide_results(rest)
             if found:
-                return {'pins': [], 'results': found}
+                return {'pins': [], 'results': [dict(r, title=bond.named(r['title'], self._ctrl.config)) for r in found]}
+        if first.lower() in REMINDER_WORDS:
+            return {'pins': [], 'results': self._reminder_results(q, first.lower(), rest.strip())}
         for word, title, icon in COMMANDS:
             if not word.startswith(first.lower()) or (rest and first.lower() != word):
                 continue
@@ -271,12 +409,16 @@ class IslandAPI:
                     results.append({'kind': 'command', 'id': 'open_note', 'title': 'Open your note', 'glyph': icon})
             elif not rest:
                 results.append({'kind': 'command', 'id': word, 'title': title, 'glyph': icon})
+        for r in results:
+            if r['kind'] == 'command' and r['id'] in ('chat', 'talk', 'card'):  # fixed titles that name Lumi
+                r['title'] = bond.named(r['title'], self._ctrl.config)
         seen = set()
         results = [r for r in results if not (r['title'] in seen or seen.add(r['title']))]
         if not rest or not results:
             results += [{'kind': 'app', 'id': a['id'], 'title': a['name'], 'icon': a['icon']} for a in self._ctrl.apps.search(q)]
         # Asking Lumi is offered first for questions, otherwise just above the web search
-        ask = {'kind': 'ask', 'id': 'ask', 'arg': q, 'title': f'Ask Lumi "{q}"', 'glyph': 'lumi'}
+        asking = bond.named('Ask Lumi', self._ctrl.config)  # the question itself is left as typed
+        ask = {'kind': 'ask', 'id': 'ask', 'arg': q, 'title': f'{asking} "{q}"', 'glyph': 'lumi'}
         looks_like_question = q.endswith('?') or first.lower() in QUESTION_WORDS or (len(q.split()) >= 4 and not results)
         web = {'kind': 'web', 'id': 'web', 'arg': q, 'title': f'Search the web for "{q}"', 'glyph': 'globe'}
         if looks_like_question:
@@ -295,22 +437,50 @@ class IslandAPI:
                 os.startfile('https://www.google.com/search?q=' + quote_plus(str(arg)))
                 return 'Searching the web'
             if ident == 'focus':
-                c.focus.start(int(arg or 25))
-                return None  # the focus countdown takes over the island
+                minutes = int(arg or 25)
+                c.focus.start(minutes)
+                return f'Focus started · {minutes} min'  # a short confirmation, then the countdown shows
             if ident == 'stop_focus': c.focus.stop(); return 'Focus stopped'
-            if ident == 'break': c.focus.start(5, kind='break'); return None
+            if ident == 'break': c.focus.start(5, kind='break'); return 'Break started · 5 min'
+            if ident == 'dashboard': threading.Timer(0.3, self.open_dashboard).start(); return None
             if ident == 'note':
-                existing = NOTES_PATH.read_text(encoding='utf-8') if NOTES_PATH.exists() else ''
-                NOTES_PATH.write_text((existing.rstrip('\n') + '\n' if existing.strip() else '') + str(arg), encoding='utf-8')
+                try:
+                    c.push('note_added', {'note': notes.append(str(arg)), 'line': str(arg)})
+                except OSError as e:
+                    print(f"Note Save Error: {e}")
+                    return "Couldn't save to your note"
                 return 'Added to your note'
+            if ident == 'remind':
+                found = reminders.parse(str(arg)) if arg else None  # read again now: "in 20 minutes" counts from Enter
+                if not found:
+                    return REMIND_EXAMPLE
+                try:
+                    c.reminders.add(found[1], found[0])
+                except ValueError as e:
+                    return str(e)
+                except OSError as e:
+                    print(f"Reminder Save Error: {e}")
+                    return "Couldn't save the reminder"
+                return f'Reminder set for {reminders.describe(found[0])}'
+            if ident == 'remind_help': return REMIND_EXAMPLE
+            if ident == 'reminders':
+                waiting = c.reminders.pending()
+                if not waiting:
+                    return 'No reminders'
+                return f"{len(waiting)} waiting. Next {reminders.describe(datetime.fromtimestamp(waiting[0]['due']))}"
+            if ident == 'cancel_reminder':
+                return 'Reminder cancelled' if c.reminders.remove(str(arg)) else 'That reminder is already gone'
             if ident == 'open_note': threading.Timer(0.3, self.open_notes).start(); return None
             if ident == 'chat': threading.Timer(0.3, self.open_chat).start(); return None
             if ident == 'guide' and arg in GUIDE_IDS: threading.Timer(0.4, c.push, args=('guide', {'id': arg})).start(); return None
             if ident == 'talk': threading.Timer(0.4, self.start_listening).start(); return None
             if ident == 'summary': threading.Timer(0.3, c.offer_weekly_summary, kwargs={'force': True}).start(); return None
-            if ident in ('play', 'pause'): c.media.control('play'); return None
-            if ident == 'next': c.media.control('next'); return None
-            if ident == 'previous': c.media.control('prev'); return None
+            if ident in ('play', 'pause', 'next', 'previous'):
+                action = 'prev' if ident == 'previous' else ident
+                try:
+                    return media_result(action, c.media.control(action))
+                except ToolFailed as e:
+                    return str(e)
             if ident == 'music': threading.Timer(0.3, self.open_music).start(); return None
             if ident == 'agent':
                 # Straight to work in the last folder; with no folder yet, the panel opens with the task filled in
@@ -323,6 +493,7 @@ class IslandAPI:
                 threading.Timer(0.3, self.open_agents, kwargs=arg).start(); return None
             if ident == 'agents': threading.Timer(0.3, self.open_agents, kwargs=arg or {}).start(); return None
             if ident == 'settings': c.open_settings(); return None
+            if ident == 'card': c.open_settings('lumi'); return None
             if ident == 'quit': threading.Timer(0.2, c.quit).start(); return None
         except Exception as e:
             print(f"Command Error: {e}")
@@ -338,8 +509,24 @@ PREVIEWS = {
     'listening': 'Listening', 'thinking': 'Thinking', 'checking': 'Checking', 'working': 'Working', 'replying': 'Replying',
     'speaking': 'Speaking', 'waiting': 'Waiting',
     'dance': 'Dancing', 'music': 'Music', 'focus': 'Focus', 'break': 'Break', 'sleepy': 'Sleepy', 'coding': 'Coding',
+    'wink': 'Wink', 'twirl': 'Twirl', 'love': 'Hearts',
+    'shield': 'Covering its eyes', 'curious': 'Watching a download', 'umbrella': 'Umbrella', 'mug': 'Morning mug',
+    'headphones': 'Headphones',
     'snowfall': 'Snowfall', 'present': 'Present', 'jingle': 'Jingle', 'brrr': 'Brrr', 'merry': 'Merry Christmas',
 }
+
+# Mobile money numbers for "Support Lumi" in Settings > About (also in README.md)
+SUPPORT_NUMBERS = {'kenya': '+254707582239', 'uganda': '+256752634420'}
+
+
+def _copy_to_clipboard(text):
+    import win32clipboard
+    win32clipboard.OpenClipboard()
+    try:
+        win32clipboard.EmptyClipboard()
+        win32clipboard.SetClipboardText(text, win32clipboard.CF_UNICODETEXT)
+    finally:
+        win32clipboard.CloseClipboard()
 
 
 class SettingsAPI:
@@ -349,13 +536,25 @@ class SettingsAPI:
     def __init__(self, controller):
         self._ctrl = controller
 
+    def copy_support_number(self, country):
+        """Copies one of the fixed support numbers (the page can't put any other text on the clipboard)."""
+        number = SUPPORT_NUMBERS.get(country)
+        if not number:
+            return {'ok': False, 'error': 'Unknown number.'}
+        try:
+            _copy_to_clipboard(number)
+        except Exception:
+            return {'ok': False, 'error': f"Couldn't copy. The number is {number}"}
+        return {'ok': True, 'number': number}
+
     def get(self):
         c = self._ctrl
         values = {k: c.config.get(k) for k in EDITABLE}
         keys = {name: {'set': credentials.has_stored_key(name), 'from_env': credentials.key_from_environment(name),
                        'env': credentials.ENVIRONMENT.get(name)} for name in PROVIDERS}
         return {'values': values, 'monitors': c.monitor_names(), 'hotkey_error': c.hotkey_error, 'colors': LUMI_COLORS,
-                'skins': SKINS, 'voices': VOICES, 'providers': PROVIDERS, 'keys': keys}
+                'skins': SKINS, 'voices': VOICES, 'providers': PROVIDERS, 'keys': keys, 'friendship': self.friendship(),
+                'data_dir': str(DATA_DIR)}
 
     def set(self, key, value):
         if key not in EDITABLE:
@@ -375,6 +574,65 @@ class SettingsAPI:
         error = self._ctrl.apply_setting(key, value)
         return {'ok': error is None, 'error': error}
 
+    def friendship(self):
+        """Your bond with Lumi and everything Settings needs to show about it."""
+        c = self._ctrl.config
+        return {'bond': bond.state(c), 'levels': list(bond.LEVELS), 'accessories': bond.ACCESSORIES, 'moves': bond.MOVES,
+                'personalities': {k: v['label'] for k, v in bond.PERSONALITIES.items()},
+                'pet_name': bond.clean_name(c.get('pet_name')) or bond.DEFAULT_NAME,
+                'personality': bond.personality(c), 'accessory': bond.worn_accessory(c)}
+
+    def card_data(self):
+        """The numbers on the share card: your Lumi's name and friendship, and your focus streak and totals."""
+        c = self._ctrl
+        friendship = bond.state(c.config)
+        week = c.focus.week_summary(0)
+        return {'name': bond.clean_name(c.config.get('pet_name')) or bond.DEFAULT_NAME, 'level': friendship['level'],
+                'level_name': friendship['name'], 'streak': c.focus.streak(), 'week': week['minutes'],
+                'total': c.focus.totals()['minutes'], 'sessions': c.focus.totals()['sessions'],
+                'skin': c.active_skin(), 'accessory': bond.worn_accessory(c.config)}
+
+    def save_card(self, data_url):
+        """Saves the card to Pictures\\Lumi Island and shows it in File Explorer."""
+        try:
+            path = save_card_picture(data_url, known_folder(PICTURES_ID, 'Pictures') / 'Lumi Island')
+        except ValueError:
+            return {'ok': False, 'error': "That picture couldn't be saved."}
+        except OSError as e:
+            print(f"Card Save Error: {e}")
+            return {'ok': False, 'error': "Couldn't write to your Pictures folder."}
+        subprocess.Popen(['explorer', f'/select,{path}'])
+        return {'ok': True, 'name': path.name}
+
+    def weather_status(self):
+        w = self._ctrl.weather
+        town = self._ctrl.config.get('weather_city') or ''
+        return {'town': town, 'checking': town != (w.checked_town or ''), 'place': w.place,
+                'raining': w.raining, 'error': w.error}
+
+    def ai_status(self):
+        """Is there an AI behind Lumi yet? Drives the "Set up AI" banner; also says whether a local server is running."""
+        c = self._ctrl.config
+        state = ai_state(c)
+        if state['provider'] == 'custom':
+            state['server_running'] = _local_server_running(c.get('custom_url'))
+        return state
+
+    def open_key_page(self, which):
+        """Opens the page where you get a key (or download Ollama). Only addresses from KEY_PAGES, never one from the page."""
+        url = KEY_PAGES.get(which)
+        if not url:
+            return {'ok': False}
+        os.startfile(url)
+        return {'ok': True}
+
+    def use_local_model(self):
+        """Points Lumi at a model on this PC (Ollama's address unless you've set your own), which needs no key."""
+        error = self._ctrl.apply_setting('ai_provider', 'custom')
+        if not error and not self._ctrl.config.get('custom_url'):
+            error = self._ctrl.apply_setting('custom_url', 'http://localhost:11434/v1')
+        return {'ok': error is None, 'error': error, 'server_running': _local_server_running(self._ctrl.config.get('custom_url'))}
+
     def set_api_key(self, value, provider='gemini'):
         if provider not in PROVIDERS:
             return {'ok': False, 'error': 'Unknown provider.'}
@@ -393,12 +651,15 @@ class SettingsAPI:
 
     def test_voice(self):
         """Says a line in the chosen voice, so you can hear it from Settings."""
-        threading.Thread(target=lambda: self._ctrl.chat().speak("Hi, I'm Lumi. This is how I sound."), daemon=True).start()
+        line = bond.named("Hi, I'm Lumi. This is how I sound.", self._ctrl.config)
+        threading.Thread(target=lambda: self._ctrl.chat().speak(line), daemon=True).start()
 
     def preview(self, name):
         """Plays a reaction, working state or mood on the real Lumi for a few seconds."""
         if name not in PREVIEWS:
             return {'ok': False, 'error': 'Unknown reaction.'}
+        if name in bond.MOVES and name not in bond.state(self._ctrl.config)['moves']:
+            return {'ok': False, 'error': "That move isn't unlocked yet."}
         self._ctrl.push('preview', {'name': name, 'label': PREVIEWS[name]})
         return {'ok': True}
     def close(self): self._ctrl.close_settings()

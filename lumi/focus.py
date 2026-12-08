@@ -71,6 +71,8 @@ class FocusManager:
             if kind == 'focus':
                 data['milestone'] = self._milestone()
             self._push('focus_end', data)
+            if kind == 'focus' and self.on_completed:
+                self.on_completed()
 
     # --- milestones ---
     def _milestone(self):
@@ -88,6 +90,7 @@ class FocusManager:
         return None
 
     milestone_allowed = None  # set by the controller: records a milestone and says whether to show it
+    on_completed = None  # set by the controller: a focus session was finished
 
     def streak(self):
         """Days in a row, ending today (or yesterday, if nothing yet today), with a finished focus session."""
@@ -131,6 +134,12 @@ class FocusManager:
                         'minutes': minutes, 'completed': completed})
         try: FOCUS_LOG_PATH.write_text(json.dumps(entries, indent=1), encoding='utf-8')
         except Exception as e: print(f"Focus Log Error: {e}")
+
+    def totals(self):
+        """Everything in the log: minutes focused and sessions finished."""
+        entries = self._read()
+        return {'minutes': sum(e.get('minutes', 0) for e in entries),
+                'sessions': sum(1 for e in entries if e.get('completed'))}
 
     def today(self):
         today = date.today().isoformat()

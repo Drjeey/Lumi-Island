@@ -9,6 +9,8 @@ config.json.tmp
 
 # Personal scratch notes
 notes.txt
+focus_log.json
+reminders.json*
 
 # HyperFrames caches
 video/.hyperframes/
@@ -24,3 +26,10 @@ installer/Output/
 # Promo video source and renders, and design-review notes: local only, not part of the app
 video/
 .impeccable/
+design/netlify-site/
+# commercial recordings stay local; see design/prototype/assets/music/README.md
+design/prototype/assets/music/*.mp3
+design/prototype/assets/music/*.m4a
+design/prototype/assets/music/*.ogg
+design/prototype/assets/music/*.wav
+design/launch/*.mp4
