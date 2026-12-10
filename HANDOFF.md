@@ -15,14 +15,14 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Lumi Island:** a Windows "Dynamic Island" overlay with Lumi, a small AI pet. Python + pywebview, UI in HTML/CSS/JS. Repo: `Drjeey/Lumi-Island`.
 - **Run:** `pip install -r requirements.txt`, then `python island7.py`. An installed copy of Lumi may already be running on this PC.
 - **Code map:** see "Code layout" in `README.md`. Agent following is in `lumi/agents.py`.
-- **Version:** local 1.2.0 installer built at the user's request. Latest published release remains 1.1.1; this artifact has not been published or installed. Installer spec: `installer/LumiIsland.spec`.
+- **Version:** 1.2.0, released on GitHub as `v1.2.0` on 10 Dec 2026 at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
 - **Web prototype (the island world):** `design/prototype/`, served with `python -m http.server 8765 --directory design/prototype`. It is meant as a tour of Lumi's features, with a soft, never-fail tone. Public deployment is postponed until the user says so.
 - **Licence:** code is MIT (© Jeremy Kasule). The Lumi name, character and artwork are not.
 
 ## Current state (10 Dec 2026)
 
-- **Branch:** `release-1.1.1`. The 1.2.0 work was committed locally on 10 Dec 2026; it has not been pushed.
-- **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed. Not installed or published. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
+- **Branch:** `release-1.1.1` holds 1.2.0 and is merged into `main`.
+- **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
 
 ## Coucou: what we may use
 

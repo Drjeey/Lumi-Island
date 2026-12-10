@@ -65,7 +65,7 @@ The microphone uses `sounddevice`, which installs on any Python version. If `PyA
 
 ### Practical tools (1.2.0)
 
-Open **Tools** from the island menu or type `tools` in the command bar. The Tools window contains:
+Quick actions happen in the island itself: selected text (**Ctrl+Alt+L**), dictation (**Ctrl+Alt+D**), a dropped file, and `usage` or `meeting` in the command bar. For everything else, open **Tools** from the island menu or type `tools` in the command bar. The Tools window is grouped into Ask, Plan, Launch and Agents:
 
 - **Text:** preview/edit selected text and ask the configured AI to explain, summarize, translate or rewrite it. Optional **Ctrl+Alt+L** reads selections from apps that support Windows UI Automation; paste text when selection capture is unavailable.
 - **Screenshot:** capture a local preview, select a region, then explicitly send that region and a question to an image-capable AI model. Nothing is uploaded by capturing alone.
