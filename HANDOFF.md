@@ -22,7 +22,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 ## Current state (10 Dec 2026)
 
 - **Branch:** `release-1.1.1`. The 1.2.0 work was committed locally on 10 Dec 2026; it has not been pushed.
-- **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,807,500 bytes), rebuilt by Claude Code after the fixes below; checksum and release notes alongside it. Packaged checks passed. Not installed or published. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
+- **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed. Not installed or published. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
 
 ## Coucou: what we may use
 
