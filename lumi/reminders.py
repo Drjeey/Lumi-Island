@@ -12,6 +12,18 @@ import uuid
 from datetime import datetime, timedelta
 
 MAX_REMINDERS = 50
+RECURRENCES = ('none', 'daily', 'weekdays', 'weekly')
+
+
+def next_occurrence(item, now):
+    """Next civil-time occurrence; missed repeats never build up a backlog."""
+    base = datetime.fromtimestamp(item.get('scheduled_due', item['due']))
+    candidate = datetime.combine(max(base.date(), now.date()), base.time())
+    for _ in range(8):
+        valid = item.get('repeat') == 'daily' or (item.get('repeat') == 'weekdays' and candidate.weekday()<5) or (item.get('repeat') == 'weekly' and candidate.weekday()==base.weekday())
+        if valid and candidate>now:return candidate.timestamp()
+        candidate += timedelta(days=1)
+    raise ValueError('Unknown recurrence.')
 MAX_TEXT = 200
 MAX_AHEAD = timedelta(days=366)
 REPEAT_SECONDS = 15   # how often the island is told again about a reminder that's still waiting
@@ -156,7 +168,9 @@ class Reminders:
             return []
         try:
             data = json.loads(self._path.read_text(encoding='utf-8'))
-            return [{'id': str(i['id']), 'text': str(i['text'])[:MAX_TEXT], 'due': float(i['due'])}
+            return [{'id': str(i['id']), 'text': str(i['text'])[:MAX_TEXT], 'due': float(i['due']),
+                     'repeat': i.get('repeat') if i.get('repeat') in RECURRENCES else 'none',
+                     'paused': i.get('paused') is True, 'scheduled_due':float(i.get('scheduled_due',i['due']))}
                     for i in data][:MAX_REMINDERS]
         except Exception as e:
             print(f"Reminders Load Error: {e}")
@@ -176,19 +190,21 @@ class Reminders:
         self._items = items  # only once it's on disk: what's shown is what will survive a restart
 
     # --- changes ---
-    def add(self, text, due):
+    def add(self, text, due, repeat='none'):
         """Saves a reminder. Raises ValueError when there are too many, OSError if it couldn't be written."""
         with self._lock:
+            if repeat not in RECURRENCES:raise ValueError('Choose daily, weekdays, weekly, or once.')
+            if repeat=='weekdays' and due.weekday()>=5:raise ValueError('Choose a weekday for the first occurrence.')
             if len(self._items) >= MAX_REMINDERS:
                 raise ValueError(f'You already have {MAX_REMINDERS} reminders.')
             item = {'id': uuid.uuid4().hex[:12], 'text': ' '.join(str(text).split())[:MAX_TEXT] or DEFAULT_TEXT,
-                    'due': due.timestamp()}
+                    'due': due.timestamp(), 'scheduled_due':due.timestamp(), 'repeat':repeat, 'paused':False}
             self._save(sorted(self._items + [item], key=lambda i: i['due']))
             return dict(item)
 
-    def pending(self):
+    def pending(self, include_paused=False):
         with self._lock:
-            return [dict(i) for i in self._items]
+            return [dict(i) for i in self._items if include_paused or not i.get('paused')]
 
     def remove(self, ident):
         """Done with it, or cancelled. True if it was there."""
@@ -199,7 +215,30 @@ class Reminders:
             self._save(kept)
             return True
 
+    def complete(self, ident):
+        with self._lock:
+            item=next((i for i in self._items if i['id']==ident),None)
+            if not item:return False
+            if item.get('repeat','none')=='none':return self.remove(ident)
+            items=[dict(i) for i in self._items]
+            for row in items:
+                if row['id']==ident:
+                    row['due']=row['scheduled_due']=next_occurrence(row,datetime.fromtimestamp(self._clock()))
+            self._save(sorted(items,key=lambda i:i['due']));return True
+
+    def pause(self, ident, paused):
+        with self._lock:
+            items=[dict(i) for i in self._items]
+            for row in items:
+                if row['id']==ident:
+                    row['paused']=paused is True
+                    if not row['paused'] and row.get('repeat','none')!='none' and row['due']<=self._clock():
+                        row['due']=row['scheduled_due']=next_occurrence(row,datetime.fromtimestamp(self._clock()))
+                    self._save(items);return True
+            return False
+
     def snooze(self, ident, minutes=SNOOZE_MINUTES):
+        if not isinstance(minutes,(int,float)) or not 1<=minutes<=10080:raise ValueError('Snooze between 1 minute and 7 days.')
         with self._lock:
             items = [dict(i) for i in self._items]
             for item in items:
@@ -214,7 +253,7 @@ class Reminders:
         """Tells the island about the oldest reminder that's due: at once when it's new, then every few seconds."""
         now = self._clock()
         with self._lock:
-            due = [i for i in self._items if i['due'] <= now]
+            due = [i for i in self._items if i['due'] <= now and not i.get('paused')]
         if not due:
             self._told = (None, 0.0)
             return

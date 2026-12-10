@@ -18,6 +18,31 @@ The roadmap from the product audit, and a record of each phase as it's done. Ref
 
 ---
 
+## Practical tools (8 Dec 2026, implemented; live-device acceptance pending)
+
+The user approved all ten useful functions. They share a normal **Tools** window opened from the island menu/command bar; Lumi's character artwork is unchanged. Architecture and acceptance details: [PRACTICAL-TOOLS.md](design/PRACTICAL-TOOLS.md).
+
+| Feature | What changed | Trigger / dependencies / performance |
+|---|---|---|
+| Selected text | Explain, summarize, translate, rewrite with editable preview | Optional Ctrl+Alt+L, Windows UI Automation; bounded selection and explicit AI action |
+| Screenshot help | Desktop preview, pointer/coordinate crop and explicit image question | User capture only, in-memory PNG; configured image-capable model |
+| Dictation | Start/Stop or hold Ctrl+Alt+D, transcript review, Insert/Copy | Explicit shortcut opt-in; sounddevice/Google speech, max 60 seconds, original-window checks |
+| Meetings | Next seven days, countdown and validated Join | Explicit classic Outlook COM refresh; max 30 meetings, no AI upload |
+| Files | Drop/picker text/PDF/image preview, explain/summarize, suggested filename and confirmed rename | 10 MB limit, pypdf text extraction bounded by pages/characters; dropped copies cannot rename originals |
+| Workspaces | Named apps/folders/HTTPS lists with exact target preview | Explicit save/launch, max 12 targets; no script execution |
+| Calculator | Arithmetic/percent, units, timezones, optional dated currency conversion | Local AST/zoneinfo; explicit Frankfurter request for currency; tzdata included for Windows |
+| Agent attention | Waiting approvals/questions, supported Claude answers, resume in new terminal | Updated opt-in Claude hook preview; validated CLI/session arguments; Codex questions unsupported |
+| Saved search | Snippets plus local note/reminder search with source/copy | Local atomic JSON, bounded results/storage; no background clipboard collection |
+| Recurring reminders | Daily/weekdays/weekly, pause/resume/skip and selectable snooze | Existing scheduler with persistent schedule anchor and missed-date advancement |
+
+`lumi/practical.py` owns local storage/conversions, `desktop_tools.py` owns native helpers, and `practical_api.py` is the Tools bridge. The UI is `ui/toolbox.*`; the existing controller, command bar, reminder scheduler and permission bridge supply integration. No new rendering engine or character redesign.
+
+**Validation:** 20 Python tests passed with the repo-local runtime; six Node character/state/hit-geometry tests passed; toolbox/island JavaScript syntax checks passed. Native tests drove the actual Tools window with disposable local data: ten sections, bridge arithmetic/timezones, snippet search, workspace persistence, daily reminder pause/resume/remove, file preview, synthetic-image crop (including validation errors), agent state and Claude question fields. Native character regression passed 23 poses, reduced motion, interruption, five skins at 60px, CSS zoom 100/125/150% and settled resize geometry. Provider/transcription boundaries are mocked in automated tests.
+
+**Not yet validated:** real AI responses/images, UI Automation selection, microphone/Google transcription, original-app insertion, actual desktop capture, private Outlook data, terminal/workspace launches, packaged installer, manual visual/accessibility review and multi-monitor/scaling. No external settings or accounts were changed. Calendar support currently requires classic Outlook; PDFs have no OCR. Keep these limits visible when describing the feature.
+
+---
+
 ## Phase A: Critical fixes (done, 30 Oct 2026)
 
 All changes are in `island7.py` unless noted.
@@ -2653,3 +2678,64 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - `LumiIsland-Setup-1.1.1.exe`, SHA-256 `f32b9c5b5a89d850f02c9e011b1025e38f8c4628d298c5e1cdc80d86cad95221`. Published as GitHub release v1.1.1 (latest); 1.1.0 stays up as the previous release.
 - **Tested:** the bundled code was read back from the built exe: `lumi.api` has `copy_support_number` and the numbers, `lumi.config` has 1.1.1, and `lumi.window` has both flash fixes. The bundled `settings.js` calls the copy method. The built `LumiIsland.exe` launched 10 times while the screen was recorded: no light frames, and it was still running each time.
 - **Not tested:** clicking Copy inside the built exe itself (it was tested in the app run from source), and running the Setup.exe (it would upgrade the copy installed on this PC).
+
+## Backlog item 1: Claude Code permission requests (8 Dec 2026)
+- **Feature:** an off-by-default Settings switch previews the exact `~/.claude/settings.json` change. Enabling backs up the prior file, then adds a `PermissionRequest` command hook while preserving other settings and hooks. A changed settings file requires a fresh preview.
+- **Island:** pending requests show the tool name, working folder, and full JSON input with Allow once and Deny buttons. The prompt stays open until answered or expired; Esc denies. Several requests queue in arrival order.
+- **Bridge:** `lumi/permissions.py` hosts an authenticated loopback endpoint only while enabled. The hook process exits without a decision if Lumi is closed or disabled, so Claude Code resumes its own permission flow. A pending request expires after 110 seconds; the configured hook timeout is 120 seconds. The bridge releases waiters when Lumi quits.
+- **Tested:** Python compilation; `node --check` on both changed UI scripts; `git diff --check`; four Python tests covering settings preservation and backup, stale preview, allow/deny hook JSON, closed/disabled/shutdown behavior, and stdin/stdout pipes in a Windows GUI subsystem process.
+- **Not tested:** a live Claude Code permission request or the real pywebview window. The source Python environment lacks `webview`. The user's `~/.claude/settings.json` has not been changed and the feature remains off on this PC.
+
+
+## Agent usage meter (8 Dec 2026)
+- User selected item 8 from Claude’s added ideas. Settings > General now has Refresh usage: remaining percentages, reset times, snapshot timestamps, and an older-snapshot label after five minutes. At 10% remaining or less it suggests updating HANDOFF.md before switching agents. It never edits the handoff automatically.
+- Codex: reads at most 512 KB from each of the 20 most recently modified session logs and chooses the newest token_count rate-limit event. It does not query an API or read credentials. Percentages are reported allowance, never inferred from token counts.
+- Claude Code: optional `island7.py --claude-usage-statusline` receives the documented status-line JSON and saves only the five-hour and seven-day allowance fields to claude-usage.json. Settings offers a setup snippet; users must back up and merge it into their Claude settings. Existing status-line commands are not changed automatically.
+- Missing, malformed and expired windows show as unavailable. No background polling; refresh is explicit. Times render in the user’s local timezone. Snapshots can lag actual account usage or refer to an earlier login.
+- Tested: seven Python tests pass (usage validation, zero usage, newest event, privacy, low allowance, and existing permission tests); JS syntax and Python compilation checks. Real local Codex snapshot read in 0.311 seconds and contained both windows.
+- Not tested: real pywebview Settings UI (webview missing), Claude collector during a live Claude session, installer build. No external settings changed. Smoothness investigation found no running Lumi/Python process to measure; CPU/paint/scaling checks remain pending.
+- References checked: https://code.claude.com/docs/en/statusline and https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md .
+
+
+## Lumi 2.0: preserve the cute look (8 Dec 2026)
+- User found the new face weird. Restored full dark rounded neutral eyes and softer neutral body shading; removed everyday eyebrows and the neutral mouth. Shrunk expression mouths and removed the curved smile while the mouth is open.
+- Character behavior and animation timing remain in the existing app. No new rendering dependency.
+- Tested: JavaScript syntax, three character behavior tests and git diff whitespace check. Full visual acceptance and broader 2.0 QA remain pending.
+
+
+## Lumi 2.0: expression and transition polish (8 Dec 2026)
+- Corrected a conflict between the original sleepy style and the new rig: sleepy now has half-lidded open eyes; actual sleep keeps closed lids. Affectionate uses the original happy eye arcs. Smiles and open mouths no longer draw over each other. No permanent eyebrows or stronger grey/plastic shading were reintroduced.
+- Waking yields to new chat activity, and listening can interrupt a reaction. Existing gestures, skins, voice mouth, preferences and friendship progression remain integrated with the current app. No new production dependencies.
+- Native hit paint now stays inside a conservative common area while the island resizes. It includes an 8% safety margin around the existing spring’s 7% overshoot/undershoot. Lumi’s moving hit paint waits until it arrives. Full clickable bounds return on settling; controls outside the common area are briefly unavailable during the resize.
+- Resolved the failed resize test: normal pointer-leave handling started collapsing the dashboard while the assertion ran. The QA test now holds the panel open and waits on transition state, then verifies full width/height. This does not change production auto-close behavior.
+- Tested: six Node tests; seven Python tests; Python compilation and four JS syntax checks; git diff whitespace check. Real native WebView checks cover 23 poses, corrected sleepy/smile/affectionate styles, waking interruption, voice handoff, reduced motion, five skins at 60px, CSS zoom 100/125/150%, and restored full hit bounds after resizing. The current runtime reported devicePixelRatio 1.5.
+- Remaining: CSS zoom checks do not verify moving between physical monitors, OS scaling changes, a top taskbar or system sleep/wake. Live music access is denied in the QA sandbox. No installer build or release. Actual-screenshot review of all final poses is still limited; the user’s cute-look direction remains the acceptance baseline.
+- QA tools: tests/run_character.py runs the actual app with disposable local preferences and avoids registering a global shortcut. tests/verify_character_native.py checks its live WebView. tests/profile_character.py samples the QA process tree’s CPU, RSS and native paint durations; data stays in .runtime/character-qa.
+- Performance evidence: native expansion paint count was 20 in both optimized 3-second samples, versus 52 initially. CPU varied about 62–132% of one core and paint p95 49–161 ms; final sample idle CPU 27%, dancing 13%, hidden 0%, process-tree RSS about 468–514 MiB. These short instrumented samples establish fewer paint requests, not stable CPU or latency improvement. Sustained performance QA remains open.
+
+
+## Local release 1.2.0 build (started 9 Dec, completed 10 Dec 2026)
+- User requested a release file and selected version 1.2.0. Updated lumi/config.py, installer version and README hash example. Latest published release remains 1.1.1; this request does not publish or install anything.
+- Added installer/build_release.py to use local .runtime dependencies and keep PyInstaller caches/build output inside the repo. App output is dist/release-1.2.0/LumiIsland; Inno Setup reads this versioned folder.
+- Pre-build checks: 20 Python tests and six character Node tests pass; Python compilation, JS syntax and whitespace checks pass. PyInstaller 6.22.3 and Inno Setup 6 are being used.
+- Completed: `installer/Output/LumiIsland-Setup-1.2.0.exe`, 64,362,777 bytes. SHA-256 `4e9f50ddcef1ee94bc97b5974a5e0a37f24347bb6cc02fed79f26f82f7a90a65`. Notes and checksum are in the same folder. PyInstaller and Inno Setup builds succeeded; installer ProductVersion is 1.2.0.
+- Packaged validation: required modules/version present, all bundled UI files match source, actual frozen permission hook exits promptly when Lumi is closed and returns a live Deny decision, usage collector prints remaining allowance and saves its snapshot. These used disposable repository-local APPDATA; normal user settings were untouched.
+- Build isolation: the first analysis picked up optional ML libraries from the developer's global Python environment. The builder now uses the local .runtime dependency set and excludes unused Torch/TensorFlow/Transformers integrations. No production ML feature was removed.
+- Not tested: running the Setup.exe, normal bundled GUI startup or a clean PC. The existing installed app was not upgraded, and no commit, release publication or signing occurred. Live-device acceptance limits from the preceding sections remain.
+
+## Review of Codex's 1.2.0 work: non-English text in the Claude hook (10 Dec 2026)
+- **Bug:** the packaged hook (and source runs on Python 3.13) read Claude Code's UTF-8 in the Windows ANSI code page. Accents and symbols showed garbled on the island, and answers to a question went back garbled. Reproduced with the built 1.2.0 exe.
+- **Fix:** `read_utf8` in `lumi/permissions.py` reads the bytes and decodes them; the usage collector (`lumi/usage.py`) uses it too.
+- **Tested:** new test in `tests/test_permissions.py`; 21 Python tests pass. A non-ASCII question and answer round-tripped through source (3.13) and the rebuilt exe. `tests/verify_packaged_release.py` passes. No live Claude Code request yet.
+- **Still open:** turning Allow/Deny off leaves Lumi's hook in `~/.claude/settings.json`, and uninstalling leaves it pointing at a missing exe. There is no "remove" action yet.
+
+## Allow/Deny removal and feature tests (10 Dec 2026)
+- **Removal:** turning the setting off offers to take Lumi's entry out of Claude Code's settings (same preview and backup as enabling); a Remove button stays if you keep it. The uninstaller runs `--remove-claude-hook`, which removes only that copy's entries (and its usage status line).
+- **Fixes:** CRLF settings files were always refused as "changed since the preview"; ticked answers were cleared when another request arrived; weekly Codex usage showed as "168 hours".
+- **Tested:** see the HANDOFF.md log of the same date. Real Claude Code requests, AI, microphone, capture, selection, Outlook and launch actions are still untested, and the installer has not been run.
+
+## Island quick actions and Tools panel redesign (10 Dec 2026)
+- **Island:** one action card (`ui/island-actions.js`) for selected text (Ctrl+Alt+L), dictation (Ctrl+Alt+D), a dropped file, agent limits (`usage` in the command bar) and the next Outlook meeting (`meeting`). It waits until closed or Esc; an agent permission request takes priority. The page reaches only a fixed list of Tools methods (`IslandAPI.quick`).
+- **Panel:** `ui/toolbox.html` and `toolbox.css` rebuilt in the island's style: Ask, Plan, Launch, Agents; shorter explanations.
+- **Tested (native window, throwaway data):** each card's buttons are reachable, card stays until Esc, dictation insert with no target explains why, usage meters, dropped file, panel tabs; existing character, Tools and permission checks; 23 Python and 6 Node tests. AI answers and meetings used stand-in data.
+- **Not tested:** real hotkeys, microphone, AI reply, Outlook, inserting into another app.

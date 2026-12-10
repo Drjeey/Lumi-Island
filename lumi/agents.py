@@ -647,6 +647,20 @@ class AgentManager:
         command = f'codex resume {s.chat_id}' if s.agent == 'codex' else f'claude --resume {s.chat_id}'
         return f'cd "{s.cwd}"; {command}' if s.cwd else command  # Claude Code finds a chat from the folder it was in
 
+    def resume_in_terminal(self, session_id):
+        with self._lock:
+            session=self._sessions.get(str(session_id))
+            if not session or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',session.chat_id or ''):
+                raise ValueError('No valid resumable session is available.')
+            exe=find_cli(session.agent)
+            if not exe:raise ValueError('Install that agent CLI first.')
+            cwd=session.cwd or str(Path.home())
+            if not Path(cwd).is_dir():raise ValueError('The original project folder no longer exists.')
+            verb='resume' if session.agent=='codex' else '--resume'
+            command="& '"+str(exe).replace("'","''")+"' "+verb+" '"+session.chat_id+"'"
+        subprocess.Popen(['powershell.exe','-NoProfile','-NoExit','-Command',command],cwd=cwd,
+                         creationflags=subprocess.CREATE_NEW_CONSOLE)
+
     # --- following sessions run elsewhere ---
     def forget_watched(self):
         """Following was turned off: the sessions it found leave the island."""

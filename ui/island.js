@@ -24,9 +24,9 @@ const api = () => window.pywebview && window.pywebview.api;
 const nameFixedText = createNamer(document.body);  // made now, before anything is added to the page
 function call(name, ...args) { const a = api(); return a && a[name] ? a[name](...args) : Promise.resolve(null); }
 
-const EXPANDED = ['dashboard', 'notes', 'music', 'menu', 'command', 'focus', 'chat', 'agents'];
+const EXPANDED = ['dashboard', 'notes', 'music', 'menu', 'command', 'focus', 'chat', 'agents', 'permission', 'action'];
 // These panels hold text you select with the mouse, so only their headers drag the window
-const TEXT_PANELS = ['notes', 'command', 'chat', 'agents'];
+const TEXT_PANELS = ['notes', 'command', 'chat', 'agents', 'permission', 'action'];
 // Where Lumi sits under each island size (the command bar's and chat's heights vary, see lumiTop)
 const LUMI_TOP = { idle: 60, dashboard: 130, music: 176, notes: 206, menu: 90, focus: 166 };
 
@@ -39,6 +39,7 @@ let focusMinutes = 25;        // the length picked in the focus panel
 let statusActive = false;     // listening, thinking or speaking is showing in the compact island
 let media = { active: false };
 let agents = { sessions: [], running: false, available: {} };  // Claude Code and Codex sessions (agents.py)
+let permissionRequests = [];
 let previewAmbient = null;  // a mood being tried out from Settings
 let toast = null;             // { kind: 'toast' | 'volume' } while a short confirmation shows
 let chatWaiting = false;
@@ -70,6 +71,7 @@ let cardActions = null, cardShrinkingTo = null, cardShrinkTimer = null;
 let reminderShowing = null, reminderSeen = null;
 const CARD_LINGER_MS = 250;  // long enough for the click area behind the card to be repainted
 function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary }) {
+    if (permissionRequests.length) return;
     hideBubble();
     cardActions = { onPrimary, onSecondary };
     reminderShowing = null;  // whatever this card is, it replaces a reminder (which comes back shortly)
@@ -130,8 +132,9 @@ function soundFor(name) {
     lastSound = performance.now();
     sounds.play(name, (prefs.sound_volume ?? 60) / 100);
 }
+let characterRig = null, characterBehavior = null;
 const lumiState = createLumiState({
-    apply: s => { dom.lumi.className = STATE_CLASS[s] || 'mood-idle'; queueMicrotask(() => { syncPeek(); trackHitAreas(); }); },
+    apply: s => { dom.lumi.className = STATE_CLASS[s] || 'mood-idle'; if(characterRig) characterRig.show(s); queueMicrotask(() => { syncPeek(); trackHitAreas(); }); },
     onReaction: name => soundFor(name),
     // A stuck "thinking" (nothing heard back for 45 s) never leaves Lumi hanging, and offers a way to try again
     onWatchdog: () => {
@@ -144,6 +147,18 @@ const lumiState = createLumiState({
         showCard({ html: 'That took too long.', primary: retry ? 'Try again' : 'OK', secondary: retry ? 'Not now' : '', onPrimary: retry });
     }
 });
+characterRig = createCharacterRig({container:dom.lumi, reduced:()=>intensity !== 'full' || windowHidden, changed:()=>trackHitAreas(400)});
+characterBehavior = createCharacterBehavior({
+    allowed:()=> {
+        const s=lumiState.snapshot();
+        return intensity==='full' && prefs.lumi_visible && !windowHidden && !document.hidden && state==='idle'
+            && !s.activity && (!s.reaction || ['sleepy','sleeping','dreaming'].includes(s.reaction))
+            && !focusRunning && !media.playing && !currentRun && !agents.running && !previewing && tourStep<0 && !pc.password;
+    },
+    personality:()=>prefs.personality || 'playful',
+    react:(name,urgent)=>{lumiState.react(name,urgent); syncAmbient();}
+});
+setInterval(()=>characterBehavior.tick(), 15000);
 
 // --- PEEK: while quiet, Lumi waits tucked under the island and comes out when it has something to say ---
 const PEEK_TOP = 27;  // the eyes sit just below the island's edge
@@ -207,7 +222,7 @@ function syncAmbient() {
         : focusRunning ? (focusKind === 'break' ? 'break' : 'focus')
         : away ? 'sleepy'
         : media.active && media.playing && intensity !== 'off' ? 'dance'  // Lumi dances while music plays
-        : 'idle'));
+        : characterBehavior && characterBehavior.snapshot().sleepStage===2 ? 'sleeping' : 'idle'));
 }
 // A short happy hop after Lumi does something for you
 // Over Christmas (prefs.christmas: seasonal dress-up on, 18-26 December) it's a present instead
@@ -446,7 +461,12 @@ function glanceAtIsland() { lookBriefly(0, -3, 400); }
     }, 20000 + Math.random() * 20000);
 })();
 // Pressing Lumi gives a little squash ("boop") before the chat opens
+let lastCharacterTouch=-Infinity;
 dom.lumiBody.addEventListener('pointerdown', () => {
+    const woke=characterBehavior && characterBehavior.attention();
+    if(woke) syncAmbient();
+    else if(persona().startles && performance.now()-lastCharacterTouch>8000 && !lumiState.snapshot().activity) lumiState.react('surprised',true);
+    lastCharacterTouch=performance.now();
     if (intensity === 'off') return;
     dom.lumiBody.classList.remove('boop');
     void dom.lumiBody.offsetWidth; // restart the animation
@@ -462,6 +482,7 @@ function fmtMinutes(m) {
 // Eyes follow the cursor while Lumi is idle
 document.addEventListener('mousemove', (e) => {
     wake();
+    if(characterBehavior && characterBehavior.attention()) syncAmbient();
     lastPointerMove = performance.now();
     if (lastPointerMove < eyesBusyUntil) return; // a glance is playing
     if (!dom.lumi.classList.contains('mood-idle')) return;
@@ -475,7 +496,7 @@ document.addEventListener('mousemove', (e) => {
 // Blink every 4-9 s
 (function blink() {
     setTimeout(() => {
-        dom.lumi.classList.add('blink');
+        if(intensity !== 'off' && !windowHidden && !document.hidden && !['sleeping','dreaming'].includes(dom.lumi.dataset.emotion)) dom.lumi.classList.add('blink');
         setTimeout(() => { dom.lumi.classList.remove('blink'); blink(); }, 140);
     }, 4000 + Math.random() * 5000);
 })();
@@ -503,6 +524,7 @@ function applyPrefs(p) {
     html.classList.toggle('motion-full', prefs.motion !== 'system' && intensity !== 'off');
     html.classList.toggle('motion-subtle', intensity === 'subtle');
     html.classList.toggle('lumi-float', intensity === 'full');
+    if(characterRig) characterRig.show(lumiState.snapshot().shown || 'idle');
     document.body.classList.toggle('lumi-hidden', !prefs.lumi_visible);
     if (prefs.lumi_hex) document.documentElement.style.setProperty('--lumi', prefs.lumi_hex);
     setSkin(prefs.skin || 'classic');
@@ -555,7 +577,7 @@ function setSkin(name) {
 // --- STATE ENGINE ---
 function lumiTop(st) {
     if (peeking && st === 'idle') return peekTop();
-    if (st === 'command' || st === 'chat' || st === 'agents') return dom.island.offsetTop + parseFloat(dom.island.style.height || 300) + 16;
+    if (st === 'command' || st === 'chat' || st === 'agents' || st === 'permission') return dom.island.offsetTop + parseFloat(dom.island.style.height || 300) + 16;
     return LUMI_TOP[st] ?? 60;
 }
 function placeLumi() {
@@ -744,12 +766,18 @@ window.updateState = function(msg) {
             if (data.finished) offerNext(data);
             if (data.milestone) { celebrateMilestone(); showBubble(data.milestone, 5000); }
             return;
-        case 'command': openCommandBar(data.pins || []); return;
+        case 'command': if (!permissionRequests.length) openCommandBar(data.pins || []); return;
         case 'agents': onAgents(data); return;
-        case 'agents_panel': onAgents(data); openAgents(data); return;
+        case 'agents_panel': onAgents(data); if (!permissionRequests.length) openAgents(data); return;
+        case 'permission_requests': onPermissionRequests(data.requests || []); return;
+        case 'quick_selection': quickSelection(data); return;
+        case 'quick_dictation': quickDictation(data); return;
+        case 'quick_usage': quickUsage(data); return;
+        case 'quick_meeting': quickMeeting(); return;
     }
 
     // Listening/thinking/speaking take over the compact island (you started them); other statuses never close a panel
+    if (permissionRequests.length) return;
     const prevState = state;
     let st = msg.state;
     const statusShown = ['listening', 'thinking', 'speaking'].includes(data.status);
@@ -1183,6 +1211,54 @@ function onAgents(d) {
     if (state === 'idle') renderCompact();
     if (state === 'agents') { followWorkingAgent(); renderAgentsPanel(); }
 }
+
+function onPermissionRequests(requests) {
+    const had = permissionRequests.length > 0;
+    const shown = had && state === 'permission' ? permissionRequests[0].id : null;
+    permissionRequests = requests;
+    if (!requests.length) {
+        if (had && state === 'permission') setIslandState('idle');
+        return;
+    }
+    const item = requests[0];
+    if (item.id === shown) {  // another request joined the queue: leave the card, and any answers ticked on it, alone
+        $('permission-count').textContent = requests.length > 1 ? `${requests.length} requests waiting` : 'One request waiting';
+        return;
+    }
+    const questions=item.questions || [];
+    $('permission-allow').textContent=questions.length?'Send answers':'Allow once';
+    $('permission-input').hidden=!!questions.length;
+    const questionBox=$('permission-questions');questionBox.hidden=!questions.length;questionBox.replaceChildren();
+    questions.forEach((question,index)=>{
+        const field=document.createElement('fieldset'),legend=document.createElement('legend');
+        field.dataset.question=question.question;legend.textContent=question.question;field.append(legend);
+        for(const option of question.options){
+            const label=document.createElement('label'),input=document.createElement('input'),text=document.createElement('span');
+            input.type=question.multiSelect?'checkbox':'radio';input.name='permission-'+index;input.value=option.label;
+            text.textContent=option.label+(option.description?' — '+option.description:'');label.append(input,text);field.append(label);
+        }
+        questionBox.append(field);
+    });
+    $('permission-count').textContent = requests.length > 1 ? `${requests.length} requests waiting` : 'One request waiting';
+    $('permission-summary').textContent = `${item.tool} · ${item.cwd || 'Current folder'}`;
+    $('permission-input').textContent = item.input;
+    hideCard();
+    clearTimeout(collapseTimer);
+    setIslandState('permission');
+    $('permission-deny').focus({ preventScroll: true });
+    trackHitAreas(400);
+}
+for (const [button, decision] of [['permission-allow', 'allow'], ['permission-deny', 'deny']]) {
+    $(button).addEventListener('click', () => {
+        const item = permissionRequests[0];
+        const answering=item && decision==='allow' && (item.questions || []).length;
+        const answers={};if(answering)$('permission-questions').querySelectorAll('fieldset').forEach(field=>{answers[field.dataset.question]=[...field.querySelectorAll('input:checked')].map(input=>input.value);});
+        if (item) call(answering?'answer_permission':'decide_permission', item.id, answering?answers:decision).then(result => {
+            if (result && result.ok) onPermissionRequests(permissionRequests.filter(x => x.id !== item.id));
+            else if(answering)$('permission-summary').textContent='Choose an answer for each question first.';
+        });
+    });
+}
 // The session the compact island shows: one at work, or one that just finished
 function shownAgent() {
     const list = agents.sessions || [];
@@ -1321,7 +1397,7 @@ function openAgents(d) {
     agentPickChosen = !!d.pick;
     agentConfirm = null;
     agentCwd = d.cwd || '';
-    agentTab = null;
+    agentTab = d.selected_session || null;
     dom.agInput.value = d.prompt || '';
     setIslandState('agents');
     renderAgentsPanel();
@@ -1514,6 +1590,7 @@ function panelHold() {
 }
 function scheduleCollapse(delay) {
     clearTimeout(collapseTimer);
+    if (state === 'permission' || state === 'action') return;  // these wait for you
     if (state === 'command' || (state === 'chat' && chatWaiting) || choosingFolder || tourStep >= 0) return;
     const hold = panelHold();
     if (hold === 'pin') return;
@@ -1543,6 +1620,8 @@ dom.island.addEventListener('focusout', e => { if (!dom.island.contains(e.relate
 // Esc stops what Lumi is doing first; pressed again (or with nothing running) it closes things as before
 document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (state === 'permission') { e.preventDefault(); $('permission-deny').click(); return; }
+    if (state === 'action') { e.preventDefault(); closeAction(); return; }
     if (cancelRun()) { e.preventDefault(); return; }
     if (tourStep >= 0) endTour(false);
     hideCard();
@@ -1583,6 +1662,18 @@ $('btn-agents').addEventListener('click', () => call('open_agents'));
 dom.focusAgent.addEventListener('click', e => { e.stopPropagation(); call('open_agents'); });
 document.querySelectorAll('[data-media]').forEach(b => b.addEventListener('click', () => call('media', b.dataset.media)));
 $('menu-settings').addEventListener('click', () => { call('open_settings'); collapseSoon(); });
+$('menu-tools').addEventListener('click',()=>{call('open_tools');collapseSoon();});
+document.addEventListener('dragover',event=>event.preventDefault());
+document.addEventListener('drop',async event=>{
+    event.preventDefault();
+    if(event.dataTransfer.files.length!==1){showToast('Drop one file onto Lumi at a time.');return;}
+    const file=event.dataTransfer.files[0];
+    if(file.size>10000000){showToast('Choose a file under 10 MB.');return;}
+    const data=new Uint8Array(await file.arrayBuffer());let raw='';
+    for(let i=0;i<data.length;i+=8192)raw+=String.fromCharCode(...data.subarray(i,i+8192));
+    const encoded=btoa(raw);showAction({title:file.name,text:'Reading…'});
+    const value=await quick('drop_file',file.name,encoded);if(value)quickFile(value,file.name,encoded);
+});
 $('menu-hide').addEventListener('click', () => { collapseSoon(); call('hide_for', 60); });
 $('menu-quit').addEventListener('click', () => { flushNote(); call('quit'); });
 // Guides: the command bar, listing every guide (type to narrow it down)
@@ -1846,7 +1937,7 @@ function maybeOfferGuide(st) {
 // insets of Lumi's resting 60x50 box (island.css holds each movement back until that smaller paint is up).
 // null: Lumi is still, so its whole body is painted. 'none': it spins right out of its box, so nothing is
 let squishEndedAt = -Infinity;
-const BIG_MOVES = ['hop', 'jolt', 'perk', 'nod', 'sigh', 'giggle', 'stretch', 'boop'];
+const BIG_MOVES = ['hop', 'jolt', 'perk', 'nod', 'sigh', 'giggle', 'stretch', 'boop', 'character-startle', 'character-bounce', 'character-stretch', 'character-roll'];
 function lumiCovered() {
     const names = dom.lumiBody.getAnimations().map(a => a.animationName).filter(n => n && !n.startsWith('breathe'));
     // Squished, or still springing back from it
@@ -1869,8 +1960,8 @@ const hitTargets = [
 let lastHitAreas = '', hitSeq = 0;
 
 function contentBottom() {
-    let bottom = dom.island.getBoundingClientRect().bottom;
-    if (prefs.lumi_visible) bottom = Math.max(bottom, dom.lumi.getBoundingClientRect().bottom + 22);
+    let bottom = transitionHitBounds(dom.island).bottom;
+    if (prefs.lumi_visible) bottom = Math.max(bottom, transitionHitBounds(dom.lumi).bottom + 22);
     if (dom.bubble.classList.contains('visible')) bottom = Math.max(bottom, dom.bubble.getBoundingClientRect().bottom);
     // While a closed card is still on screen, the window mustn't shrink and cut it off
     if (getComputedStyle(dom.card).display !== 'none') bottom = Math.max(bottom, dom.card.getBoundingClientRect().bottom);
@@ -1887,6 +1978,14 @@ function reportHitAreas() {
         if (covered === 'none') continue;
         const style = getComputedStyle(t.el);
         let r = t.el.getBoundingClientRect(), inset = typeof t.inset === 'function' ? t.inset() : t.inset;
+        let conservative=false;
+        if(t.el===dom.island) {
+            const bounds=transitionHitBounds(dom.island);
+            if(bounds.changing) { const b=bounds.inner;r=new DOMRect(b.x,b.y,b.w,b.h);conservative=true; }
+        }
+        // A moving Lumi may have no common area at its old and new position. Leave its
+        // hit paint out until it arrives instead of chasing it with a native bitmap.
+        if(t.el===dom.lumiBody && transitionHitBounds(dom.lumi).changing) continue;
         if (covered) {  // measured from Lumi's box, which the movement doesn't shift
             const box = dom.lumi.getBoundingClientRect();
             r = new DOMRect(box.left + covered.x, box.top + covered.top, box.width - 2 * covered.x, box.height - covered.top - covered.bottom);
@@ -1899,7 +1998,7 @@ function reportHitAreas() {
             x: Math.round(r.left + inset), y: Math.round(r.top + inset),
             w: Math.round(r.width - 2 * inset), h: Math.round(r.height - 2 * inset),
             ellipse: !!t.ellipse,
-            radius: Math.round(Math.max(0, Math.min(parseFloat(style.borderTopLeftRadius) || 0, r.height / 2) - inset))
+            radius: Math.round(Math.max(0, (conservative ? Math.min(r.width,r.height)/2 : Math.min(parseFloat(style.borderTopLeftRadius) || 0, r.height / 2)) - inset))
         });
     }
     const bottom = contentBottom();
@@ -1938,6 +2037,7 @@ function init() {
         applyPrefs(info.prefs);
         if (info.media) { media = info.media; renderMedia(); }
         if (info.agents) onAgents(info.agents);
+        if (info.permission_requests) onPermissionRequests(info.permission_requests);
         if (info.hotkey_error) showSettingsCard(info.hotkey_error);
         if (info.guides) guidesInfo = info.guides;
         if (info.onboarding) { onboardingPending = true; setTimeout(startOnboarding, 1200); }

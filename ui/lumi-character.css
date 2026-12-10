@@ -1,0 +1,62 @@
+/* Light stays inside the solid silhouette: safe on the Windows color-keyed window. */
+#lumi-container:not([data-skin="pixel"]):not([data-skin="star"]):not([data-skin="jumper"]) #lumi-body {
+    background-image: radial-gradient(ellipse at 30% 20%,var(--character-light,rgba(255,255,255,.22)),transparent 58%);
+    --shade: inset 4px 5px 9px rgba(255,255,255,.42), inset -4px -7px 11px rgba(0,0,0,.10), inset 0 0 0 1px rgba(0,0,0,.06);
+}
+#lumi-container .eye-open { fill: var(--eye); }
+#lumi-container[data-emotion="happy"], #lumi-container[data-emotion="proud"], #lumi-container[data-emotion="affectionate"] { --character-light:rgba(255,235,208,.65); }
+#lumi-container[data-emotion="sleeping"], #lumi-container[data-emotion="sad"], #lumi-container[data-emotion="sleepy"] { --character-light:rgba(225,226,247,.3); }
+#lumi-container[data-emotion="confident"] #lumi-face { transform:translateY(-1px) rotate(-6deg); }
+#lumi-container[data-emotion="disappointed"] #lumi-face { transform:translateY(2px) rotate(5deg); }
+#lumi-container[data-skin="pixel"] .eye-open { fill: var(--eye); }
+#lumi-expression { opacity:0; pointer-events:none; }
+#lumi-expression .brow, .expression-mouth { fill:none; stroke:var(--eye); stroke-linecap:round; stroke-width:1.7; }
+.brow { transform-box:fill-box; transform-origin:center; opacity:0; }
+/* Brows are a tiny, occasional accent, never part of Lumi's everyday face. */
+[data-emotion="confused"] .brow-r { opacity:.25; stroke-width:1.2; }
+.brow-l { transform:rotate(var(--brow-l,0deg)); }
+.brow-r { transform:rotate(var(--brow-r,0deg)); }
+.mouth-depth { fill:var(--eye); opacity:0; transform-box:fill-box; transform-origin:center; }
+#lumi-container[data-emotion]:not([data-emotion=""]):not([data-emotion="relaxed"]) #lumi-expression { opacity:1; }
+#lumi-container[data-emotion="relaxed"] #lumi-expression { opacity:0; }
+#lumi-container[data-emotion="sleepy"] .eye-open { opacity:1; }
+#lumi-container[data-emotion="sleepy"] .eye-glint { opacity:.65; }
+#lumi-container[data-emotion="sleepy"] .eye-closed { opacity:0; }
+#lumi-container[data-emotion="affectionate"] .eye-open, #lumi-container[data-emotion="affectionate"] .eye-glint { opacity:0; }
+#lumi-container[data-emotion="affectionate"] .eye-happy { opacity:1; }
+#lumi-container[data-emotion]:not([data-emotion=""]) #lumi-mouth { opacity:0; animation:none; }
+#lumi-container[data-emotion]:not([data-emotion=""]) #eye-l { transform:scaleY(var(--eye-l,1)); }
+#lumi-container[data-emotion]:not([data-emotion=""]) #eye-r { transform:scaleY(var(--eye-r,1)); }
+#lumi-container[data-emotion]:not([data-emotion=""]) .mouth-depth { opacity:1; transform:scaleY(var(--mouth-open,0)); }
+#lumi-container[data-emotion]:not([data-emotion=""]) #lumi-cheeks ellipse { opacity:var(--blush,.1); }
+#lumi-container[data-emotion]:not([data-emotion=""]) #lumi-face { transform:rotate(var(--face-tilt,0deg)); }
+#lumi-container[data-emotion="sleeping"] .eye-open, #lumi-container[data-emotion="sleeping"] .eye-glint,
+#lumi-container[data-emotion="dreaming"] .eye-open, #lumi-container[data-emotion="dreaming"] .eye-glint { opacity:0; }
+#lumi-container[data-emotion="sleeping"] .eye-closed, #lumi-container[data-emotion="dreaming"] .eye-closed { opacity:1; }
+#lumi-container[data-emotion="sleeping"] #lumi-body { animation:character-sleep 7s ease-in-out infinite; }
+#lumi-container[data-emotion="dreaming"] #lumi-body { animation:character-sleep 6s ease-in-out infinite; }
+#lumi-container[data-emotion="excited"] #lumi-body, #lumi-container[data-emotion="playful"] #lumi-body { animation:character-bounce 1.8s ease-in-out 1; }
+#lumi-container[data-emotion="surprised"] #lumi-body, #lumi-container[data-emotion="shocked"] #lumi-body { animation:character-startle 1.4s ease-in-out 1; }
+#lumi-container[data-emotion="stretch"] #lumi-body, #lumi-container[data-emotion="waking"] #lumi-body { animation:character-stretch 2s ease-in-out 1; }
+#lumi-container[data-emotion="roll"] #lumi-body { animation:character-roll 2s ease-in-out 1; }
+#lumi-accent { position:absolute; inset:0; pointer-events:none; overflow:hidden; border-radius:45%; }
+#lumi-accent i { position:absolute; left:calc(8px + var(--i)*18px); top:8px; font:normal 11px 'Segoe UI'; color:#A57739; opacity:0; }
+[data-accent]:not([data-accent=""]) #lumi-accent i { animation:character-accent 1.8s ease-out 1 both; animation-delay:calc(var(--i)*110ms); }
+[data-accent="heart"] #lumi-accent i { color:#BA416D; }
+[data-accent="sleep"] #lumi-accent i { color:#6A659A; }
+[data-accent="tear"] #lumi-accent i, [data-accent="sweat"] #lumi-accent i { color:#388AB8; }
+@keyframes character-startle { 0%,100% {transform:none} 8% {transform:scale(.96,1.04)} 18% {transform:scale(1.1,.9)} 42% {transform:translateY(-7px) scale(.95,1.06)} 66% {transform:scale(1.1,.91)} 82% {transform:scale(.99,1.01)} }
+@keyframes character-bounce { 0%,100% {transform:none} 14% {transform:scale(1.05,.95)} 36% {transform:translateY(-4px) rotate(-3deg)} 56% {transform:scale(1.05,.95)} 78% {transform:translateY(-2px) rotate(2deg)} }
+@keyframes character-stretch { 0%,100% {transform:none} 25% {transform:scale(1.05,.95)} 62% {transform:scale(.92,1.08) rotate(-3deg)} 84% {transform:scale(1.02,.98)} }
+@keyframes character-sleep { 0%,100% {transform:scale(1,.98)} 50% {transform:scale(1.02,1)} }
+@keyframes character-roll { 0%,100% {transform:none} 20% {transform:rotate(-8deg) scale(1.05,.95)} 65% {transform:rotate(12deg) scale(.96,1.04)} 85% {transform:rotate(-3deg)} }
+@keyframes character-accent { 0% {opacity:0;transform:translateY(14px) scale(.5)} 30% {opacity:.7} 100% {opacity:0;transform:translateY(-8px) scale(.85)} }
+.resting #lumi-accent i, .window-hidden #lumi-accent i { animation:none !important; opacity:0 !important; }
+.motion-reduced #lumi-accent, .motion-subtle #lumi-accent { display:none; }
+.motion-reduced #lumi-container #lumi-body { animation:none !important; }
+#lumi-container.blink #eye-l, #lumi-container.blink #eye-r { transform:scaleY(.08) !important; }
+#lumi-container[data-emotion="surprised"] #lumi-body, #lumi-container[data-emotion="shocked"] #lumi-body,
+#lumi-container[data-emotion="playful"] #lumi-body, #lumi-container[data-emotion="excited"] #lumi-body,
+#lumi-container[data-emotion="stretch"] #lumi-body, #lumi-container[data-emotion="roll"] #lumi-body,
+#lumi-container[data-emotion="waking"] #lumi-body { animation-delay:.1s; }
+.window-hidden #lumi-container #lumi-body, .resting #lumi-container #lumi-body { animation-play-state:paused !important; }

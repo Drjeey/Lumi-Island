@@ -1,4 +1,8 @@
 # Python
+.runtime/
+claude-usage.json
+practical.json*
+claude-permission-endpoint.json
 __pycache__/
 *.pyc
 
@@ -19,6 +23,7 @@ video/.waveform-cache/
 
 
 # Build output
+build-release-*.log
 build/
 dist/
 installer/Output/

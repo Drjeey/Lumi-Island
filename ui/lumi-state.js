@@ -22,6 +22,7 @@
     // Reactions that replace the one playing instead of waiting behind it
     const INTERRUPTS = new Set(['puzzled', 'reconsider']);
     const MAX_QUEUE = 2;
+    if (root.LUMI_EMOTIONS) for (const [name, pose] of Object.entries(root.LUMI_EMOTIONS)) REACTION_MS[name] = pose[8];
 
     function createLumiState(options) {
         const apply = options.apply;
@@ -80,6 +81,9 @@
             setAmbient(name) { if (name !== ambient) { ambient = name || 'idle'; render(); } },
             setActivity(name) {
                 name = name || null;
+                if (name && reaction && (name === 'listening' || ['sleepy','sleeping','dreaming','waking','stretch','relaxed','curious','playful','mischievous','roll'].includes(reaction))) {
+                    clearTimer(reactionTimer); reactionTimer=null; reaction=null; queue=[];
+                }
                 if (name === activity) { armWatchdog(); return; } // the same state again still counts as progress
                 activity = name;
                 armWatchdog();
@@ -90,6 +94,7 @@
                     clearTimer(reactionTimer); reactionTimer = null;
                     reaction = null; queue = [];
                 } else if (reaction) {
+                    if (name === reaction || queue.includes(name)) return;
                     queue.push(name);
                     if (queue.length > MAX_QUEUE) queue.shift(); // keep the newest
                     return;
