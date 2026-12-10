@@ -1,0 +1,181 @@
+# Handoff: Claude Code ⇄ Codex
+
+Two agents take turns on this project. This file is how they talk. The user switches between them when one hits its usage limit.
+
+## Rules for both agents
+
+1. **Start:** read this file, then run `git status` and `git log --oneline -10`. The log below may lag behind the code, so trust the code.
+2. **While working:** after each finished piece, update **Current state** and add a **Log** entry (newest first). Do it as you go, because a usage limit can cut you off mid-task.
+3. **Be honest:** say what was tested, what was not, and what is half done.
+4. **Also keep `PHASES.md`:** record each feature's changes and testing there (the user asked for this).
+5. **Ask the user first** before committing, pushing, merging, publishing a release, deploying the site, or changing anything outside this folder (including `~/.claude` or `~/.codex` settings).
+
+## Project in short
+
+- **Lumi Island:** a Windows "Dynamic Island" overlay with Lumi, a small AI pet. Python + pywebview, UI in HTML/CSS/JS. Repo: `Drjeey/Lumi-Island`.
+- **Run:** `pip install -r requirements.txt`, then `python island7.py`. An installed copy of Lumi may already be running on this PC.
+- **Code map:** see "Code layout" in `README.md`. Agent following is in `lumi/agents.py`.
+- **Version:** 1.2.0, released on GitHub as `v1.2.0` on 10 Dec 2026 at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
+- **Web prototype (the island world):** `design/prototype/`, served with `python -m http.server 8765 --directory design/prototype`. It is meant as a tour of Lumi's features, with a soft, never-fail tone. Public deployment is postponed until the user says so.
+- **Licence:** code is MIT (© Jeremy Kasule). The Lumi name, character and artwork are not.
+
+## Current state (10 Dec 2026)
+
+- **Branch:** `release-1.1.1` holds 1.2.0 and is merged into `main`.
+- **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
+
+## Coucou: what we may use
+
+- **Never use** the names "Coucou" or "Mochi", their character, animations, icons, sounds, images or videos. Their asset licence reserves these.
+- Their code is MIT (reuse needs their notice), but write our own. Build features in Lumi's own design and wording.
+- The comparison used their README, releases, licence files and first page of open issues. Coucou was not run.
+
+## Backlog (in recommended order)
+
+| # | Improvement | Today | Effort | Status |
+|---|---|---|---|---|
+| 1 | Allow or Deny agent requests from the island (Claude Code hooks first) | Shows steps only | Large | Built; live app check pending |
+| 2 | "Waiting for you" state when an agent is blocked (needs 1) | Tools pending-request state | Small after 1 | Built for supported hook requests; live check pending |
+| 3 | Notice when a new release is out | No update check found | Small | Not started |
+| 4 | Lines added/removed on edit steps, tap to see the change | File name only | Medium | Not started |
+| 5 | Drop a file on Lumi to ask about it or give it to an agent | Local preview and explicit AI action | Medium | File help built; agent attachment not implemented |
+| 6 | Jump to the agent's terminal from its card | Tools opens a new resume terminal | Medium | Resume built; existing-terminal activation not implemented/live launch untested |
+| 7 | Hold a key to dictate into any app | Optional Ctrl+Alt+D, preview then insert/copy | Medium to large | Built; real mic/insertion acceptance pending |
+
+**Requirements for 1:** off by default; back up the user's Claude Code settings; show the change before writing it; if Lumi is closed, the hook must return at once so Claude Code is never blocked. Check the current hook documentation before building.
+
+### More ideas (suggested 8 Dec; user selected item 8)
+
+| # | Idea | Effort | Note |
+|---|---|---|---|
+| 8 | Usage meter for Claude Code and Codex: how much of the limit is left and when it resets; offer to update this handoff when it runs low | Medium | Built; Codex live local snapshots checked. Claude collector needs user setup; real UI check pending. |
+| 9 | Drag Lumi off the island to sit on the desktop | Medium to large | |
+| 10 | Answer an agent's multiple-choice questions on the island, also by keyboard (builds on 1) | Medium after 1 | Built for Claude hook questions; live setup pending |
+| 11 | Recent copies list, skipping passwords; off by default | Medium | |
+| 12 | GitHub status: review requests and failed CI | Medium | |
+| 13 | Demo mode with sample data, nothing saved, for videos and screenshots | Small to medium | |
+| 14 | Your own sound files in a folder | Small | |
+
+Lumi already has: eyes following the pointer, dancing to music, weekly recap, share card, seasonal skins.
+
+### Smoothness ideas (Claude Code, from Coucou's changelog and PRs; not measured on Lumi, not started)
+
+- Measure first: time `update_hit_areas`' paint, and CPU when idle, hidden, dancing and expanding. The code notes a paint takes tens of ms.
+- During the island's width/height transition (`ui/island.css:61`), paint a hit shape inside both start and end size once, instead of tracking every frame (`trackHitAreas` in `ui/island.js`).
+- Idle CPU: check that looping animations stop when nothing shows them; consider slower polling while hidden.
+- Test 100/125/150% scaling, moving between monitors, a top taskbar, and sleep/wake.
+- Lumi already pauses animations when hidden or resting and respects reduced motion.
+
+Don't chase Coucou's mail, crypto, payments or background agents. Lumi's strengths are the pet, focus and reminders.
+
+## Log (newest first)
+
+Format: `### date, agent`, then **Done**, **Tested**, **Not done / problems**, **Next**.
+
+### 10 Dec 2026, Claude Code: island quick actions and panel redesign
+- **Done:** user approved the mockup. See the same-date entry at the end of PHASES.md. Installer being rebuilt.
+- **Tested:** native checks and unit tests pass (details in PHASES.md). Real hotkeys, mic, AI, Outlook and cross-app insert untested.
+- **Next:** user tries the island actions. Ask before committing, installing or publishing.
+
+### 10 Dec 2026, Claude Code: hook removal, feature tests, installer rebuilt
+- **Done:** Allow/Deny can now be removed from Claude Code's settings (preview and backup), and the uninstaller does it. Fixed enabling being refused for settings files with CRLF line endings, ticked answers being cleared when a second request arrived, and the weekly Codex window showing as "168 hours". Rebuilt installer, SHA-256 `fa48dcdc537193541630ca36b4669bbd2e75ba1f4c6204ded68ee8d389dbd032` (replaces earlier ones).
+- **Tested:** 23 Python tests; native character and Tools checks; native Allow, Deny, long command, queued requests, questions, quit-while-pending and command-bar math with throwaway data; Settings enable/remove flow with a throwaway profile; live currency lookup; packaged checks including uninstall cleanup. Character/Tools native checks ran before the small answer and label fixes.
+- **Not done / problems:** installer and installed GUI not run; no real Claude Code request; AI actions, microphone, dictation insert, text selection, screen capture, Outlook, workspace and terminal launch untested.
+- **Next:** user acceptance of those. Ask before committing, installing or publishing.
+
+### 10 Dec 2026, Claude Code: review, hook text fix, installer rebuilt
+- **Done:** reviewed the permission bridge and other new code (UI and character code only in part). Fixed the Claude hook and usage collector garbling non-English text (ANSI code page instead of UTF-8). Rebuilt the 1.2.0 installer; this replaces the one in the entry below. SHA-256: `1367aeb69582b7d74a944b62948d4ce38ae4b81f1522a3724e40271c7ff10d25`.
+- **Tested:** 21 Python and 6 Node tests; non-ASCII round trip through source (3.13) and the rebuilt exe; `tests/verify_packaged_release.py` passes. The new installer is about 0.56 MB smaller than the earlier one; cause not checked.
+- **Not done / problems:** installer and bundled GUI not run; no live Claude Code request. Disabling Allow/Deny or uninstalling leaves the hook in `~/.claude/settings.json` (no remove action).
+- **Next:** ask the user about adding hook removal; then user-device acceptance. Ask before committing, installing or publishing.
+
+### 10 Dec 2026, Codex — local 1.2.0 installer completed
+- **Done:** built `installer/Output/LumiIsland-Setup-1.2.0.exe` (64,362,777 bytes). SHA-256: `4e9f50ddcef1ee94bc97b5974a5e0a37f24347bb6cc02fed79f26f82f7a90a65`. Checksum and `RELEASE-NOTES-v1.2.0.md` are next to it. App bundle is `dist/release-1.2.0/LumiIsland`.
+- **Tested:** 20 Python and six Node tests, compilation/syntax/whitespace checks. Actual frozen helper commands passed closed-Lumi fallback, a live Deny response and the Claude usage collector with disposable repo-local APPDATA. Read back bundled version/modules and compared every bundled UI file to source. Inno Setup completed successfully; installer ProductVersion is 1.2.0.
+- **Not done / problems:** installer itself and normal bundled GUI startup were not run; existing installed Lumi and its settings are unchanged. Live AI/microphone/Outlook/insertion/physical-monitor limits remain. No signing, publishing or commit.
+- **Next:** user can install/review the file. Ask before publishing, committing or upgrading the installed copy. Rebuild with `python installer/build_release.py`, then Inno Setup on `installer/LumiIsland.iss`; local .runtime isolates build dependencies from unrelated Python packages.
+
+### 9 Dec 2026, Codex — 1.2.0 release file in progress
+- **Done:** user requested the release file and chose 1.2.0. Updated source/installer versions and README hash example; located Inno Setup and installing PyInstaller inside `.runtime`.
+- **Tested:** 20 Python tests and six Node character tests pass against current source. PyInstaller app folder built; packaged modules/version and all UI files verified. Actual frozen helper commands pass closed-Lumi fallback, live Deny response and usage snapshot tests with repo-local disposable APPDATA.
+- **Not done / problems:** installer compilation/checksum in progress. Build isolated `.runtime` dependencies to avoid pulling unrelated global ML packages into the installer. No commit, install or publishing authorized/performed.
+- **Next:** finish installer, calculate SHA-256 and update this log/PHASES.
+
+### 9 Dec 2026, Codex — Codex session detection diagnosis
+- **Done:** investigated the user's report of missing running Codex sessions. Source config has `agent_watch: true`; installed `%APPDATA%/Lumi Island/config.json` has `agent_watch: false`. No external setting changed.
+- **Tested:** ran the source AgentManager watcher read-only against actual local logs with watching enabled: found two fresh non-helper Codex logs and produced two running sessions with nodes. Codex app index was unavailable, but the log fallback worked.
+- **Not done / problems:** did not establish which copy the user currently has open or change the installed configuration. No session-detection code change was needed based on this check.
+- **Next:** enable Settings > General > Show Claude Code and Codex sessions in the installed copy if that is the one in use; investigate further if it still fails with that setting on.
+
+### 8 Dec 2026, Codex — practical tools handoff
+- **Done:** finished all ten integrated initial implementations and updated README, PHASES and `design/PRACTICAL-TOOLS.md`. Preserved Lumi's artwork, existing uncommitted work and user's external settings. No commit or release.
+- **Tested:** native character regression passed 23 poses, reduced motion, activity interruption, five skins at actual 60px size, CSS zoom 100/125/150% and settled native resize geometry. Re-ran native Tools smoke after the validation fixes; crop prerequisite errors are now visible and non-finite coordinates rejected. Twenty Python and six Node tests pass; JavaScript syntax and tracked diff whitespace checks pass.
+- **Not done / problems:** real hardware/provider/account acceptance and manual visual/accessibility checks remain as listed below and in PHASES. CSS zoom checks are not mixed-DPI hardware validation. Installer not built; installed release unchanged.
+- **Next:** user-device acceptance of optional selection/dictation, screenshot send, configured AI, classic Outlook and launch actions; fix any observed integration issues before release. Ask before any external settings write or commit/release, per rules above.
+
+### 8 Dec 2026, Codex — practical Tools native checks
+- **Done:** all ten Tools sections run in the actual pywebview app using disposable repo-local data. Added source-build usage and connection limits to README. Fixed silent frontend validation failures and non-finite crop coordinates; included tzdata assets in the installer spec (no installer built).
+- **Tested:** 20 Python tests pass, including local PDF extraction, token-confirmed rename/no overwrite, mocked AI isolation, dictation preview boundary and calendar-link validation. Six Node character/state/geometry tests pass. Native Tools smoke passed all ten sections, real bridge calculations/timezones, snippet save/search/delete, workspace save/delete, daily reminder pause/resume/delete, local file preview, synthetic-image crop, agent state and Claude question inputs. No private screen/audio/calendar content sent.
+- **Not done / problems:** live provider calls, microphone/transcription, cross-app selection/insertion, Outlook, actual desktop capture and terminal/workspace launching have not been exercised. Calendar is classic Outlook only; Codex question protocol is not implemented. These limitations are documented, not presented as validated integrations. No commit/release/external settings changes.
+- **Next:** finish PHASES/plan validation notes, native character regression and final checks; retain live-device items for a user-device acceptance pass.
+
+### 8 Dec 2026, Codex — practical tools started
+- **Done:** user authorized all ten useful functions. Audited command bar, chat providers, hotkeys, reminders, native bridge and agent permission queue. Wrote `design/PRACTICAL-TOOLS.md` with implementation and acceptance scope.
+- **Tested:** audit only; no new functions tested yet.
+- **Not done / problems:** implementation in progress. Calendar needs a supported user connection; microphone, cross-app insertion and live AI need real-device checks.
+- **Next:** build shared local data and recurrence/calculation foundations, then the Tools window and native integrations.
+
+### 8 Dec 2026, Codex — practical tools implementation
+- **Done:** built shared Tools window, local math/unit/timezone conversion and dated Frankfurter currency lookup, saved search/snippets, workspace previews, classic Outlook upcoming meetings/Join, recurring reminders with pause/skip/snooze, selection shortcut, capture/crop preview, file/PDF/image import and confirmed rename, hold-to-record dictation with preview/insertion, Claude question responses and safe new-terminal resume. Native features remain user initiated. Added pypdf and tzdata dependencies locally and in requirements.
+- **Tested:** 14 Python tests pass; new scripts compile and parse. Covers arithmetic bounds, workspace target restrictions, save failure behavior, reminder recurrence/restart/pausing, snooze anchor, and actual loopback question-answer hook JSON with validation.
+- **Not done / problems:** native Tools UI, live provider/currency/Outlook/microphone and cross-app insertion checks remain. No external settings or accounts changed. Claude question support requires reviewing/enabling the updated hook preview; Codex questions are not guessed.
+- **Next:** native smoke checks, boundary tests, docs and error fixes. This entry is interim, not a release readiness claim.
+
+### 8 Dec 2026, Codex — customer feature review
+- **Done:** reviewed README, current backlog, reminders and tool capabilities from a customer perspective. Suggested task-linked focus, recurring routines, opt-in editable memory, file help, small voluntary play moments, desktop perch, and simple quiet controls. Existing focus/reminders/music/skins/gestures were treated as current features, not new proposals. Recommendations remain proposals, not implementation selections.
+- **Tested:** feature/code review only; no fresh native usability session or code changes. Consulted Apple Live Activities guidance and Finch's goal documentation for supporting design principles.
+- **Not done / problems:** no feature selected or built in this review; prior physical-device and sustained-performance QA remains open.
+- **Next:** choose a small customer workflow to validate; task-linked focus is the recommended first experiment.
+
+### 8 Dec 2026, Codex — finish expression/transition checks
+- **Done:** traced the failed settle assertion to the normal unattended-dashboard auto-close, pinned the panel only inside the test, and checked the real settled bounds. Added an 8% geometry safety margin for the existing 7% spring overshoot so collapse paint cannot extend beyond Lumi's visible island. Existing cute-look corrections retained.
+- **Tested:** six Node tests and seven Python tests pass; Python compilation, four JS syntax checks and whitespace check pass. Native checks pass for all 23 poses, corrected sleepy/smile/affectionate styling, waking interruption, voice handoff, reduced motion, five skins at 60px, CSS zoom 100/125/150%, and full hit bounds after resizing. Runtime devicePixelRatio was 1.5.
+- **Performance:** repeated 3-second expansion samples used 20 paints versus the initial 52. CPU varied from about 62% to 132% of one core and paint p95 from 49 to 161 ms, so there is no stable speed claim. Hidden samples were near zero CPU. Final snapshot is `.runtime/character-qa/performance.json`; these instrumented measurements are not a release benchmark.
+- **Not done / problems:** CSS zoom is not a substitute for moving between physical monitors or changing OS scaling. Real music access is denied in the QA sandbox. No installer build, external settings changes, commit or release. Broader Lumi 2.0 creative work remains incremental.
+- **Next:** physical monitor/scaling and system sleep/wake checks, then user review before any release. The deterministic native QA scripts can be rerun with `tests/run_character.py` and `tests/verify_character_native.py`.
+
+### 8 Dec 2026, Codex — expression and performance polish in progress
+- **Done:** reviewed expressions in the native window. Sleepy now has half-lidded open eyes rather than doubly compressed closed lids; affectionate uses happy arcs. Removed overlapping open/closed mouth drawing. Chat now interrupts waking. Added QA-only CPU/memory/paint profiler.
+- **Tested:** initial 3-second samples: idle/dance about 13% of one CPU core, hidden 0.52%; repeated expansion 140.6%, native paint p95 54.73 ms. These are short instrumented process-tree samples, not release benchmarks.
+- **Not done / problems:** testing an optimization that keeps native hit paint inside the common start/end shape during resizing. Core expression, scaling and regression checks still in progress.
+- **Next:** measure the optimized path, verify click areas after settling, and document the final results in PHASES.md.
+
+### 8 Dec 2026, Codex — preserve Lumi's cute look
+- **Done:** user rejected the human-like face in a screenshot. Removed permanent brows and purple/grey material shading; restored the original dark eyes and full neutral eye aperture. Neutral face has no added mouth. Expression mouths are narrower and less open; curved smile hides during an open-mouth expression.
+- **Tested:** character syntax and three Node behavior tests pass; `git diff --check` passes. Reloaded the real native window: neutral brows and mouth both report opacity 0, eyes have full unscaled aperture. Earlier native pass covered 23 poses, reduced motion, five skins and voice handoff; those checks predate this appearance correction.
+- **Not done / problems:** broader Lumi 2.0 polish and performance/scaling QA remain unfinished. No commit or release.
+- **Next:** preserve the original soft, simple character as the visual baseline; do not reintroduce permanent human eyebrows or grey/plastic shading.
+
+### 8 Dec 2026, Codex — Lumi 2.0 in progress
+- **Done:** documented research, architecture and rendering choice before implementation in `design/LUMI-2.md`. Added modular 18-emotion facial rig, internal material shading, quiet behavior policy, sleep/dream/wake sequence and Settings expression previews.
+- **Tested:** three Node character tests pass, scripts parse. Installed requirements inside `.runtime`. Native QA runner uses isolated local preferences; first run exposed and fixed a test-runner URL-root error.
+- **Not done / problems:** visual QA in progress. WinRT media session permission is denied in the sandbox; unrelated to character changes. No release or commit.
+- **Next:** inspect real window, fix visual defects, run regression checks and record final test results.
+
+### 8 Dec 2026, Codex — usage meter
+- **Done:** user prioritized item 8. Added on-demand usage card in Settings > General, reading bounded Codex log tails and Claude usage-only snapshots. Shows remaining percentages, reset times, snapshot age, and a low-allowance handoff reminder. Added `--claude-usage-statusline` and a read-only setup snippet; no external settings edited. Documented in `PHASES.md` and README.
+- **Tested:** seven Python tests pass (three usage tests plus four permission tests), JS syntax check passes. Actual Codex snapshot read in 0.311 seconds and showed two current windows. Claude missing-data state checked.
+- **Not done / problems:** real Settings window and Claude collector in an active Claude session not tested; source Python lacks `webview`. Smoothness inspection found no running Lumi/Python process to measure; no performance change made. Other feature ideas remain unstarted.
+- **Next:** enable Claude collector only after reviewing/backing up settings; verify both meters in real UI. Continue smoothness measurements in a runnable app environment.
+
+### 8 Dec 2026, Codex
+- **Done:** read the current Claude Code `PermissionRequest` hook documentation; built an opt-in loopback bridge, Allow/Deny island prompt, and Settings preview with backup and stale-preview check. Updated `README.md` and `PHASES.md`. Hook entry point exits silently if Lumi is unavailable.
+- **Tested:** four Python tests pass: settings preservation/backup/stale preview, allow/deny hook JSON, closed/disabled/shutdown, and GUI process stdin/stdout pipes. Python compilation, both JavaScript syntax checks, and `git diff --check` pass.
+- **Not done / problems:** no live Claude Code request or real pywebview window test; source Python lacks `webview`. No settings outside this folder have been touched. No commit made.
+- **Next:** test the feature in the real app with a Claude Code permission request, then decide whether to ship. Enabling it in Settings will show the exact change and back up the user's Claude Code settings first.
+
+### 8 Dec 2026, Claude Code
+- **Done:** compared Coucou with Lumi, wrote the backlog above and this file.
+- **Tested:** nothing to test (no code changed).
+- **Not done / problems:** no improvement started.
+- **Next:** ask the user which backlog item to build.

@@ -15,7 +15,7 @@ Download `LumiIsland-Setup-<version>.exe` from the [latest release](https://gith
 The installer isn't code-signed yet, so Windows SmartScreen may say the publisher is unknown. Only download it from the releases page above, and check that the file's SHA-256 matches the one listed in the release notes:
 
 ```powershell
-Get-FileHash .\LumiIsland-Setup-1.1.1.exe -Algorithm SHA256
+Get-FileHash .\LumiIsland-Setup-1.2.0.exe -Algorithm SHA256
 ```
 
 If Microsoft Defender reports a threat (not just an unknown publisher), don't run the file. [Open an issue](https://github.com/Drjeey/Lumi-Island/issues) with the warning text instead.
@@ -63,6 +63,23 @@ setx GEMINI_API_KEY "your-key-here"
 
 The microphone uses `sounddevice`, which installs on any Python version. If `PyAudio` is installed, SpeechRecognition's own microphone is used instead.
 
+### Practical tools (1.2.0)
+
+Quick actions happen in the island itself: selected text (**Ctrl+Alt+L**), dictation (**Ctrl+Alt+D**), a dropped file, and `usage` or `meeting` in the command bar. For everything else, open **Tools** from the island menu or type `tools` in the command bar. The Tools window is grouped into Ask, Plan, Launch and Agents:
+
+- **Text:** preview/edit selected text and ask the configured AI to explain, summarize, translate or rewrite it. Optional **Ctrl+Alt+L** reads selections from apps that support Windows UI Automation; paste text when selection capture is unavailable.
+- **Screenshot:** capture a local preview, select a region, then explicitly send that region and a question to an image-capable AI model. Nothing is uploaded by capturing alone.
+- **Dictation:** Start/Stop or optional hold **Ctrl+Alt+D**, then review the transcript and choose Insert or Copy. Audio goes to Google's speech service when transcribing; recording is capped at 60 seconds. Insertion targets the original app and may be unavailable in protected/elevated apps.
+- **Meetings:** explicitly refresh the next seven days from a configured **classic Outlook for Windows** calendar, with countdowns and supported Teams/Zoom/Meet Join links. New Outlook and Google Calendar account connections are not implemented.
+- **Files:** drop a text/code file, PDF, PNG or JPEG, or use the picker (10 MB limit). Preview locally before asking AI. PDF extraction handles text, not scanned-page OCR. To rename a file, select it with the picker, review the proposed path and confirm; dropped files cannot be renamed.
+- **Workspaces:** save named lists of apps, folders and HTTPS pages; review the exact targets before launching them together.
+- **Calculate:** arithmetic, percentages, units and timezones run locally. The command bar also copies calculation results. Currency conversion uses an explicit online lookup and shows dated [Frankfurter reference rates](https://frankfurter.dev/).
+- **Agents:** review waiting approvals and supported Claude multiple-choice questions on the island, or resume a session in a new terminal. Question answers require the updated opt-in Claude hook preview; Codex questions are not supported.
+- **Saved:** save text snippets and search them together with your local note and reminders.
+- **Reminders:** add daily, weekday or weekly schedules, pause/resume, skip an occurrence and choose snooze minutes. Lumi must be running to notify you; missed recurring dates advance without a backlog.
+
+Enable the two additional global shortcuts explicitly in Tools after reading the microphone notice. AI content goes only to the provider configured in Settings when you choose an AI action. Saved snippets/workspaces stay in the local `practical.json` beside Lumi's other user data. These additions have automated and native bridge checks; live AI, microphone/insertion and Outlook checks remain outstanding. See [implementation and validation notes](design/PRACTICAL-TOOLS.md).
+
 ## Support Lumi
 
 Lumi is free and made by one developer. If it helps you, please send any amount you can by mobile money. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you!
@@ -96,6 +113,8 @@ Lumi is free and made by one developer. If it helps you, please send any amount 
 | `lumi/tools.py` | What Lumi can do on the island when asked |
 | `lumi/focus.py` | Focus sessions, breaks and the focus log |
 | `lumi/agents.py` | Claude Code and Codex: running them, following your own sessions, and their steps as nodes |
+| `lumi/permissions.py` | Optional Claude Code permission hook, local bridge, and settings preview/backup |
+| `lumi/usage.py` | Reported Codex/Claude allowance snapshots and optional Claude status-line collector |
 | `lumi/credentials.py` | The Gemini key in Windows Credential Manager |
 | `ui/` | The island and Settings pages (HTML, CSS, JavaScript) |
 
@@ -123,6 +142,7 @@ Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Is
 | `outfits`, `weather_city` | Outfits on or off, and your town for the umbrella (empty: no weather check) |
 | `island_priority` | `focus` (the timer stays on the island, with a small agent badge) or `agent` (the agent's steps) while both run |
 | `agent_watch` | `true` to show Claude Code and Codex sessions you run yourself (off by default; it reads their local logs) |
+| `claude_permissions` | `true` after enabling Claude Code permission prompts in Settings; off by default. Settings shows the exact hook change and backs up `~/.claude/settings.json` before writing. |
 | `agent_kind`, `agent_mode`, `agent_cwd` | The agent, permission (`edit` or `read`) and folder used last in the Agents panel |
 | `voice_notice_seen`, `live_notice_seen` | Set after the first mic click in each voice mode shows the privacy notice |
 | `onboarding_done` | Set after the getting-started tour |

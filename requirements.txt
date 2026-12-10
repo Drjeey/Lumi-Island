@@ -12,6 +12,8 @@ comtypes>=1.5.0
 pycaw
 pywin32
 keyring
+pypdf>=5
+tzdata
 winrt-Windows.Media.Control
 winrt-Windows.Storage.Streams
 winrt-Windows.Foundation

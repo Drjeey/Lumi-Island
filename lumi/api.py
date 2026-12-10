@@ -1,6 +1,7 @@
 import base64
 import binascii
 import os
+import re
 import subprocess
 import threading
 from datetime import datetime
@@ -14,6 +15,7 @@ from . import bond, credentials, notes, providers, reminders
 from .config import DATA_DIR
 from .pcwatch import PICTURES_ID, known_folder
 from .agents import AGENTS
+from . import permissions
 from .config import EDITABLE, LIVE_VOICE_NOTICE, LUMI_COLORS, NATURAL_VOICE_NOTICE, SKINS, VOICE_NOTICE
 from .providers import PROVIDERS
 from .speech import VOICES
@@ -22,6 +24,9 @@ from .tools import ToolFailed, media_result
 
 # Command-bar keywords, matched on the first word as you type
 COMMANDS = [
+    ('tools', 'Open Lumi Tools', 'settings'),
+    ('usage', 'Show agent limits', 'hourglass'),
+    ('meeting', 'Show your next meeting', 'hourglass'),
     ('focus', 'Start focus', 'hourglass'),
     ('break', 'Take a 5-minute break', 'hourglass'),
     ('note', 'Add to your note', 'note'),
@@ -165,7 +170,7 @@ class IslandAPI:
     def init(self):
         c = self._ctrl
         reached = bond.award(c.config, 'visit')  # counted before prefs, so a new unlock is already in them
-        return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(),
+        return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(), 'permission_requests': c.permissions.state(),
                 'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'offer_sounds': self._offer_sounds(),
                 'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup(),
                 'offer_play': self._offer_play()}
@@ -253,17 +258,39 @@ class IslandAPI:
     def open_chat(self):
         chat = self._ctrl._chat
         self._ctrl.push('chat', {'messages': chat.messages if chat else []})
-    def open_agents(self, agent=None, prompt=''):
-        self._ctrl.push('agents_panel', dict(self._ctrl.agents.state(), pick=agent, prompt=prompt))
+    def open_agents(self, agent=None, prompt='', session_id=None):
+        state=self._ctrl.agents.state()
+        selected=next((s for s in state['sessions'] if s['id']==session_id),None)
+        self._ctrl.push('agents_panel', dict(state, pick=selected['agent'] if selected else agent, prompt=prompt, selected_session=session_id))
     def open_command_bar(self): self._ctrl.open_command_bar()
     def command_closed(self): self._ctrl.restore_foreground()
     def open_settings(self, page=None): self._ctrl.open_settings(page if page in ('general', 'lumi', 'ai', 'guides', 'about') else None)
+    def open_tools(self): self._ctrl.open_tools()
+    def open_tools_text(self, text):
+        self._ctrl.open_tools(str(text)[:20000], self._ctrl.quick_tools()._target)
+    def quick(self, method, *args):
+        """The island's quick actions. Only these Tools methods, each with its own checks and {ok, value} answer."""
+        if method not in ('text_help', 'image_help', 'drop_file', 'copy', 'insert_dictation', 'meetings', 'join_meeting'):
+            return {'ok': False, 'error': 'Unknown action.'}
+        tools = self._ctrl.quick_tools()
+        result = getattr(tools, method)(*args)
+        if method == 'drop_file' and result.get('ok'):
+            result['value']['provider'] = tools.destination()
+        return result
+    def open_tools_file(self,name,encoded):
+        was_open=self._ctrl.tools_window is not None
+        self._ctrl.open_tools()
+        result=self._ctrl._tools_api.drop_file(name,encoded)
+        if result.get('ok'):
+            self._ctrl._tools_api._initial_file=result['value']
+            if was_open:self._ctrl.tools_window.evaluate_js('window.receiveFile && window.receiveFile('+__import__('json').dumps(result['value'])+')')
+        return result
     def hide_for(self, minutes): self._ctrl.hide_for(float(minutes))
     def quit(self): self._ctrl.quit()
 
     # --- actions ---
     def reminder_done(self, ident):
-        return self._answer_reminder(self._ctrl.reminders.remove, ident)
+        return self._answer_reminder(self._ctrl.reminders.complete, ident)
     def reminder_snooze(self, ident):
         return self._answer_reminder(self._ctrl.reminders.snooze, ident)
     def _answer_reminder(self, act, ident):
@@ -348,6 +375,10 @@ class IslandAPI:
         _copy_to_clipboard(command)
         return {'ok': True, 'command': command}
     def stop_agent(self): return self._ctrl.agents.stop()
+    def decide_permission(self, request_id, decision):
+        return {'ok': self._ctrl.permissions.decide(request_id, decision)}
+    def answer_permission(self,request_id,answers):
+        return {'ok':self._ctrl.permissions.answer(request_id,answers)}
     def choose_folder(self):
         start = self._ctrl.config.get('agent_cwd') or str(Path.home())
         picked = self._ctrl.window.create_file_dialog(webview.FOLDER_DIALOG, directory=start)
@@ -377,6 +408,12 @@ class IslandAPI:
         if not q:
             return {'pins': self._ctrl.apps.pins(), 'results': []}
         results = []
+        if re.match(r'^[\d(+-]',q):
+            try:
+                from .practical import convert
+                value=convert(q)
+                results.append({'kind':'command','id':'copy_result','arg':value,'title':value+' · Copy','glyph':'settings'})
+            except Exception:pass
         first, _, rest = q.partition(' ')
         if first.lower() in GUIDE_WORDS and (first.lower() != 'help' or not rest):
             # "guide", "guide focus", "tour agents", "help": Lumi's guides (help with more words is a question)
@@ -440,6 +477,10 @@ class IslandAPI:
                 minutes = int(arg or 25)
                 c.focus.start(minutes)
                 return f'Focus started · {minutes} min'  # a short confirmation, then the countdown shows
+            if ident == 'tools': threading.Timer(.3,c.open_tools).start(); return None
+            if ident == 'usage': threading.Timer(.3, c.show_usage).start(); return None
+            if ident == 'meeting': threading.Timer(.3, lambda: c.push('quick_meeting', {})).start(); return None
+            if ident == 'copy_result': _copy_to_clipboard(str(arg)[:1000]); return 'Copied result'
             if ident == 'stop_focus': c.focus.stop(); return 'Focus stopped'
             if ident == 'break': c.focus.start(5, kind='break'); return 'Break started · 5 min'
             if ident == 'dashboard': threading.Timer(0.3, self.open_dashboard).start(); return None
@@ -503,6 +544,11 @@ class IslandAPI:
 
 # What Settings can try out on Lumi (name -> label shown on the island)
 PREVIEWS = {
+    'excited': 'Excited', 'relaxed': 'Relaxed', 'shocked': 'Shocked', 'confused': 'Confused',
+    'disappointed': 'Disappointed', 'frustrated': 'Frustrated', 'embarrassed': 'Embarrassed',
+    'proud': 'Proud', 'confident': 'Confident', 'affectionate': 'Affectionate', 'playful': 'Playful',
+    'mischievous': 'Mischievous', 'sleeping': 'Sleeping', 'dreaming': 'Dreaming', 'waking': 'Waking',
+    'stretch': 'Stretch', 'roll': 'A little roll',
     'greet': 'Greet', 'happy': 'Happy', 'giggle': 'Giggle', 'surprised': 'Surprised', 'shy': 'Shy', 'sad': 'Sad',
     'dizzy': 'Dizzy', 'yawn': 'Yawn', 'notice': 'Notice', 'success': 'Done', 'nod': 'Nod', 'reconsider': 'Rethink',
     'puzzled': 'Puzzled', 'celebrate': 'Celebrate',
@@ -536,6 +582,41 @@ class SettingsAPI:
     def __init__(self, controller):
         self._ctrl = controller
 
+    def agent_usage(self):
+        from .usage import state
+        return state()
+
+    def claude_usage_setup(self):
+        from .permissions import hook_command
+        launch = hook_command()
+        args = [('--claude-usage-statusline' if arg == '--claude-permission-hook' else arg) for arg in launch['args']]
+        import json
+        # Status lines use a shell; forward slashes also survive Git Bash on Windows.
+        command = subprocess.list2cmdline([part.replace('\\', '/') for part in [launch['command']] + args])
+        return {'snippet': json.dumps({'statusLine': {'type': 'command', 'command': command}}, indent=2)}
+
+    def claude_permission_preview(self):
+        return permissions.settings_preview()
+
+    def enable_claude_permissions(self, fingerprint):
+        result = permissions.install_hook(expected_fingerprint=fingerprint)
+        if result.get('ok'):
+            self._ctrl.apply_setting('claude_permissions', True)
+        return result
+
+    def disable_claude_permissions(self):
+        self._ctrl.apply_setting('claude_permissions', False)
+        return {'ok': True}
+
+    def claude_removal_preview(self):
+        return permissions.removal_preview()
+
+    def remove_claude_hook(self, fingerprint):
+        result = permissions.remove_hook(expected_fingerprint=fingerprint)
+        if result.get('ok'):
+            self._ctrl.apply_setting('claude_permissions', False)
+        return result
+
     def copy_support_number(self, country):
         """Copies one of the fixed support numbers (the page can't put any other text on the clipboard)."""
         number = SUPPORT_NUMBERS.get(country)
@@ -550,6 +631,9 @@ class SettingsAPI:
     def get(self):
         c = self._ctrl
         values = {k: c.config.get(k) for k in EDITABLE}
+        # On only while the hook is really there: an uninstall or a hand edit may have taken it out
+        values['claude_hook'] = permissions.has_hook()
+        values['claude_permissions'] = bool(c.config.get('claude_permissions')) and values['claude_hook']
         keys = {name: {'set': credentials.has_stored_key(name), 'from_env': credentials.key_from_environment(name),
                        'env': credentials.ENVIRONMENT.get(name)} for name in PROVIDERS}
         return {'values': values, 'monitors': c.monitor_names(), 'hotkey_error': c.hotkey_error, 'colors': LUMI_COLORS,

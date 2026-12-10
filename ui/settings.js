@@ -50,6 +50,8 @@ function load() {
         renderGuides();
         const { monitors, hotkey_error, colors, skins } = res;
         for (const key of TOGGLES) $(key).checked = !!values[key];
+        $('claude_permissions').checked = !!values.claude_permissions;
+        showHookRemoval(values.claude_hook && !values.claude_permissions);
         renderSwatches(colors, values.lumi_color);
         renderSkins(skins, colors);
         renderFriendship(res.friendship);
@@ -87,6 +89,96 @@ function load() {
 }
 
 const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'agent_watch', 'seasonal_skins', 'sounds', 'react_to_pc', 'outfits'];
+$('usage-refresh').addEventListener('click', async () => {
+    const button = $('usage-refresh');
+    button.disabled = true;
+    try {
+        const result = await api().agent_usage();
+        const container = $('agent-usage');
+        container.replaceChildren();
+        for (const [key, label] of [['claude', 'Claude Code'], ['codex', 'Codex']]) {
+            const sample = result[key];
+            const row = document.createElement('div');
+            row.className = 'usage-row';
+            const title = document.createElement('b');
+            title.textContent = label;
+            row.append(title);
+            const note = document.createElement('div');
+            note.textContent = sample.windows.length ? `${sample.stale ? 'Older snapshot' : 'Snapshot'}: ${new Date(sample.observed_at * 1000).toLocaleString()}`
+                : 'No current allowance data available.';
+            row.append(note);
+            for (const window of sample.windows) {
+                const line = document.createElement('div');
+                line.className = 'usage-window';
+                const amount = document.createElement('span'), reset = document.createElement('span'), bar = document.createElement('progress');
+                amount.textContent = `${window.label}: ${window.remaining}% left`;
+                reset.textContent = `Resets ${new Date(window.resets_at * 1000).toLocaleString()}`;
+                bar.max = 100; bar.value = window.remaining;
+                bar.setAttribute('aria-label', `${label}, ${window.label}, allowance remaining`);
+                line.append(amount, reset, bar); row.append(line);
+            }
+            container.append(row);
+        }
+        $('usage-handoff').hidden = !Object.values(result).some(sample => sample.low);
+    } catch (_) { $('agent-usage').textContent = 'Could not read usage. Try again.'; }
+    finally { button.disabled = false; }
+});
+$('usage-setup').addEventListener('click', async () => {
+    const setup = await api().claude_usage_setup();
+    $('usage-setup-json').textContent = setup.snippet;
+    $('usage-setup-details').hidden = !$('usage-setup-details').hidden;
+});
+let permissionPreview = null, permissionRemoving = false;
+function showHookRemoval(show) { $('row-hook-remove').hidden = !show; }
+function permissionNote(text, kind = '') {
+    $('permission-message').textContent = text;
+    $('permission-message').className = 'message ' + kind;
+}
+// The same panel for adding Lumi's entry and for taking it out: nothing is written until you confirm
+async function reviewPermissionChange(removing) {
+    const preview = await (removing ? api().claude_removal_preview() : api().claude_permission_preview());
+    permissionRemoving = removing;
+    permissionPreview = null;
+    permissionNote(preview.ok ? '' : preview.error, preview.ok ? '' : 'error');
+    if (preview.ok && removing && !preview.changed) { $('permission-setup').hidden = true; showHookRemoval(false); return; }
+    $('permission-setup').hidden = false;
+    $('permission-confirm').hidden = !preview.ok;
+    if (!preview.ok) return;
+    permissionPreview = preview;
+    $('permission-path').textContent = `Settings: ${preview.path}`;
+    $('permission-backup').textContent = `Backup: ${preview.backup}`;
+    $('permission-before').textContent = preview.before;
+    $('permission-after').textContent = preview.after;
+    $('permission-confirm').textContent = removing ? 'Back up settings and remove' : 'Back up settings and enable';
+    $('permission-cancel').textContent = removing ? 'Keep it' : 'Cancel';
+}
+$('claude_permissions').addEventListener('change', async () => {
+    if (!$('claude_permissions').checked) {
+        await api().disable_claude_permissions();  // off at once; taking the entry out is offered next
+        await reviewPermissionChange(true);
+        return;
+    }
+    $('claude_permissions').checked = false;  // only the final confirmation enables it
+    await reviewPermissionChange(false);
+});
+$('permission-remove').addEventListener('click', () => reviewPermissionChange(true));
+$('permission-cancel').addEventListener('click', () => {
+    $('permission-setup').hidden = true;
+    permissionPreview = null;
+    if (permissionRemoving) showHookRemoval(true);
+});
+$('permission-confirm').addEventListener('click', async () => {
+    if (!permissionPreview) return;
+    const removing = permissionRemoving;
+    const result = await (removing ? api().remove_claude_hook(permissionPreview.fingerprint)
+        : api().enable_claude_permissions(permissionPreview.fingerprint));
+    const done = removing ? 'Removed.' : 'Enabled.';
+    permissionNote(result.ok ? `${done} ${result.backup ? 'Backup: ' + result.backup : 'There was no settings file to back up.'}` : result.error, result.ok ? 'ok' : 'error');
+    if (!result.ok) return;
+    permissionPreview = null;
+    $('claude_permissions').checked = !removing;
+    showHookRemoval(false);
+});
 const COLOR_NAMES = { cloud: 'Cloud', peach: 'Peach', mint: 'Mint', sky: 'Sky', lilac: 'Lilac', butter: 'Butter' };
 
 // Lumi's colour: a swatch per preset, with a small live preview of Lumi on the island's black
@@ -371,6 +463,9 @@ async function renderGuides() {
         row.append(label, btn);
         box.append(row);
     }
+}
+for (const [id,label] of Object.entries({excited:'Excited',relaxed:'Relaxed',shocked:'Shocked',confused:'Confused',disappointed:'Disappointed',frustrated:'Frustrated',embarrassed:'Embarrassed',proud:'Proud',confident:'Confident',affectionate:'Affectionate',playful:'Playful',mischievous:'Mischievous',sleeping:'Sleeping',dreaming:'Dreaming',waking:'Waking',stretch:'Stretch',roll:'A little roll'})) {
+    const button=document.createElement('button');button.type='button';button.className='chip';button.dataset.preview=id;button.textContent=label;$('character-previews').append(button);
 }
 document.querySelectorAll('[data-preview]').forEach(b => b.addEventListener('click', () => api().preview(b.dataset.preview)));
 

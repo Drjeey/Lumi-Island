@@ -22,6 +22,7 @@
     --red: #FF5A4F;     /* errors only */
     /* One spring for every change of shape: a quick settle with a small (about 7%) overshoot */
     --spring: linear(0, 0.06 3%, 0.23 7%, 0.47 11.5%, 0.71 16%, 0.89 21%, 1.01 26%, 1.06 31%, 1.07 35%, 1.05 41%, 1.02 48%, 0.995 57%, 0.99 66%, 1 80%, 1);
+    --spring-overshoot: 0.08; /* conservative hit-area bound; keep above this spring's 7% peak */
     --expand: 0.42s;
     --collapse: 0.28s;
     --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -128,7 +129,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #island.dashboard { width: 548px; height: 104px; border-radius: 30px; }
 #island.music { width: 360px; height: 150px; border-radius: 30px; }
 #island.notes { width: 320px; height: 180px; border-radius: 28px; }
-#island.menu { width: 468px; height: 64px; border-radius: 32px; }  /* room for four labelled buttons */
+#island.menu { width: 560px; height: 64px; border-radius: 32px; }
 #island.focus { width: 360px; height: 140px; border-radius: 30px; }
 #island.command { width: 520px; border-radius: 24px; } /* height is set from the number of results */
 #island.chat { width: 460px; border-radius: 24px; }    /* height is set from the conversation */
@@ -138,7 +139,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #island.act-status #status-ui, #island.act-toast #toast-ui, #island.act-volume #volume-ui, #island.act-focus #focus-ui, #island.act-media #media-ui,
 #island.act-agent #agent-ui,
 #island.dashboard #dashboard-ui, #island.music #music-ui, #island.notes #notes-ui, #island.menu #menu-ui, #island.command #command-ui,
-#island.focus #focuspanel-ui, #island.chat #chat-ui, #island.agents #agents-ui {
+#island.focus #focuspanel-ui, #island.chat #chat-ui, #island.agents #agents-ui, #island.permission #permission-ui, #island.action #action-ui {
     opacity: 1; visibility: visible; transition: opacity 0.2s ease 0.14s, visibility 0s; /* fade in once the shape has mostly settled */
 }
 
@@ -274,6 +275,46 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 /* --- AGENTS (Claude Code and Codex) --- */
 /* Each step an agent takes is a node: grey when done, blue and pulsing while it runs, red if it failed */
 #island.agents { width: 480px; border-radius: 24px; }  /* height is set from the steps shown */
+#island.action { width: 440px; height: 200px; border-radius: 24px; }
+#action-ui { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 12px 16px; box-sizing: border-box; cursor: default; }
+.action-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+#action-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#action-ui[data-tone="green"] #action-title { color: var(--green); }
+#action-ui[data-tone="amber"] #action-title { color: var(--amber); }
+#action-close { width: 22px; height: 22px; border-radius: 50%; color: var(--text-2); font-size: 11px; flex: none; }
+#action-close:hover { background: var(--tile-hover); color: var(--text); }
+#action-text { flex: 1; min-height: 0; overflow-y: auto; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#action-text[hidden] { display: none; }
+#action-text, #action-meters, #permission-input, #permission-questions { scrollbar-width: thin; scrollbar-color: #3A3A42 transparent; }
+#action-meters { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+#action-meters:empty { display: none; }
+#action-meters:not(:empty) { flex: 1; }
+.action-meter { display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.action-meter progress { width: 100%; height: 5px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--tile-hover); }
+.action-meter progress::-webkit-progress-bar { background: var(--tile-hover); }
+.action-meter progress::-webkit-progress-value { background: var(--green); }
+.action-meter progress.low::-webkit-progress-value { background: var(--amber); }
+#action-note { font-size: 11px; color: var(--text-2); }
+#action-note:empty { display: none; }
+#action-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+#action-buttons button { padding: 6px 12px; border-radius: 8px; background: var(--tile); font-size: 12px; font-weight: 600; }
+#action-buttons button:hover { background: var(--tile-hover); }
+#action-buttons button.primary { background: var(--blue-strong); color: #fff; }
+#island.permission { width: 480px; height: 238px; border-radius: 24px; border-color: rgba(245, 184, 61, 0.65); }
+#permission-ui { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 14px 16px; box-sizing: border-box; cursor: default; }
+.permission-head, .permission-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.permission-head { font-size: 13px; }
+#permission-count { font-size: 11px; color: var(--text-2); }
+#permission-summary { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#permission-input { flex: 1; min-height: 0; margin: 0; padding: 8px; overflow: auto; background: var(--tile); border-radius: 8px; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.4 var(--font-mono); }
+.permission-actions { justify-content: flex-end; }
+.permission-actions button { padding: 6px 14px; border-radius: 8px; background: var(--tile); font-size: 12px; font-weight: 600; }
+#permission-allow { background: var(--amber); color: #1A1408; }
+#permission-questions { flex:1;min-height:0;overflow-y:auto;font-size:12px; }
+#permission-questions fieldset { border:0;padding:0;margin:0 0 10px; }
+#permission-questions legend { font-weight:600;margin-bottom:5px; }
+#permission-questions label { display:flex;align-items:flex-start;gap:5px;margin:4px 0; }
+#permission-questions[hidden], #permission-input[hidden] { display:none; }
 #agent-ui { color: var(--text); }
 #agent-ui > svg.icon { color: var(--blue); }
 #agent-ui #agent-current { flex: 1; min-width: 0; }

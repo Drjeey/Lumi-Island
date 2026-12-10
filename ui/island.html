@@ -7,6 +7,7 @@
     <title>Lumi Island</title>
     <link rel="stylesheet" href="island.css">
     <link rel="stylesheet" href="lumi-skins.css">
+    <link rel="stylesheet" href="lumi-character.css">
 </head>
 <body>
     <!-- Icons are bundled so they work offline -->
@@ -49,6 +50,7 @@
         <div id="lumi-body" class="lumi-shape pywebview-drag-region" aria-hidden="true">
             <!-- Lumi's face: each expression shows a different set of these parts (see "LUMI'S FACE" in island.css) -->
             <svg id="lumi-face" viewBox="0 0 60 50">
+                <defs><radialGradient id="lumi-eye-material" cx="35%" cy="24%" r="80%"><stop offset="0" stop-color="#4B465B"/><stop offset=".5" stop-color="#252331"/><stop offset="1" stop-color="#14131C"/></radialGradient></defs>
                 <g id="lumi-skin"></g><!-- filled from lumi-skins.js -->
                 <g id="lumi-eyes">
                     <g class="eye-g" id="eye-l">
@@ -199,7 +201,22 @@
                 </div>
             </form>
         </div>
+        <div class="content" id="permission-ui" role="alertdialog" aria-labelledby="permission-title" aria-describedby="permission-summary">
+            <div class="permission-head"><b id="permission-title">Claude Code needs your say</b><span id="permission-count"></span></div>
+            <div id="permission-summary"></div>
+            <pre id="permission-input"></pre>
+            <div id="permission-questions" hidden></div>
+            <div class="permission-actions"><button type="button" id="permission-deny">Deny</button><button type="button" id="permission-allow">Allow once</button></div>
+        </div>
+        <div class="content" id="action-ui" role="group" aria-labelledby="action-title">
+            <div class="action-head"><b id="action-title"></b><button type="button" id="action-close" aria-label="Close">&#10005;</button></div>
+            <div id="action-text" aria-live="polite"></div>
+            <div id="action-meters"></div>
+            <div id="action-note"></div>
+            <div id="action-buttons"></div>
+        </div>
         <div class="content" id="menu-ui">
+            <button class="menu-item" type="button" id="menu-tools"><svg class="icon"><use href="#i-settings"/></svg>Tools</button>
             <button class="menu-item" type="button" id="menu-settings"><svg class="icon"><use href="#i-settings"/></svg>Settings</button>
             <button class="menu-item" type="button" id="menu-guides"><svg class="icon"><use href="#i-list"/></svg>Guides</button>
             <button class="menu-item" type="button" id="menu-hide"><svg class="icon"><use href="#i-eyeoff"/></svg>Hide 1 hour</button>
@@ -213,6 +230,8 @@
         </div>
     </div>
 
+    <script src="lumi-hit-geometry.js"></script>
+    <script src="lumi-character.js"></script>
     <script src="lumi-state.js"></script>
     <script src="lumi-skins.js"></script>
     <script src="lumi-bond.js"></script>
@@ -221,5 +240,6 @@
     <script src="lumi-guides.js"></script>
     <script src="lumi-markdown.js"></script>
     <script src="island.js"></script>
+    <script src="island-actions.js"></script>
 </body>
 </html>

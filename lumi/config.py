@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 # --- PATHS ---
-VERSION = '1.1.1'
+VERSION = '1.2.0'
 FROZEN = getattr(sys, 'frozen', False)   # True in the installed (PyInstaller) build
 BASE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # where the code and ui/ are
 ENTRY_SCRIPT = BASE_DIR / 'island7.py'
@@ -73,6 +73,8 @@ DEFAULT_CONFIG = {
     "voice_mode": "standard",          # "standard": record, then reply; "live": streaming conversation (Gemini Live)
     "live_model": "gemini-2.5-flash-native-audio-preview-09-2025",
     "agent_watch": False,              # follow Claude Code and Codex sessions running on this PC (reads their local logs); off until you turn it on
+    "tool_shortcuts": False,           # opt-in selection/dictation shortcuts; enabled from Lumi Tools with disclosure
+    "claude_permissions": False,       # opt-in Claude Code PermissionRequest prompts on the island
     "ai_setup_offered": False,         # Lumi offers once to set up chatting
     "play_offered": False,             # Lumi offers once to show how to play with it
     "pet_name": "Lumi",                # what you call your Lumi

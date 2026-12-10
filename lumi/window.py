@@ -16,6 +16,7 @@ from . import bond, bridge, providers, weather
 from .api import IslandAPI, SettingsAPI
 from .activity import ActivityBus
 from .agents import AgentManager
+from .permissions import PermissionBridge
 from .providers import PROVIDERS
 from .speech import VOICES
 from .apps import AppIndex
@@ -84,6 +85,12 @@ class IslandController:
         self.weather = weather.Weather(self.config, lambda: self.push('prefs', self.prefs()))
         self.activity = ActivityBus(self.push)  # what Lumi is doing, as events for the page
         self.agents = AgentManager(self)  # Claude Code and Codex sessions, run here or followed
+        self.permissions = PermissionBridge(self)
+        self.tools_window = None
+        self._tools_api = None
+        self._quick = None
+        self._selection_hotkey = GlobalHotkey(self._selected_text_tool)
+        self._dictation_hotkey = GlobalHotkey(self._start_dictation_tool, self._stop_dictation_tool)
         self.focus.milestone_allowed = self._milestone_allowed
         self.focus.on_completed = lambda: self.award('focus')
         self._chat = None
@@ -227,6 +234,9 @@ class IslandController:
         if key in ('anchor', 'monitor'): self._snap()
         if key in AI_KEYS or key in ('pet_name', 'personality'): self.reset_chat()  # the chat is told who it is
         if key == 'agent_watch' and not value: self.agents.forget_watched()
+        if key == 'claude_permissions':
+            if value: self.permissions.start()
+            else: self.permissions.stop()
         if key == 'weather_city': self.weather.refresh()
         if key in self.PREF_KEYS or key in self.BOND_KEYS: self.push('prefs', self.prefs())
         return None
@@ -259,6 +269,81 @@ class IslandController:
 
     def close_settings(self):
         if self.settings_window: self.settings_window.destroy()
+
+    def open_tools(self, initial='', target=None):
+        from .practical_api import PracticalAPI
+        target = target or self._previous_foreground or user32.GetForegroundWindow()
+        if self.tools_window:
+            self.tools_window.show(); self.tools_window.restore()
+            if initial:
+                self.tools_window.evaluate_js('window.receiveSelection && window.receiveSelection('+json.dumps(initial)+')')
+            return
+        self._tools_api=PracticalAPI(self,target,initial)
+        self.tools_window=webview.create_window('Lumi Tools',url='ui/toolbox.html',js_api=self._tools_api,
+                                               width=860,height=700,min_size=(600,480),background_color='#0B0B0D')
+        self.tools_window.events.closed += self._tools_closed
+
+    def _tools_closed(self,*args):
+        if self._tools_api:self._tools_api._dictation.stop()
+        self.tools_window=None;self._tools_api=None
+
+    # --- quick actions in the island ---
+    def quick_tools(self):
+        """The Tools methods behind the island's quick actions; no Tools window is needed."""
+        if not self._quick:
+            from .practical_api import PracticalAPI
+            self._quick = PracticalAPI(self)
+        return self._quick
+
+    def show_usage(self):
+        from .usage import state
+        self.push('quick_usage', state())
+
+    def _selected_text_tool(self):
+        from .desktop_tools import selection
+        tools = self.quick_tools()
+        tools._target = user32.GetForegroundWindow()
+        try:
+            text = selection()
+        except Exception as error:
+            self.push('lumi_action', {'text': str(error)[:150]})
+            return
+        self.push('quick_selection', {'text': text, 'provider': tools.destination()})
+
+    def _start_dictation_tool(self):
+        tools = self.quick_tools()
+        tools._target = user32.GetForegroundWindow()
+        try:
+            tools._dictation.start()
+        except ValueError as error:
+            self.push('quick_dictation', {'phase': 'error', 'error': str(error)[:200]})
+            return
+        self.push('quick_dictation', {'phase': 'recording'})
+
+    def _stop_dictation_tool(self):
+        tools = self.quick_tools()
+        tools._dictation.stop()
+        self.push('quick_dictation', {'phase': 'transcribing'})
+
+        def transcribe():  # off the hotkey thread: recognition takes a few seconds
+            answer = tools.stop_dictation()
+            if answer['ok']:
+                self.push('quick_dictation', {'phase': 'ready', 'text': answer['value']})
+            else:
+                self.push('quick_dictation', {'phase': 'error', 'error': answer['error']})
+
+        threading.Thread(target=transcribe, daemon=True).start()
+
+    def configure_tool_shortcuts(self,enabled):
+        self._selection_hotkey.unregister();self._dictation_hotkey.unregister()
+        if enabled:
+            problem=self._selection_hotkey.register('Ctrl+Alt+L') or self._dictation_hotkey.register('Ctrl+Alt+D')
+            if problem:
+                self._selection_hotkey.unregister();self._dictation_hotkey.unregister()
+                self.config['tool_shortcuts']=False;self.config.save()
+                raise ValueError(problem)
+        self.config['tool_shortcuts']=enabled;self.config.save()
+        return 'Shortcuts enabled' if enabled else 'Shortcuts disabled'
 
     def monitor_names(self):
         names = []
@@ -315,6 +400,9 @@ class IslandController:
 
     def quit(self):
         self.hotkey.unregister()
+        self._selection_hotkey.unregister();self._dictation_hotkey.unregister()
+        if self.tools_window:self.tools_window.destroy()
+        self.permissions.stop()
         self.agents.stop()
         if self.settings_window: self.settings_window.destroy()
         if self.window: self.window.destroy()
@@ -391,8 +479,9 @@ class IslandController:
                 away = not away
                 self.push('presence', {'away': away})
             try:
-                busy = time.time() < self._hidden_until or (
+                busy = not self.permissions.state() and (time.time() < self._hidden_until or (
                     self.config.get('hide_in_fullscreen', True) and self._fullscreen_app_in_front())
+                )
             except Exception as e:
                 print(f"Full-screen Check Error: {e}")
                 busy = False
@@ -618,7 +707,11 @@ class IslandController:
         self._apply_auto_start()
         self.media.start()
         self.agents.start()
+        self.permissions.start()
         self.hotkey_error = self.hotkey.register(self.config.get('hotkey', 'Win+Alt+Space'))
+        if self.config.get('tool_shortcuts'):
+            try:self.configure_tool_shortcuts(True)
+            except ValueError as error:print(f'Tool shortcut: {error}')
         # Load the pinned apps' icons and open the audio device now, so the command bar and volume respond instantly
         threading.Thread(target=lambda: (self.apps.ready.wait(), self.apps.pins()), daemon=True).start()
         threading.Thread(target=Volume.warm_up, daemon=True).start()

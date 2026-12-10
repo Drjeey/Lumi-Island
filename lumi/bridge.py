@@ -60,7 +60,9 @@ def harden():
     def init(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         try:
-            self.webview.AllowExternalDrop = False  # a dropped link or file would otherwise open in the window
+            # Pages prevent default drop navigation and handle explicit File objects.
+            # The navigation guard still blocks external pages and file:// URLs.
+            self.webview.AllowExternalDrop = True
         except Exception as e:  # older WebView2 controls don't have the property; navigation is still checked below
             log.debug('AllowExternalDrop unavailable: %s', e)
 

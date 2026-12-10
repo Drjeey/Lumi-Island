@@ -1,5 +1,6 @@
 import ctypes
 import threading
+import time
 from ctypes import wintypes
 
 MODIFIERS = {'alt': 0x1, 'ctrl': 0x2, 'control': 0x2, 'shift': 0x4, 'win': 0x8}
@@ -29,8 +30,9 @@ def parse(text):
 class GlobalHotkey:
     """One system-wide shortcut. RegisterHotKey delivers to the thread that registered it, so it gets its own."""
 
-    def __init__(self, on_press):
+    def __init__(self, on_press, on_release=None):
         self._on_press = on_press
+        self._on_release = on_release
         self._thread_id = None
         self._thread = None
 
@@ -65,7 +67,13 @@ class GlobalHotkey:
         try:
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
                 if msg.message == WM_HOTKEY:
-                    try: self._on_press()
+                    try:
+                        self._on_press()
+                        if self._on_release:
+                            deadline=time.monotonic()+60
+                            while user32.GetAsyncKeyState(vk)&0x8000 and time.monotonic()<deadline:
+                                time.sleep(.02)
+                            self._on_release()
                     except Exception as e: print(f"Hotkey Error: {e}")
         finally:
             user32.UnregisterHotKey(None, 1)
