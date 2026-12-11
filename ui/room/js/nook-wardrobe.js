@@ -68,13 +68,15 @@ $('#menu').parentElement.appendChild(nwEl);
 function nwRender(){const tb=$('#nkWTabs');tb.innerHTML='';WDR_SLOTS.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='nwT';b.dataset.s=s;b.setAttribute('role','tab');b.setAttribute('aria-pressed',s===NWT.slot);b.textContent=s==='body'?'Outfit':WDR_SL[s];tb.appendChild(b)});
  const row=$('#nkWRow');row.innerHTML='';WDR_ITEMS.filter(i=>i.slot===NWT.slot&&(!i.secret||WDR.own.includes(i.id))).forEach(i=>{const own=WDR.own.includes(i.id),on=WDR.eq[i.slot]===i.id;const b=document.createElement('button');b.type='button';b.className='nwI'+(WDR.tryId===i.id?' try':'');b.dataset.i=i.id;b.setAttribute('role','listitem');b.setAttribute('aria-pressed',on);
   b.setAttribute('aria-label',i.n+', '+(on?'wearing, tap to take off':own?'owned, tap to wear':'costs '+i.c+' stardust, tap to try on'));b.innerHTML='<b>'+(NW_ICON[i.id]||'✨')+'</b>'+i.n+'<small>'+(on?'Wearing':own?'Owned':i.c+' ★')+'</small>';row.appendChild(b)});
- const it=WDR_ITEMS.find(i=>i.id===WDR.tryId),tr=$('#nkWTry');tr.hidden=!it;if(it){tr.firstElementChild.textContent='Trying '+it.n+' · '+SV.dust+' stardust';const bb=$('#nkWBuy');bb.textContent='Buy '+it.c;bb.setAttribute('aria-disabled',SV.dust<it.c)}}
+ const it=WDR_ITEMS.find(i=>i.id===WDR.tryId),tr=$('#nkWTry');tr.hidden=!it;if(it){tr.firstElementChild.textContent='Trying '+it.n+' · '+SV.dust+' stardust';const bb=$('#nkWBuy');bb.textContent='Buy '+it.c;bb.setAttribute('aria-disabled',SV.dust<it.c)}if(NWT.open)nwLift()}
 const NW_SAY={head:['Ooh, on my head!','Is it straight?','Hat day!'],face:['I can see you... fancy!','Do I look clever?','Very mysterious.'],neck:['So snug.','A little dapper.','Jingle jingle!'],body:['It fits just right!','So cosy!','Twirl time?'],back:['Is it on my back? I can\'t see!','Ta-da from behind.','Tiny hero!'],feet:['New toes!','Stomp stomp!','Squeaky clean shoes.']};
 function nwReact(id){const it=WDR_ITEMS.find(i=>i.id===id);if(!it)return;const w=WDR_SLOTS.filter(s=>WDR.eq[s]).length;
  nmFirst('wear-'+id,'wearing '+it.n.toLowerCase());flash('happy',1.8);setPose(w>=3?'cheerUp':'cheeks',1.4);hopSmall();spawnBurst('heart',new THREE.Vector3(lumi.position.x,lumi.position.y+1.2,lumi.position.z),0xFFFFFF,{n:4,size:.3});
  const L=w>=3?['Fancy! Look at me!','The whole outfit! Wow.']:NW_SAY[it.slot];nkSay(L[Math.floor(Math.random()*L.length)])}
-function nwOpen(){if(NWT.open)return;NWT.open=1;nwRender();nwEl.hidden=false;nkEl.hidden=true;ntCuddle(1);ntBar.hidden=true;NTH.idle=T+1e6;if(typeof fedClose==='function')fedClose()}
-function nwClose(){if(!NWT.open)return;NWT.open=0;if(WDR.tryId){WDR.tryId='';wdApply()}nwEl.hidden=true;if(NK.in)nkEl.hidden=false;NTH.idle=T;ntCuddle(0)}
+/* lift Lumi into the space above the tray so the tray never covers her */
+function nwLift(){if(!NWT.open){CAM.voT=0;return}const sr=stage.getBoundingClientRect(),pr=nwEl.getBoundingClientRect();CAM.voT=Math.max(0,(sr.bottom-pr.top)*.62)}
+function nwOpen(){if(NWT.open)return;NWT.open=1;nwRender();nwEl.hidden=false;nwLift();nkEl.hidden=true;ntCuddle(1);ntBar.hidden=true;NTH.idle=T+1e6;if(typeof fedClose==='function')fedClose()}
+function nwClose(){if(!NWT.open)return;NWT.open=0;if(WDR.tryId){WDR.tryId='';wdApply()}nwEl.hidden=true;nwLift();if(NK.in)nkEl.hidden=false;NTH.idle=T;ntCuddle(0)}
 $('#nkWBack').onclick=nwClose;
 nwEl.addEventListener('click',e=>{const t=e.target.closest('.nwT');if(t){NWT.slot=t.dataset.s;nwRender();return}
  const i=e.target.closest('.nwI');if(i){const id=i.dataset.i,it=WDR_ITEMS.find(x=>x.id===id),own=WDR.own.includes(id);wdTap(id);if(own&&WDR.eq[it.slot]===id)nwReact(id);else if(!own&&WDR.tryId===id){flash('happy',1);nkSay('Try it on!')}nwRender();return}

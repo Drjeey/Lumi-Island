@@ -11,5 +11,10 @@ if __name__ == '__main__':
         from lumi.usage import collect_claude
         collect_claude()
     else:
+        # One Lumi at a time: a second launch (installer's Start box plus a shortcut, or Run at login) would draw a second island
+        import ctypes
+        _lock = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\LumiIsland.SingleInstance' + ('' if getattr(sys, 'frozen', False) else '.Source'))
+        if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            sys.exit(0)
         from lumi.window import IslandController
         IslandController().start()

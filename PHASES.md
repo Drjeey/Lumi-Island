@@ -2798,3 +2798,9 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 
 - **Changes:** version 1.3.0; PRIVACY.md, TERMS.md, SECURITY.md, SUPPORT.md, CONTRIBUTING.md; About page data note rewritten to list every outside service; policy buttons on About and Support (`SettingsAPI.open_doc`, fixed addresses); gift wording on Support; README links; duplicate CSP `frame-src` removed; `design/FUNDING-PLAN.md` template; `design/LAUNCH-AUDIT.md`.
 - **Testing:** unit tests incl. new `tests/test_docs.py` pass; Node tests pass; native character, Tools, About links and room checks pass with throwaway data. Installer build: see LAUNCH-AUDIT.md.
+
+## Launch campaign videos (11 Dec 2026)
+
+- **Changes:** new `video/launch13/` project: 60 s 16:9, 15 s 16:9, 60 s 9:16, captioned silent copies of each, three thumbnails. No app code changed.
+- **Testing:** still frames of every scene in all three layouts were looked at; `hyperframes check` reports only the flip card's two faces overlapping (only one shows) and short-reading-time warnings. Final file checks: see HANDOFF.md.
+- **Voice-over added** to the three films with sound; speech recognition read back the lines from the finished audio. Not listened to by a person yet.

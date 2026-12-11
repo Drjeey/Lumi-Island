@@ -25,7 +25,8 @@
         frame.src = 'room/index.html';
         $('room-wait').textContent = "Opening Lumi's room…";
         $('room-stage').append(frame);
-        wait = setTimeout(failed, 15000);
+        // A slow first start (antivirus scanning the room's 70 files) is not a failure: say so and keep waiting.
+        wait = setTimeout(() => { $('room-wait').textContent = "Lumi's room is taking a while to open (your antivirus may be checking it)…"; wait = setTimeout(failed, 90000); }, 15000);
     }
 
     async function refresh() {
@@ -58,16 +59,16 @@
         timer = setInterval(refresh, 3000);
     }
 
-    function failed() {
+    function failed(why) {
         if (frame) frame.remove();
         frame = null;
-        $('room-wait').textContent = "The room couldn't open on this PC. Everything else still works.";
+        $('room-wait').textContent = "The room couldn't open on this PC" + (why ? ' (' + why + ')' : '') + ". Everything else still works.";
     }
 
     addEventListener('message', e => {
         if (!frame || e.source !== frame.contentWindow || !e.data) return;
         if (e.data.lumiRoom === 'ready') { clearTimeout(wait); ready = true; refresh(); }
-        if (e.data.lumiRoom === 'failed') failed();
+        if (e.data.lumiRoom === 'failed') failed(String(e.data.why || '').slice(0, 80));
     });
     $('room-focus').addEventListener('click', async () => { await window.pywebview.api.room_focus(); refresh(); });
     $('room-menu').addEventListener('click', () => $('room-menu').setAttribute('aria-expanded', document.body.classList.toggle('menu')));

@@ -21,6 +21,10 @@
             nkLeave = function () {};  // there is nowhere else to go from here
             parent.postMessage({ lumiRoom: 'ready' }, location.origin);
         } else if (++tries < 100) setTimeout(enter, 100);
-        else parent.postMessage({ lumiRoom: 'failed' }, location.origin);
+        else {
+            let gl = false;
+            try { const c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) {}
+            parent.postMessage({ lumiRoom: 'failed', why: gl ? 'the room script did not finish loading' : 'no 3D graphics (WebGL) available' }, location.origin);
+        }
     })();
 })();
