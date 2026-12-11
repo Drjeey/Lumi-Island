@@ -19,9 +19,12 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Web prototype (the island world):** `design/prototype/`, served with `python -m http.server 8765 --directory design/prototype`. It is meant as a tour of Lumi's features, with a soft, never-fail tone. Public deployment is postponed until the user says so.
 - **Licence:** code is MIT (© Jeremy Kasule). The Lumi name, character and artwork are not.
 
-## Current state (10 Dec 2026)
+## Current state (11 Dec 2026)
+
+- **Launch prep for 1.3.0 (11 Dec, Claude Code):** user plans a public launch of 1.3.0 at midnight 11 Dec. Version set to 1.3.0 in `lumi/config.py` and `installer/LumiIsland.iss`. Added PRIVACY.md, TERMS.md (Uganda law, Jeremy Kasule, contact via GitHub issues only, user's choice), SECURITY.md, SUPPORT.md, CONTRIBUTING.md, `design/FUNDING-PLAN.md` (blanks for the user's figures) and the audit `design/LAUNCH-AUDIT.md`. About page: corrected 'Your data' note, buttons for the policies (`open_doc`, fixed GitHub addresses only). Nothing committed yet; the policy links only work once these files are on `main`. Built `installer/Output/LumiIsland-Setup-1.3.0.exe` (64,253,108 bytes, SHA-256 `41775bf5088473be51c8b28cf7a30e6ec21a88beb6319b62126f24744367124d`); packaged checks pass, starts with a throwaway profile. Waiting on the user to try it and approve commit, push, merge and release.
 
 - **Branch:** `release-1.1.1` holds 1.2.0 and is merged into `main`.
+- **Uncommitted, not in 1.2.0:** fewer first-run pop-ups, deadline countdown, quiz me, recall cards, the single Lumi window that replaces the Tools and Settings windows, snacks plus a daily check-in, and an island redesign with focus pause (11 Dec, see PHASES.md). The window's home is now Lumi's room, offline (`ui/room/`, built by `design/make_room.py`).
 - **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
 
 ## Coucou: what we may use
@@ -70,7 +73,37 @@ Don't chase Coucou's mail, crypto, payments or background agents. Lumi's strengt
 
 ## Log (newest first)
 
+- **11 Dec 2026, Claude Code: launch audit.** Baseline 46 Python + 6 Node tests pass; no secrets tracked; outside text escaped; approval endpoint token-checked. Fixed: misleading 'nothing is sent' note in About, duplicate `frame-src` in app.html CSP, privacy policy said uninstall removes data (it does not). Native checks after changes: character, Tools (18 pages), About links, room: all PASS. See design/LAUNCH-AUDIT.md.
+
 Format: `### date, agent`, then **Done**, **Tested**, **Not done / problems**, **Next**.
+
+### 10 Dec 2026, Claude Code: spacing fixes, Google Meet and unread Gmail
+- **Done:** fixed the skin picker (rows stretched about 700px tall), wide-window margins, stretched form fields and Home gaps. New `lumi/google.py`: Meet meetings from the Google Calendar secret iCal address, unread Gmail sender and subject by app password; both in Credential Manager. New Email page and `email` command. Details in PHASES.md. Uncommitted.
+- **Tested:** made-up calendar and inbox only (6 unit tests, real window end to end), layout audit at three window sizes, native Tools check.
+- **Not done / problems:** never run against a real Google account. School/work accounts cannot use app passwords. Proper Google sign-in (OAuth) would need a Google Cloud project and Google review.
+- **Next:** user connects their own calendar and Gmail; ask before committing.
+
+### 10 Dec 2026, Claude Code: one Lumi window with picture pages
+- **Done:** Tools and Settings are now one window (`ui/app.html`, `app.css`, `app-nav.js`, `lumi/app_api.py`) with a Home page and original Lumi scenes (`ui/art/`, drawn by `design/make_scenes.py`; edit the script, not the SVGs). The four old settings/toolbox HTML and CSS files are gone. Details in PHASES.md. Uncommitted with the study features.
+- **Tested:** all 17 pages in the real window with throwaway data, island entry points, saving a switch, close and reopen, narrow width, native Tools check, 35 unit tests. Light theme seen only as a static render.
+- **Not done / problems:** installer not rebuilt; file picker, screenshot capture and microphone not retried from the new window.
+- **Next:** user looks at it; ask before committing.
+
+### 10 Dec 2026, Claude Code: offline recall cards
+- **Done:** see the same-date entry at the end of PHASES.md. Uncommitted with the quiz, deadline and pop-up work; not in the published 1.2.0.
+- **Next:** ask before committing. User should try it on their own notes. Ideas discussed, not built: quiz-to-phone page, hide-the-labels diagrams, copy-paste AI bridge. Audience age (university or school) still unanswered.
+
+### 10 Dec 2026, Claude Code: quiz me from notes
+- **Done:** see the same-date entry at the end of PHASES.md. Uncommitted with the deadline and pop-up work; not in the published 1.2.0.
+- **Next:** ask before committing; these three could go out as 1.3.0 after the user tries them.
+
+### 10 Dec 2026, Claude Code: deadline countdown
+- **Done:** see the same-date entry at the end of PHASES.md. Uncommitted, with the pop-up fix; not in the published 1.2.0.
+- **Next:** ask before committing. "Quiz me" is the other student idea suggested.
+
+### 10 Dec 2026, Claude Code: fewer first-run pop-ups
+- **Done:** see the same-date entry at the end of PHASES.md. Uncommitted; not in the published 1.2.0.
+- **Next:** student ideas the user has seen but not asked for: deadline countdown, "quiz me", clock on the resting island, hide agent items until enabled, Gemini key walkthrough.
 
 ### 10 Dec 2026, Claude Code: island quick actions and panel redesign
 - **Done:** user approved the mockup. See the same-date entry at the end of PHASES.md. Installer being rebuilt.

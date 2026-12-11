@@ -1,7 +1,7 @@
 // Lumi's guides: a short walk through each feature. The island plays them (island.js), and Settings lists them.
 // Each step can open a panel first (`panel`), ring one control (`spot`, a CSS selector) and light up the island or
 // the mic (`body`). Text is plain: [[...]] becomes a key cap, and {hotkey} your shortcut.
-// `opens` is the panel whose first visit offers the guide once. The ids are also listed in lumi/api.py (GUIDES).
+// Guides only play when you ask for one (and the first-run tour). The ids are also listed in lumi/api.py (GUIDES).
 window.LUMI_GUIDES = [
     {
         id: 'start', title: 'Getting started', blurb: 'The island, Lumi and your shortcut, in four steps',
@@ -13,7 +13,7 @@ window.LUMI_GUIDES = [
         ]
     },
     {
-        id: 'ask', title: 'Asking Lumi', blurb: 'Typing, talking, and what Lumi can do for you', opens: 'chat',
+        id: 'ask', title: 'Asking Lumi', blurb: 'Typing, talking, and what Lumi can do for you',
         steps: [
             { panel: 'chat', spot: '#chat-input', text: 'Type a question here and press [[Enter]]. I answer here, and I remember the last few things we talked about.' },
             { panel: 'chat', spot: '#chat-input', text: 'I can also do things: "start a 25 minute focus", "add milk to my note", "open Spotify", "turn the volume down".' },
@@ -22,7 +22,7 @@ window.LUMI_GUIDES = [
         ]
     },
     {
-        id: 'command', title: 'The command bar', blurb: 'One shortcut for apps, focus, notes, agents and questions', opens: 'command',
+        id: 'command', title: 'The command bar', blurb: 'One shortcut for apps, focus, notes, agents and questions',
         steps: [
             { panel: 'command', spot: '#cmd-input', text: 'This is the command bar. It opens with [[{hotkey}]] from anywhere. Type an app\'s name and press [[Enter]] to open it.' },
             { panel: 'command', spot: '#cmd-input', text: 'Shortcuts: "focus 45" starts a timer, "note call mum" adds to your note, "talk" starts listening, "next" skips the song.' },
@@ -32,15 +32,15 @@ window.LUMI_GUIDES = [
         ]
     },
     {
-        id: 'dashboard', title: 'Your PC at a glance', blurb: 'Memory, battery, network and quick buttons', opens: 'dashboard',
+        id: 'dashboard', title: 'Your PC at a glance', blurb: 'Today, quick buttons, and your PC figures',
         steps: [
-            { panel: 'dashboard', spot: '#ram-ring', text: 'Click the island to see this: how much memory is in use...' },
-            { panel: 'dashboard', spot: '#bat-ring', text: '...your battery (or that you\'re plugged in), and whether you\'re online.' },
-            { panel: 'dashboard', spot: '#btn-notes', text: 'These buttons open your note, a focus session and the coding agents.' }
+            { panel: 'dashboard', spot: '#dash-now', text: 'Click the island to see this: how long you have focused today, or the time left.' },
+            { panel: 'dashboard', spot: '#btn-focus', text: 'These round buttons open a focus session, your note and the coding agents.' },
+            { panel: 'dashboard', spot: '#btn-pc', text: 'This one shows memory, battery and whether you are online.' }
         ]
     },
     {
-        id: 'focus', title: 'Focus sessions', blurb: 'Timers, breaks and your weekly summary', opens: 'focus',
+        id: 'focus', title: 'Focus sessions', blurb: 'Timers, breaks and your weekly summary',
         steps: [
             { panel: 'focus', spot: '#fp-chips', text: 'Pick how long you want to focus...' },
             { panel: 'focus', spot: '#fp-start', text: '...and start. The countdown stays on the island while you work, and I keep quiet.' },
@@ -49,21 +49,21 @@ window.LUMI_GUIDES = [
         ]
     },
     {
-        id: 'notes', title: 'Your quick note', blurb: 'A scratch pad that saves as you type', opens: 'notes',
+        id: 'notes', title: 'Your quick note', blurb: 'A scratch pad that saves as you type',
         steps: [
             { panel: 'notes', spot: '#notes-area', text: 'Your quick note. It saves as you type, and it stays on this PC.' },
             { panel: 'notes', spot: '#notes-area', text: 'Add to it from anywhere: "note buy bread" in the command bar, or ask me "add bread to my note".' }
         ]
     },
     {
-        id: 'music', title: 'Music', blurb: 'What\'s playing, and controlling it', opens: 'music',
+        id: 'music', title: 'Music', blurb: 'What\'s playing, and controlling it',
         steps: [
             { panel: 'music', spot: '#btn-play', text: 'Whatever is playing (Spotify, a browser tab, any player) shows here. Play, pause and skip from the island.' },
             { panel: 'idle', body: 'highlight-island', text: 'Scroll over the island to change the volume. Ask me "what\'s playing?" or say "next song".' }
         ]
     },
     {
-        id: 'agents', title: 'Coding agents', blurb: 'Run Claude Code or Codex, follow them, and reply', opens: 'agents',
+        id: 'agents', title: 'Coding agents', blurb: 'Run Claude Code or Codex, follow them, and reply',
         steps: [
             { panel: 'agents', spot: '#ag-pick', text: 'Pick Claude Code or Codex ([[Ctrl+1]] / [[Ctrl+2]]). The panel shows that agent\'s sessions, and a blue dot means one is working.' },
             { panel: 'agents', spot: '#ag-edits', text: 'Enter (or the blue arrow) runs it read only: the agent may only look. "Run with edits" lets it change files, and the first time in a folder I ask you to confirm.' },

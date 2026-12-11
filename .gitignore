@@ -15,6 +15,7 @@ config.json.tmp
 notes.txt
 focus_log.json
 reminders.json*
+room.json*
 
 # HyperFrames caches
 video/.hyperframes/

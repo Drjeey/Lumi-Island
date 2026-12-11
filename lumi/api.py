@@ -11,7 +11,7 @@ from pathlib import Path
 
 import webview
 
-from . import bond, credentials, notes, providers, reminders
+from . import bond, credentials, deadlines, notes, providers, reminders
 from .config import DATA_DIR
 from .pcwatch import PICTURES_ID, known_folder
 from .agents import AGENTS
@@ -27,6 +27,9 @@ COMMANDS = [
     ('tools', 'Open Lumi Tools', 'settings'),
     ('usage', 'Show agent limits', 'hourglass'),
     ('meeting', 'Show your next meeting', 'hourglass'),
+    ('email', 'Show unread Gmail', 'list'),
+    ('due', 'Show your deadlines', 'hourglass'),
+    ('quiz', 'Quiz me on my note', 'note'),
     ('focus', 'Start focus', 'hourglass'),
     ('break', 'Take a 5-minute break', 'hourglass'),
     ('note', 'Add to your note', 'note'),
@@ -74,6 +77,7 @@ def guide_results(rest):
 
 
 REMINDER_WORDS = {'remind', 'reminder', 'reminders'}
+DEADLINE_WORDS = {'due', 'deadline', 'deadlines'}
 REMIND_EXAMPLE = 'Try: remind 20m stretch, or remind at 15:30 call mum'
 
 
@@ -116,6 +120,10 @@ def save_card_picture(data_url, folder, day=None):
 # Where to get a key for each provider (opened from Settings and never taken from the page), and Ollama's download
 KEY_PAGES = {'gemini': 'https://aistudio.google.com/apikey', 'claude': 'https://console.anthropic.com/settings/keys',
              'openai': 'https://platform.openai.com/api-keys', 'ollama': 'https://ollama.com/download'}
+REPO = 'https://github.com/Drjeey/Lumi-Island'
+DOC_PAGES = {'privacy': REPO + '/blob/main/PRIVACY.md', 'terms': REPO + '/blob/main/TERMS.md',
+             'support': REPO + '/blob/main/SUPPORT.md', 'security': REPO + '/security/policy',
+             'issues': REPO + '/issues'}
 
 
 def ai_state(config):
@@ -170,19 +178,27 @@ class IslandAPI:
     def init(self):
         c = self._ctrl
         reached = bond.award(c.config, 'visit')  # counted before prefs, so a new unlock is already in them
-        return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'agents': c.agents.state(), 'permission_requests': c.permissions.state(),
-                'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'offer_sounds': self._offer_sounds(),
-                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup(),
-                'offer_play': self._offer_play()}
+        return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'deadlines': deadlines.load(), 'agents': c.agents.state(), 'permission_requests': c.permissions.state(),
+                'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'snack': c.config.get('snack', ''),
+                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup()}
 
-    def _offer_play(self):
-        # Once: how to play with Lumi, and where to name it. Asking counts, answered or not
+    # --- snacks and the daily check-in ---
+    def feed(self):
+        """You gave Lumi the waiting snack."""
         c = self._ctrl.config
-        if c.get('play_offered') or 'play' in (c.get('guides_seen') or []):
-            return False
-        c['play_offered'] = True
-        c.save()
-        return True
+        snack = c.get('snack', '')
+        if snack:
+            c['snack'] = ''
+            c.save()
+        return snack
+
+    def checkin_due(self):
+        c = self._ctrl.config
+        return bool(c.get('checkin', True)) and c.get('last_checkin') != datetime.now().date().isoformat()
+
+    def checkin_asked(self):
+        self._ctrl.config['last_checkin'] = datetime.now().date().isoformat()
+        self._ctrl.config.save()
 
     def played(self):
         """You petted, tickled or squished Lumi (counted a few times a day at most)."""
@@ -200,11 +216,11 @@ class IslandAPI:
     # --- guides ---
     def _guides_state(self):
         c = self._ctrl.config
-        return {'seen': list(c.get('guides_seen') or []), 'offered': list(c.get('guides_offered') or [])}
+        return {'seen': list(c.get('guides_seen') or [])}
 
     def mark_guide(self, guide_id, what):
-        """Remembers that a guide was finished ('seen') or offered on first use ('offered')."""
-        key = {'seen': 'guides_seen', 'offered': 'guides_offered'}.get(what)
+        """Remembers that a guide was finished."""
+        key = {'seen': 'guides_seen'}.get(what)
         if guide_id not in GUIDE_IDS or not key:
             return None
         c = self._ctrl.config
@@ -213,17 +229,6 @@ class IslandAPI:
             c[key] = done + [guide_id]
             c.save()
         return self._guides_state()
-
-    def _offer_sounds(self):
-        # Lumi asks once whether it may make sounds, never during the first-run tour; asking counts, answered or not
-        c = self._ctrl.config
-        if c.get('sounds_offered') or not c.get('onboarding_done'):
-            return False
-        c['sounds_offered'] = True
-        c.save()
-        return True
-
-    def answer_sounds(self, yes): self._ctrl.apply_setting('sounds', bool(yes))
 
     def _daily_greeting(self):
         # Lumi says hello once a day, the first time the island loads
@@ -238,6 +243,7 @@ class IslandAPI:
 
     def finish_onboarding(self):
         self._ctrl.config['onboarding_done'] = True
+        self._ctrl.config['last_checkin'] = datetime.now().date().isoformat()  # not on the first day
         self._ctrl.config.save()
 
     # --- window plumbing ---
@@ -249,7 +255,7 @@ class IslandAPI:
     def watch_stats(self, on): self._ctrl.set_stats_watching(bool(on))
 
     # --- panels ---
-    def open_dashboard(self): self._ctrl.push('dashboard', SystemHelpers.get_stats())
+    def open_dashboard(self): self._ctrl.push('dashboard', dict(SystemHelpers.get_stats(), today=self._ctrl.focus.today()))
     def open_menu(self): self._ctrl.push('menu', {})
     def open_music(self): self._ctrl.push('music', self._ctrl.media.state)
     def open_focus(self): self._ctrl.push('focus', self._ctrl.focus.state())
@@ -266,24 +272,33 @@ class IslandAPI:
     def command_closed(self): self._ctrl.restore_foreground()
     def open_settings(self, page=None): self._ctrl.open_settings(page if page in ('general', 'lumi', 'ai', 'guides', 'about') else None)
     def open_tools(self): self._ctrl.open_tools()
+    def start_quiz(self, text):
+        self._ctrl.start_quiz(str(text)[:40000])
+    def open_email(self):
+        self._ctrl.open_tools_page('email')
+    def open_deadlines(self):
+        self._ctrl.open_tools_page('deadlines')
     def open_tools_text(self, text):
         self._ctrl.open_tools(str(text)[:20000], self._ctrl.quick_tools()._target)
     def quick(self, method, *args):
         """The island's quick actions. Only these Tools methods, each with its own checks and {ok, value} answer."""
-        if method not in ('text_help', 'image_help', 'drop_file', 'copy', 'insert_dictation', 'meetings', 'join_meeting'):
+        if method not in ('text_help', 'image_help', 'drop_file', 'copy', 'insert_dictation', 'meetings', 'join_meeting', 'remove_deadline', 'make_quiz',
+                          'recall_start', 'recall_card', 'recall_mark', 'recall_remove',
+                          'google_status', 'unread_mail', 'open_google'):
             return {'ok': False, 'error': 'Unknown action.'}
         tools = self._ctrl.quick_tools()
         result = getattr(tools, method)(*args)
         if method == 'drop_file' and result.get('ok'):
             result['value']['provider'] = tools.destination()
+            result['value']['ai'] = ai_state(self._ctrl.config)['ready']
         return result
     def open_tools_file(self,name,encoded):
-        was_open=self._ctrl.tools_window is not None
-        self._ctrl.open_tools()
-        result=self._ctrl._tools_api.drop_file(name,encoded)
+        was_open=self._ctrl.app_window is not None
+        self._ctrl.open_app()
+        result=self._ctrl._app_api.drop_file(name,encoded)
         if result.get('ok'):
-            self._ctrl._tools_api._initial_file=result['value']
-            if was_open:self._ctrl.tools_window.evaluate_js('window.receiveFile && window.receiveFile('+__import__('json').dumps(result['value'])+')')
+            self._ctrl._app_api._initial_file=result['value']
+            if was_open:self._ctrl.app_window.evaluate_js('window.receiveFile && window.receiveFile('+__import__('json').dumps(result['value'])+')')
         return result
     def hide_for(self, minutes): self._ctrl.hide_for(float(minutes))
     def quit(self): self._ctrl.quit()
@@ -318,6 +333,7 @@ class IslandAPI:
     def start_focus(self, minutes): self._ctrl.focus.start(int(minutes))
     def start_break(self, minutes=5): self._ctrl.focus.start(int(minutes), kind='break')
     def stop_focus(self): self._ctrl.focus.stop()
+    def toggle_focus_pause(self): self._ctrl.focus.toggle_pause()
     def stop_weekly_summaries(self): self._ctrl.apply_setting('weekly_summary', False)
 
     # --- Lumi ---
@@ -403,6 +419,18 @@ class IslandAPI:
         return [{'kind': 'command', 'id': 'remind', 'arg': rest, 'glyph': 'hourglass',
                  'title': f'Set reminder · {reminders.describe(due)} · {text}'}] + others
 
+    def _deadline_results(self, rest):
+        """"due Friday biology essay" offers to save it; "due" alone shows the list."""
+        show = {'kind': 'command', 'id': 'due', 'title': 'Show your deadlines', 'glyph': 'hourglass'}
+        if not rest:
+            return [show, {'kind': 'command', 'id': 'deadline_help', 'title': deadlines.EXAMPLE, 'glyph': 'hourglass'}]
+        found = deadlines.parse(rest)
+        if not found:
+            return [{'kind': 'command', 'id': 'deadline_help', 'title': deadlines.EXAMPLE, 'glyph': 'hourglass'}, show]
+        day, title = found
+        return [{'kind': 'command', 'id': 'add_deadline', 'arg': rest, 'glyph': 'hourglass',
+                 'title': f"Add deadline · {title} · {day.strftime('%a')} {day.day} {day.strftime('%b')}, {deadlines.describe(day)}"}]
+
     def search(self, query):
         q = query.strip()
         if not q:
@@ -420,6 +448,8 @@ class IslandAPI:
             found = guide_results(rest)
             if found:
                 return {'pins': [], 'results': [dict(r, title=bond.named(r['title'], self._ctrl.config)) for r in found]}
+        if first.lower() in DEADLINE_WORDS:
+            return {'pins': [], 'results': self._deadline_results(rest.strip())}
         if first.lower() in REMINDER_WORDS:
             return {'pins': [], 'results': self._reminder_results(q, first.lower(), rest.strip())}
         for word, title, icon in COMMANDS:
@@ -480,6 +510,21 @@ class IslandAPI:
             if ident == 'tools': threading.Timer(.3,c.open_tools).start(); return None
             if ident == 'usage': threading.Timer(.3, c.show_usage).start(); return None
             if ident == 'meeting': threading.Timer(.3, lambda: c.push('quick_meeting', {})).start(); return None
+            if ident == 'email': threading.Timer(.3, lambda: c.push('quick_mail', {})).start(); return None
+            if ident == 'quiz': threading.Timer(.3, c.start_quiz).start(); return None
+            if ident == 'due': threading.Timer(.3, c.show_deadlines).start(); return None
+            if ident == 'deadline_help': return deadlines.EXAMPLE
+            if ident == 'add_deadline':
+                found = deadlines.parse(str(arg))
+                if not found:
+                    return deadlines.EXAMPLE
+                try:
+                    deadlines.add(found[1], found[0])
+                except (OSError, ValueError) as e:
+                    print(f"Deadline Save Error: {e}")
+                    return "Couldn't save the deadline"
+                c.refresh_deadlines()
+                return f'Deadline saved · {deadlines.describe(found[0])}'
             if ident == 'copy_result': _copy_to_clipboard(str(arg)[:1000]); return 'Copied result'
             if ident == 'stop_focus': c.focus.stop(); return 'Focus stopped'
             if ident == 'break': c.focus.start(5, kind='break'); return 'Break started · 5 min'
@@ -701,6 +746,14 @@ class SettingsAPI:
         if state['provider'] == 'custom':
             state['server_running'] = _local_server_running(c.get('custom_url'))
         return state
+
+    def open_doc(self, which):
+        """Opens one of Lumi's own pages on GitHub (privacy, terms, ...). Only addresses from DOC_PAGES."""
+        url = DOC_PAGES.get(which)
+        if not url:
+            return {'ok': False}
+        os.startfile(url)
+        return {'ok': True}
 
     def open_key_page(self, which):
         """Opens the page where you get a key (or download Ollama). Only addresses from KEY_PAGES, never one from the page."""

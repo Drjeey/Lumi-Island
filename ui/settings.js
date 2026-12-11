@@ -1,3 +1,5 @@
+// Settings pages of the Lumi window. In its own scope: toolbox.js shares the page and uses some of the same names.
+(function () {
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview && window.pywebview.api;
 // Your Lumi's name, used wherever the page speaks of it
@@ -8,18 +10,6 @@ function useName(name) {
     petName = name || 'Lumi';
     nameFixedText(petName);
 }
-
-// --- NAVIGATION ---
-function showPage(name) {
-    const nav = document.querySelector(`.nav[data-page="${name}"]`);
-    if (!nav) return;
-    document.querySelectorAll('.nav').forEach(n => n.classList.toggle('selected', n === nav));
-    document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + name; });
-}
-window.showPage = showPage;  // Python opens Settings straight on a page (for example the AI one on first run)
-document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
-document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showPage(b.dataset.goto)));
-if (location.hash) showPage(location.hash.slice(1));
 
 // --- SAVING ---
 function save(key, value, messageEl) {
@@ -88,7 +78,7 @@ function load() {
     });
 }
 
-const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'agent_watch', 'seasonal_skins', 'sounds', 'react_to_pc', 'outfits'];
+const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'snacks', 'checkin', 'agent_watch', 'seasonal_skins', 'sounds', 'react_to_pc', 'outfits'];
 $('usage-refresh').addEventListener('click', async () => {
     const button = $('usage-refresh');
     button.disabled = true;
@@ -469,6 +459,9 @@ for (const [id,label] of Object.entries({excited:'Excited',relaxed:'Relaxed',sho
 }
 document.querySelectorAll('[data-preview]').forEach(b => b.addEventListener('click', () => api().preview(b.dataset.preview)));
 
+// About and Support: open Lumi's own pages on GitHub (Python opens only its fixed addresses)
+document.querySelectorAll('[data-doc]').forEach(b => b.addEventListener('click', () => api().open_doc(b.dataset.doc)));
+
 // Support Lumi: copy a mobile money number
 document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
     const msg = $('msg-support');
@@ -482,3 +475,4 @@ if (api() && api().get) { load(); renderGuides(); }
 else window.addEventListener('pywebviewready', () => { load(); renderGuides(); });
 // Back from a guide: the ticks may have changed
 window.addEventListener('focus', () => { if (api() && api().guides) { renderGuides(); refreshFriendship(); } });
+})();

@@ -19,6 +19,8 @@ class FocusManager:
         self._started = None
         self._total = 0
         self.last_minutes = 25
+        self._end = 0              # on the monotonic clock; moves later by however long you pause
+        self._paused_at = None     # monotonic time the pause began
 
     @property
     def active(self):
@@ -31,8 +33,32 @@ class FocusManager:
             self._session += 1
             session = self._session
             self.kind, self._started, self._total = kind, time.time(), minutes * 60
+            self._end, self._paused_at = time.monotonic() + minutes * 60, None
             if kind == 'focus': self.last_minutes = minutes
         threading.Thread(target=self._loop, args=(session, kind, minutes * 60), daemon=True).start()
+
+    @property
+    def paused(self):
+        return self.active and self._paused_at is not None
+
+    def toggle_pause(self):
+        with self._lock:
+            if not self.active:
+                return
+            now = time.monotonic()
+            if self._paused_at is None:
+                self._paused_at = now
+            else:  # time spent paused is neither counted down nor logged
+                waited, self._paused_at = now - self._paused_at, None
+                self._end += waited
+                self._started += waited
+        self._tick()
+
+    def _tick(self):
+        seconds = max(0, round(self._end - (self._paused_at or time.monotonic())))
+        m, s = divmod(seconds, 60)
+        self._push('focus_tick', {'timer': f'{m:02d}:{s:02d}', 'remaining': seconds, 'total': self._total,
+                                  'kind': self.kind, 'paused': self._paused_at is not None})
 
     def stop(self):
         with self._lock:
@@ -46,21 +72,23 @@ class FocusManager:
     def _log_stopped(self):
         # A focus session stopped early still counts the minutes actually spent
         if self.kind == 'focus' and self._started:
-            done = int((time.time() - self._started) // 60)
+            paused_for = time.monotonic() - self._paused_at if self._paused_at is not None else 0
+            done = int((time.time() - self._started - paused_for) // 60)
             if done >= 1:
                 self._append(done, completed=False)
 
     def _loop(self, session, kind, total):
         # Ticks update the countdown without taking over whatever panel is open
         # Counted from the clock, not from the ticks: a slow page can delay a tick, but never the end
-        end = time.monotonic() + total
         while self._session == session:
-            seconds = round(end - time.monotonic())
+            if self._paused_at is not None:
+                time.sleep(0.1)
+                continue
+            seconds = round(self._end - time.monotonic())
             if seconds <= 0:
                 break
-            m, s = divmod(seconds, 60)
-            self._push('focus_tick', {'timer': f'{m:02d}:{s:02d}', 'remaining': seconds, 'total': total, 'kind': kind})
-            time.sleep(min(1, max(0.05, end - time.monotonic() - (seconds - 1))))
+            self._tick()
+            time.sleep(min(1, max(0.05, self._end - time.monotonic() - (seconds - 1))))
         with self._lock:
             finished = self._session == session and self.kind == kind
             if finished:
@@ -72,7 +100,7 @@ class FocusManager:
                 data['milestone'] = self._milestone()
             self._push('focus_end', data)
             if kind == 'focus' and self.on_completed:
-                self.on_completed()
+                self.on_completed(total // 60)
 
     # --- milestones ---
     def _milestone(self):
@@ -148,4 +176,4 @@ class FocusManager:
 
     def state(self):
         return {'running': self.active, 'kind': self.kind, 'today': self.today(),
-                'last_minutes': self.last_minutes, 'durations': DURATIONS}
+                'last_minutes': self.last_minutes, 'durations': DURATIONS, 'paused': self.paused}

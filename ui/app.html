@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Only Lumi's own files may run. 'unsafe-eval' is for pywebview, which builds window.pywebview.api with new Function -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <title>Lumi Island</title>
+    <link rel="stylesheet" href="app.css">
+    <link rel="stylesheet" href="lumi-skins.css">
+</head>
+<body class="loading">
+<nav class="rail" aria-label="Lumi Island pages">
+<div class="brand"><span class="face" aria-hidden="true"><i></i><i></i></span>Lumi Island</div>
+<button class="nav selected" aria-current="page" type="button" data-page="home">Home</button>
+<div class="group g1"><h2>Study and plan</h2>
+<button class="nav" type="button" data-page="deadlines">Deadlines</button>
+<button class="nav" type="button" data-page="reminders">Reminders</button>
+<button class="nav" type="button" data-page="meetings">Meetings</button>
+<button class="nav" type="button" data-page="email">Email</button>
+<button class="nav" type="button" data-page="search">Saved notes</button>
+</div>
+<div class="group g2"><h2>Ask Lumi</h2>
+<button class="nav" type="button" data-page="text">Text</button>
+<button class="nav" type="button" data-page="files">File</button>
+<button class="nav" type="button" data-page="capture">Screenshot</button>
+<button class="nav" type="button" data-page="dictation">Voice</button>
+</div>
+<div class="group g3"><h2>Get going</h2>
+<button class="nav" type="button" data-page="workspaces">Workspaces</button>
+<button class="nav" type="button" data-page="calculate">Calculator</button>
+<button class="nav" type="button" data-page="agents">Agents</button>
+</div>
+<div class="group g4"><h2>Your Lumi</h2>
+<button class="nav" type="button" data-page="lumi">Lumi</button>
+<button class="nav" type="button" data-page="guides">Guides</button>
+</div>
+<div class="group g5"><h2>Settings</h2>
+<button class="nav" type="button" data-page="general">General</button>
+<button class="nav" type="button" data-page="ai">AI and voice</button>
+<button class="nav" type="button" data-page="about">About</button>
+</div>
+</nav>
+<main>
+<section id="page-home" class="page">
+<h1 class="sr-only">Lumi's room</h1>
+<div class="room">
+<div class="room-top">
+<div class="energy"><span id="energy-text">Today's energy</span><progress id="energy-bar" max="3" value="0" aria-labelledby="energy-text"></progress></div>
+<button type="button" class="room-menu" id="room-menu" aria-expanded="false">Everything else</button>
+</div>
+<div class="room-stage" id="room-stage"><p id="room-wait">Opening Lumi's room…</p></div>
+<div class="room-dock">
+<button type="button" class="primary" id="room-focus">Focus 25 min</button>
+<button type="button" data-goto="text">Ask</button>
+<button type="button" data-goto="reminders">Plan</button>
+<button type="button" data-goto="lumi">Wardrobe</button>
+</div>
+</div>
+<button type="button" class="setup-note" data-goto="ai" hidden><span>Lumi can't chat yet: it needs an AI.</span><u>Set up</u></button>
+<div class="tiles">
+<button type="button" class="tile" data-goto="deadlines"><img src="art/study.svg" alt="" width="960" height="300"><b>Deadlines</b><span>Count down to what is due</span></button>
+<button type="button" class="tile" data-goto="text"><img src="art/ask.svg" alt="" width="960" height="300"><b>Quiz me</b><span>Paste notes, then test yourself</span></button>
+<button type="button" class="tile" data-goto="files"><img src="art/files.svg" alt="" width="960" height="300"><b>Ask about a file</b><span>Summaries and explanations</span></button>
+<button type="button" class="tile" data-goto="reminders"><img src="art/plan.svg" alt="" width="960" height="300"><b>Reminders</b><span>Once or on repeat</span></button>
+<button type="button" class="tile" data-goto="meetings"><img src="art/meetings.svg" alt="" width="1440" height="300"><b>Meetings</b><span>Google Meet and Outlook</span></button>
+<button type="button" class="tile" data-goto="email"><img src="art/mail.svg" alt="" width="1440" height="300"><b>Email</b><span>See who wrote</span></button>
+<button type="button" class="tile" data-goto="workspaces"><img src="art/launch.svg" alt="" width="960" height="300"><b>Workspaces</b><span>Open everything at once</span></button>
+<button type="button" class="tile" data-goto="lumi"><img src="art/lumi.svg" alt="" width="960" height="300"><b>Your Lumi</b><span>Dress up and make friends</span></button>
+</div>
+</section>
+
+<section id="page-deadlines" class="page tool" hidden>
+<div class="hero"><img src="art/study.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Deadlines</h1><p>The nearest one counts down on the island.</p></div></div>
+<p>Saved on this PC only.</p>
+<div class="fields"><input id="deadline-title" maxlength="80" aria-label="Deadline name" placeholder="Biology essay">
+<label>Due on<input id="deadline-date" type="date"></label>
+<button class="btn primary" id="deadline-add">Add deadline</button></div>
+<div id="deadline-list"></div></section>
+
+<section id="page-reminders" class="page tool" hidden>
+<div class="hero"><img src="art/plan.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Reminders & routines</h1><p>A tap on the shoulder when it is time.</p></div></div>
+<div class="fields"><input id="reminder-text" aria-label="Reminder text" placeholder="Submit timesheet"><label>First occurrence <input id="reminder-date" type="datetime-local"></label><select id="reminder-repeat" aria-label="Repeat"><option value="none">Once</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option></select><button class="btn primary" id="reminder-add">Save reminder</button></div><div class="fields"><label>Snooze minutes <input id="snooze-minutes" type="number" min="1" max="10080" value="10"></label></div><div id="reminder-list"></div></section>
+
+<section id="page-meetings" class="page tool" hidden>
+<div class="hero"><img src="art/meetings.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Upcoming meetings</h1><p>Who are we gathering with this week?</p></div></div>
+<p>The next seven days, from Google Calendar once connected, otherwise from classic Outlook on this PC. Nothing is sent to AI.</p><button class="btn primary" id="meetings-refresh">Show my meetings</button><div id="meeting-list"></div>
+<div class="card connect"><b>Google Calendar and Meet</b><p id="calendar-state">Not connected.</p>
+<ol><li>Open Google Calendar settings and pick your calendar on the left.</li><li>Under <i>Integrate calendar</i>, copy the <i>Secret address in iCal format</i>.</li><li>Paste it here. Anyone with that address can read your calendar, so keep it to yourself.</li></ol>
+<div class="fields" id="calendar-form"><input type="password" id="calendar-url" aria-label="Secret calendar address" autocomplete="off" spellcheck="false" placeholder="Secret address in iCal format"><button type="button" class="btn primary" id="calendar-connect">Connect</button><button type="button" class="btn" id="calendar-help">Open calendar settings</button></div>
+<button type="button" class="btn" id="calendar-disconnect" hidden>Disconnect</button></div></section>
+
+<section id="page-email" class="page tool" hidden>
+<div class="hero"><img src="art/mail.svg" alt="" width="1440" height="300"><div class="hero-text"><h1>Unread email</h1><p>Who wrote, and about what. Opening and replying stay in Gmail.</p></div></div>
+<div class="inline" id="mail-actions" hidden><button type="button" class="btn primary" id="mail-refresh">Check mail</button><button type="button" class="btn" id="mail-open">Open Gmail</button><button type="button" class="btn quiet" id="mail-disconnect">Disconnect</button></div>
+<p id="mail-state"></p><div id="mail-list"></div>
+<div class="card connect" id="mail-setup"><b>Connect Gmail</b>
+<p>This works with personal Gmail that has 2-Step Verification on. School and work accounts cannot use it.</p>
+<ol><li>Make an app password in your Google Account and name it Lumi.</li><li>Type your address and the 16 letters here.</li></ol>
+<p>If Google says the setting is not available for your account, first turn on 2-Step Verification, then try again. It stays unavailable on school and work accounts, with Advanced Protection, or if security keys are your only second step.</p>
+<p>An app password can open your whole mailbox. Lumi only reads who sent unread mail and its subject, marks nothing as read, and keeps the password in Windows Credential Manager. You can cancel it in your Google Account at any time.</p>
+<div class="fields"><input type="text" id="mail-address" aria-label="Gmail address" autocomplete="off" spellcheck="false" placeholder="you@gmail.com"><input type="password" id="mail-password" aria-label="App password" autocomplete="off" spellcheck="false" placeholder="16-letter app password"><button type="button" class="btn primary" id="mail-connect">Connect</button><button type="button" class="btn" id="mail-help">Make an app password</button></div></div></section>
+
+<section id="page-search" class="page tool" hidden>
+<div class="hero"><img src="art/saved.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Saved notes</h1><p>Everything you asked Lumi to keep.</p></div></div>
+<p>Your note, reminders and saved text.</p><div class="fields"><input id="saved-query" aria-label="Search saved items" placeholder="Search your note, reminders and saved text"><button class="btn primary" id="saved-search">Search</button></div><div id="saved-list"></div></section>
+
+<section id="page-text" class="page tool" hidden>
+<div class="hero"><img src="art/ask.svg" alt="" width="960" height="300"><div class="hero-text"><h1>What can I help with?</h1><p>Explain, summarise, translate or quiz yourself.</p></div></div>
+<div class="composer"><textarea id="source" rows="7" aria-label="Source text" placeholder="Paste text here"></textarea>
+<div class="inline">
+<span class="grow"></span><select id="text-action" aria-label="Text action"><option value="explain">Explain</option><option value="summarize">Summarize</option><option value="translate">Translate</option><option value="rewrite">Rewrite</option></select><input id="language" aria-label="Translation language" value="English" hidden><button type="button" class="btn primary" id="text-send">Send</button></div></div>
+<p class="destination"></p>
+<pre id="text-result" class="answer" tabindex="0"></pre>
+<div class="inline"><button type="button" class="btn" id="text-copy">Copy answer</button><button type="button" class="btn" id="source-quiz">Quiz me on this</button><button type="button" class="btn quiet" id="source-save">Save this text on this PC</button></div>
+<details><summary>Keyboard shortcuts</summary><p>Select text anywhere and press Ctrl+Alt+L, or hold Ctrl+Alt+D to dictate. Both appear in the island. Releasing Ctrl+Alt+D sends the recording to Google to be written down. Password fields are never read, and nothing records until you use a shortcut.</p><label><input type="checkbox" id="shortcut-consent"> Enable these shortcuts and transcription</label><button type="button" class="btn" id="shortcut-save">Apply</button></details></section>
+
+<section id="page-files" class="page tool" hidden>
+<div class="hero"><img src="art/files.svg" alt="" width="960" height="300"><div class="hero-text"><h1>File help</h1><p>Hand Lumi a file and ask about it.</p></div></div>
+<div id="file-drop" tabindex="0">Drop a text file, PDF or picture here (up to 10 MB). It is read on this PC.</div><button class="btn" id="file-pick">Choose file</button><p id="file-name"></p><textarea id="file-text" rows="8" aria-label="Extracted file text"></textarea><img id="file-image" alt="Chosen image preview" hidden><p class="destination"></p><div class="inline"><button class="btn primary" id="file-summarize">Summarize</button><button class="btn" id="file-explain">Explain</button><button class="btn" id="file-copy">Copy extracted text</button></div><pre id="file-result" class="answer" tabindex="0"></pre><details><summary>Rename the chosen file</summary><p>Use Choose file to enable renaming. A dropped file is read as a copy and cannot be renamed here. Asking for a name sends up to 4,000 characters of this preview to your configured AI.</p><input id="rename-name" aria-label="New filename"><button class="btn" id="rename-suggest">Suggest a name with AI</button><button class="btn" id="rename-preview">Preview rename</button><pre id="rename-details"></pre><button class="btn" id="rename-confirm" hidden>Confirm rename</button></details></section>
+
+<section id="page-capture" class="page tool" hidden>
+<div class="hero"><img src="art/capture.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Screenshot help</h1><p>Show Lumi just the part you mean.</p></div></div>
+<p>Capture, then drag over the part you want help with. Only that part is sent.</p><button class="btn" id="capture-start">Capture desktop</button><canvas id="capture-preview" aria-label="Screenshot region selector"></canvas><p id="crop-label">No region selected.</p><details><summary>Select by numbers instead</summary><div class="crop-fields"><label>X<input id="crop-x" type="number" min="0" value="0"></label><label>Y<input id="crop-y" type="number" min="0" value="0"></label><label>Width<input id="crop-w" type="number" min="1" value="100"></label><label>Height<input id="crop-h" type="number" min="1" value="100"></label><button class="btn" id="crop-apply">Preview region</button></div></details><img id="crop-preview" alt="Selected screenshot region" hidden><input id="capture-question" aria-label="Question about screenshot" value="Explain what is shown and suggest the next step."><p class="destination"></p><button class="btn primary" id="capture-send">Send selected region</button><pre class="answer" id="capture-result" tabindex="0"></pre></section>
+
+<section id="page-dictation" class="page tool" hidden>
+<div class="hero"><img src="art/voice.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Dictation</h1><p>Say it, then check it before it goes anywhere.</p></div></div>
+<p>Up to 60 seconds. When you stop, the audio is sent to Google to be written down.</p><div class="inline"><button class="btn" id="dictation-start">Start recording</button><button class="btn" id="dictation-stop">Stop & transcribe</button></div><textarea id="dictation-text" rows="8" aria-label="Review dictated text"></textarea><div class="inline"><button class="btn primary" id="dictation-insert">Insert into original app</button><button class="btn" id="dictation-copy">Copy text</button></div></section>
+
+<section id="page-workspaces" class="page tool" hidden>
+<div class="hero"><img src="art/launch.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Workspaces</h1><p>Open a set of apps, folders and web pages together.</p></div></div>
+<input id="workspace-name" aria-label="Workspace name" placeholder="Study mode"><textarea id="workspace-targets" rows="5" aria-label="One workspace target per line" placeholder="One absolute app/folder path or HTTPS page per line"></textarea><div class="inline"><button class="btn" id="workspace-app">Choose app</button><button class="btn" id="workspace-folder">Choose folder</button><button class="btn primary" id="workspace-save">Save workspace</button></div><div id="workspace-list"></div></section>
+
+<section id="page-calculate" class="page tool" hidden>
+<div class="hero"><img src="art/calculate.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Calculate & convert</h1><p>Sums, units and times in one box.</p></div></div>
+<p>Try <code>18% of 4500</code>, <code>5 km to mi</code>, <code>32 f to c</code>, or <code>3pm London in Nairobi</code>. Calculations also appear in the island command bar.</p><input id="calculation" aria-label="Calculation" placeholder="18% of 4500"><div class="inline"><button class="btn primary" id="calculate-local">Calculate locally</button><button class="btn" id="calculate-rates">Look up exchange rate online</button></div><p>Online currency lookups send only the currency codes to Frankfurter and show the published rate date.</p><pre class="answer" id="calculate-result"></pre><button class="btn" id="calculate-copy">Copy result</button></section>
+
+<section id="page-agents" class="page tool" hidden>
+<div class="hero"><img src="art/agents.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Agent attention</h1><p>Your coding agents, and what they are waiting for.</p></div></div>
+<p>Pending supported requests appear on the island. Refresh to review sessions and return to them.</p><button class="btn" id="agents-refresh">Refresh sessions</button><div id="agent-list"></div></section>
+
+<section id="page-lumi" class="page" hidden>
+<div class="hero"><img src="art/lumi.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Your Lumi</h1><p>Name, looks, outfits and moves.</p></div></div>
+<button type="button" class="setup-note" data-goto="ai" hidden><span>Lumi can't chat yet: it needs an AI.</span><u>Set up</u></button>
+            <h2>Your friendship</h2>
+            <div class="card">
+                <div class="row friendship"><div class="label"><b id="bond-level">New friends</b><span id="bond-next"></span>
+                    <div class="bond-bar" role="progressbar" id="bond-bar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
+                <div class="row"><div class="label"><b>Name</b><span>Used in chat, guides, Settings and the command bar</span></div>
+                    <form class="inline" id="form-name"><input type="text" id="pet_name" aria-label="Your Lumi's name" maxlength="20" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <div class="row"><div class="label"><b>Personality</b><span>How your Lumi reacts when you play, what it says, and its tone in chat</span></div>
+                    <select id="personality" aria-label="Personality"></select></div>
+                <div class="row"><div class="label"><b>Wearing</b><span>Things to wear unlock as you become closer</span></div>
+                    <select id="accessory" aria-label="Accessory"></select></div>
+                <div class="row" id="row-moves"><div class="label"><b>Moves</b><span id="moves-help">Press one to see it</span></div>
+                    <div class="chips" id="bond-moves"></div></div>
+                <p class="message" id="msg-bond" role="status"></p>
+            </div>
+
+            <h2>Your Lumi card</h2>
+            <div class="card sharecard">
+                <img id="card-preview" alt="Your share card: your Lumi, friendship level and focus streak">
+                <div class="row"><div class="label"><b>Save it as a picture</b><span>Saved to Pictures\Lumi Island on this PC. Nothing is uploaded; share it wherever you like.</span></div>
+                    <button type="button" class="btn primary" id="save-card">Save picture</button></div>
+                <p class="message" id="msg-card" role="status"></p>
+            </div>
+
+            <h2>Around you</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>React to what's happening</b><span>Your Lumi watches a download arrive and covers its eyes while a password box has the keyboard. It reads only file names and sizes in Downloads, and whether the focused box is a password box. Nothing is kept or sent. Off until you turn it on.</span></div>
+                    <label class="switch"><input type="checkbox" id="react_to_pc"><span></span></label></div>
+                <div class="row"><div class="label"><b>Outfits</b><span>Headphones while music plays, a mug in the morning, an umbrella when it rains</span></div>
+                    <label class="switch"><input type="checkbox" id="outfits"><span></span></label></div>
+                <div class="row"><div class="label"><b>Town for the weather</b><span id="weather-help">For the umbrella. The name is sent to open-meteo.com about every half hour. Leave empty for no weather check.</span></div>
+                    <form class="inline" id="form-town"><input type="text" id="weather_city" aria-label="Town for the weather" maxlength="60" spellcheck="false" placeholder="e.g. London"><button type="submit" class="btn">Save</button></form></div>
+                <p class="message" id="msg-weather" role="status"></p>
+            </div>
+
+            <h2>Looks and sounds</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Show Lumi</b><span>Turn the character off and keep just the island</span></div>
+                    <label class="switch"><input type="checkbox" id="lumi_visible"><span></span></label></div>
+                <div class="row" id="row-lumi-idle"><div class="label"><b>When Lumi is quiet</b><span>Peeking keeps Lumi tucked under the island until it has something to say or your pointer comes near</span></div>
+                    <select id="lumi_idle" aria-label="When Lumi is quiet">
+                        <option value="peek">Peek from under the island</option>
+                        <option value="always">Always show in full</option>
+                    </select></div>
+                <div class="row skin-row"><div class="label"><b>Skin</b><span>Listening, speaking and focus still tint Lumi while they're happening</span></div>
+                    <div class="skins" role="radiogroup" aria-label="Lumi's skin" id="skins"></div></div>
+                <div class="row"><div class="label"><b>Dress up for the season</b><span>Pumpkin from 24 to 31 October, a different Christmas skin each day from 18 to 26 December, party hat over New Year. Over Christmas, Lumi has a few festive moments too. Your skin comes back afterwards.</span></div>
+                    <label class="switch"><input type="checkbox" id="seasonal_skins"><span></span></label></div>
+                <div class="row"><div class="label"><b>Sounds</b><span>Soft sounds for Lumi's Christmas moments. Never while Lumi is listening or speaking, or while a full-screen app is in front.</span></div>
+                    <label class="switch"><input type="checkbox" id="sounds"><span></span></label></div>
+                <div class="row" id="row-volume"><div class="label"><b>Sound volume</b><span>Plays a jingle when you let go, so you can hear it</span></div>
+                    <input type="range" id="sound_volume" min="0" max="100" step="5" aria-label="Sound volume"></div>
+                <div class="row" id="row-color"><div class="label"><b>Colour</b><span id="color-help">Lumi's body colour</span></div>
+                    <div class="lumi-preview" aria-hidden="true"><span class="preview-blob" id="preview-blob"><i></i><i></i></span></div>
+                    <div class="swatches" role="radiogroup" aria-label="Lumi's colour" id="swatches"></div></div>
+                <div class="row"><div class="label"><b>Celebrate milestones</b><span>A short spin and sparkles for 5 focus sessions in a day or a 7-day streak</span></div>
+                    <label class="switch"><input type="checkbox" id="celebrations"><span></span></label></div>
+                <div class="row"><div class="label"><b>Weekly focus recap</b><span>Once a week Lumi offers a short summary of last week's focus time</span></div>
+                    <label class="switch"><input type="checkbox" id="weekly_summary"><span></span></label></div>
+                <div class="row"><div class="label"><b>Snacks after focus</b><span>A strawberry after 15 minutes or cake after 45, for you to give Lumi. Lumi never gets hungry</span></div>
+                    <label class="switch"><input type="checkbox" id="snacks"><span></span></label></div>
+                <div class="row"><div class="label"><b>Daily check-in</b><span>Lumi asks how your day is going, once a day. Your answer isn't saved or sent anywhere</span></div>
+                    <label class="switch"><input type="checkbox" id="checkin"><span></span></label></div>
+            </div>
+
+
+            <h2>Try a reaction</h2>
+            <div class="card tryout">
+                <div class="tryout-group" role="group" aria-labelledby="try-character"><b id="try-character">Lumi's new expressions</b><div class="chips" id="character-previews"></div><p class="tryout-note">Quietly curious when you work, playful when invited. Try a slow wake or a proud little smile. Double-click Lumi to play; hold gently to squish. These moments never need feeding or daily check-ins.</p></div>
+                <p class="tryout-note">Plays on Lumi on the island for a few seconds, so you can see moments that normally only happen now and then.</p>
+                <div class="tryout-group" role="group" aria-labelledby="try-reactions"><b id="try-reactions">Reactions</b><div class="chips"><button type="button" class="chip" data-preview="greet">Greet</button><button type="button" class="chip" data-preview="happy">Happy</button><button type="button" class="chip" data-preview="giggle">Giggle</button><button type="button" class="chip" data-preview="surprised">Surprised</button><button type="button" class="chip" data-preview="shy">Shy</button><button type="button" class="chip" data-preview="sad">Sad</button><button type="button" class="chip" data-preview="dizzy">Dizzy</button><button type="button" class="chip" data-preview="yawn">Yawn</button><button type="button" class="chip" data-preview="notice">Notice</button><button type="button" class="chip" data-preview="success">Done</button><button type="button" class="chip" data-preview="nod">Nod</button><button type="button" class="chip" data-preview="reconsider">Rethink</button><button type="button" class="chip" data-preview="puzzled">Puzzled</button><button type="button" class="chip" data-preview="celebrate">Celebrate</button></div></div>
+                <div class="tryout-group" role="group" aria-labelledby="try-working"><b id="try-working">While working</b><div class="chips"><button type="button" class="chip" data-preview="listening">Listening</button><button type="button" class="chip" data-preview="thinking">Thinking</button><button type="button" class="chip" data-preview="checking">Checking</button><button type="button" class="chip" data-preview="working">Working</button><button type="button" class="chip" data-preview="replying">Replying</button><button type="button" class="chip" data-preview="speaking">Speaking</button><button type="button" class="chip" data-preview="waiting">Waiting</button></div></div>
+                <div class="tryout-group" role="group" aria-labelledby="try-moods"><b id="try-moods">Moods</b><div class="chips"><button type="button" class="chip" data-preview="dance">Dancing</button><button type="button" class="chip" data-preview="music">Music</button><button type="button" class="chip" data-preview="focus">Focus</button><button type="button" class="chip" data-preview="break">Break</button><button type="button" class="chip" data-preview="sleepy">Sleepy</button><button type="button" class="chip" data-preview="coding">Coding</button><button type="button" class="chip" data-preview="curious">Watching a download</button><button type="button" class="chip" data-preview="shield">Covering eyes</button><button type="button" class="chip" data-preview="headphones">Headphones</button><button type="button" class="chip" data-preview="mug">Morning mug</button><button type="button" class="chip" data-preview="umbrella">Umbrella</button></div></div>
+                <div class="tryout-group" role="group" aria-labelledby="try-christmas"><b id="try-christmas">Christmas</b><div class="chips"><button type="button" class="chip" data-preview="snowfall">Snowfall</button><button type="button" class="chip" data-preview="present">Present</button><button type="button" class="chip" data-preview="jingle">Jingle</button><button type="button" class="chip" data-preview="brrr">Brrr</button><button type="button" class="chip" data-preview="merry">Merry Christmas</button></div></div>
+            </div>
+        </section>
+
+<section id="page-guides" class="page" hidden>
+<div class="hero"><img src="art/guides.svg" alt="" width="960" height="300"><div class="hero-text"><h1>Guides</h1><p>Short walks through each part of Lumi Island.</p></div></div>
+<div class="card" id="guides-list" aria-label="Guides">
+                <p class="tryout-note">A short walk through each part of Lumi Island, on the island itself. Also under Guides in the island's right-click menu, or type "guide" in the command bar.</p>
+            </div>
+        </section>
+
+<section id="page-general" class="page" hidden>
+<div class="hero"><img src="art/general.svg" alt="" width="960" height="300"><div class="hero-text"><h1>General</h1><p>How the island starts, sits and behaves.</p></div></div>
+<button type="button" class="setup-note" data-goto="ai" hidden><span>Lumi can't chat yet: it needs an AI.</span><u>Set up</u></button>
+
+            <h2>Startup and position</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Start with Windows</b><span>Open Lumi Island when you sign in</span></div>
+                    <label class="switch"><input type="checkbox" id="auto_start"><span></span></label></div>
+                <div class="row"><div class="label"><b>Position</b><span>Keep the island at the top centre of a display, or leave it where you drag it</span></div>
+                    <div class="segmented" role="radiogroup" aria-label="Position">
+                        <label><input type="radio" name="anchor" value="top_center"><span>Top centre</span></label>
+                        <label><input type="radio" name="anchor" value="free"><span>Free</span></label>
+                    </div></div>
+                <div class="row" id="row-monitor"><div class="label"><b>Display</b><span>Dragging the island onto another display also moves it there</span></div>
+                    <select id="monitor" aria-label="Display"></select></div>
+            </div>
+
+            <h2>Behaviour</h2>
+            <div class="card usage-card">
+                <b>Agent usage</b>
+                <p>Reported allowance from local snapshots. Refresh after using an agent; this does not contact its service.</p>
+                <div id="agent-usage" role="status">Choose Refresh to read usage from this PC.</div>
+                <div class="inline"><button type="button" class="btn" id="usage-refresh">Refresh usage</button><button type="button" class="btn" id="usage-setup">Claude Code setup</button></div>
+                <div id="usage-setup-details" hidden><p>To collect Claude usage, back up your Claude Code settings and merge this statusLine entry. It replaces an existing status line, so keep your old command if you use one. This page does not edit those settings. Available after Claude's first response on a supported subscription.</p><pre id="usage-setup-json"></pre></div>
+                <p id="usage-handoff" hidden>Allowance is running low. Update HANDOFF.md before switching agents so the next one can continue.</p>
+            </div>
+            <div class="card">
+                <div class="row"><div class="label"><b>Hide in full-screen apps</b><span>Step out of the way of videos, games and slideshows</span></div>
+                    <label class="switch"><input type="checkbox" id="hide_in_fullscreen"><span></span></label></div>
+                <div class="row"><div class="label"><b>Scroll on the island to change volume</b><span>Shows the level inside the island</span></div>
+                    <label class="switch"><input type="checkbox" id="scroll_volume"><span></span></label></div>
+                <div class="row"><div class="label"><b>Show Claude Code and Codex sessions</b><span>When you run one yourself, the island shows its steps. Lumi reads the logs they keep on this PC, including chat titles; nothing is sent anywhere. Off until you turn it on.</span></div>
+                    <label class="switch"><input type="checkbox" id="agent_watch"><span></span></label></div>
+                <div class="row"><div class="label"><b>Allow or Deny Claude Code requests here</b><span>Claude Code can ask from the island while Lumi is open. Off until you turn it on. If Lumi closes, Claude Code keeps its usual prompt.</span></div>
+                    <label class="switch"><input type="checkbox" id="claude_permissions"><span></span></label></div>
+                <div class="row" id="row-hook-remove" hidden><div class="label"><b>Lumi is still listed in Claude Code</b><span>It does nothing while Allow or Deny is off. Remove it if you don't plan to turn it back on.</span></div>
+                    <button type="button" class="btn" id="permission-remove">Remove...</button></div>
+                <div class="permission-setup" id="permission-setup" hidden>
+                    <b>Review the Claude Code settings change</b>
+                    <span id="permission-path"></span>
+                    <span id="permission-backup"></span>
+                    <div class="permission-diff"><div><b>Before</b><pre id="permission-before"></pre></div><div><b>After</b><pre id="permission-after"></pre></div></div>
+                    <div class="inline"><button type="button" class="btn" id="permission-cancel">Cancel</button><button type="button" class="btn primary" id="permission-confirm">Back up settings and enable</button></div>
+                    <span class="message" id="permission-message" role="status"></span>
+                </div>
+                <div class="row"><div class="label"><b>While focus and an agent both run</b><span>The island shows one of them. With focus, the timer stays and a small badge shows the agent is working; click the badge to see its steps. An agent that finishes always gets a moment first.</span></div>
+                    <select id="island_priority" aria-label="While focus and an agent both run">
+                        <option value="focus">Show the focus timer</option>
+                        <option value="agent">Show the agent's steps</option>
+                    </select></div>
+                <div class="row"><div class="label"><b>Animation</b><span>How much Lumi and the island move. Subtle drops the floating and glances; Off keeps Lumi's colours and expressions but no motion.</span></div>
+                    <select id="motion" aria-label="Animation">
+                        <option value="system">Follow Windows</option>
+                        <option value="full">Full</option>
+                        <option value="subtle">Subtle</option>
+                        <option value="off">Off</option>
+                    </select></div>
+            </div>
+
+            <h2>Shortcut</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Command bar</b><span>Opens a search box in the island from anywhere</span></div>
+                    <form class="inline" id="form-hotkey"><input type="text" id="hotkey" aria-label="Command bar shortcut" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <p class="message" id="msg-hotkey" role="status"></p>
+            </div>
+        </section>
+
+<section id="page-ai" class="page" hidden>
+<div class="hero"><img src="art/ai.svg" alt="" width="960" height="300"><div class="hero-text"><h1>AI and voice</h1><p>Who answers, and how Lumi sounds.</p></div></div>
+<div class="banner" id="ai-banner" role="region" aria-label="Set up AI" hidden>
+                <div class="banner-text"><b id="banner-title">Lumi needs an AI to chat</b><span id="banner-text"></span></div>
+                <form class="inline" id="form-banner-key"><input type="password" id="banner_key" aria-label="API key" autocomplete="off" spellcheck="false" placeholder="Paste your key"><button type="submit" class="btn primary">Save key</button></form>
+                <div class="banner-actions">
+                    <button type="button" class="btn" id="banner-get-key">Get a free key</button>
+                    <button type="button" class="btn" id="banner-local">Use a model on this PC instead</button>
+                </div>
+                <p class="message" id="msg-banner" role="status"></p>
+            </div>
+            <h2>AI model</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Provider</b><span>Who answers when you talk to Lumi</span></div>
+                    <select id="ai_provider" aria-label="AI provider"></select></div>
+                <div class="row" id="row-url"><div class="label"><b>Server address</b><span>Ollama: http://localhost:11434/v1. LM Studio: http://localhost:1234/v1. OpenRouter, Groq and others work too.</span></div>
+                    <form class="inline" id="form-url"><input type="text" id="custom_url" aria-label="Server address" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <div class="row"><div class="label"><b id="key-title">API key</b><span id="key-help">Needed for Lumi to answer. Stored in Windows Credential Manager, not in a file.</span></div>
+                    <form class="inline" id="form-key"><input type="password" id="api_key" aria-label="API key" autocomplete="off" spellcheck="false"><button type="submit" class="btn">Save</button><button type="button" class="btn" id="remove-key">Remove</button></form></div>
+                <div class="row"><div class="label"><b>Chat model</b><span id="model-help">Used for typed chat and standard voice.</span></div>
+                    <form class="inline" id="form-model"><input type="text" id="chat_model" list="model-list" aria-label="Chat model" spellcheck="false"><datalist id="model-list"></datalist><button type="submit" class="btn">Save</button></form></div>
+                <div class="row" id="row-backup"><div class="label"><b>Backup model</b><span>Asked instead when your model is busy or slow at Google. Leave empty for none.</span></div>
+                    <form class="inline" id="form-backup"><input type="text" id="gemini_backup_model" list="model-list" aria-label="Backup model" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <p class="message" id="msg-ai" role="status"></p>
+            </div>
+
+            <h2>Voice</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Lumi's voice</b><span id="voice-help">Natural voices send Lumi's replies to Microsoft to be spoken. Offline, Lumi uses the Windows voice.</span></div>
+                    <select id="voice_choice" aria-label="Lumi's voice"></select>
+                    <button type="button" class="btn" id="test-voice">Hear it</button></div>
+                <div class="row"><div class="label"><b>Voice mode</b><span>Standard listens, then replies. Live (preview) is a flowing conversation you can interrupt; it needs Gemini.</span></div>
+                    <select id="voice_mode" aria-label="Voice mode">
+                        <option value="standard">Standard</option>
+                        <option value="live">Live (preview, Gemini only)</option>
+                    </select></div>
+                <div class="row" id="row-live-model"><div class="label"><b>Live model</b><span>A Gemini Live model with native audio. Model names change; check Google AI Studio.</span></div>
+                    <form class="inline" id="form-live-model"><input type="text" id="live_model" aria-label="Gemini Live model" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <p class="message" id="msg-voice" role="status"></p>
+            </div>
+        </section>
+
+<section id="page-about" class="page" hidden>
+<div class="hero"><img src="art/about.svg" alt="" width="960" height="300"><div class="hero-text"><h1>About</h1><p>What Lumi does with your data, and how to say thanks.</p></div></div>
+<div class="card prose">
+                <p><b>Lumi Island</b> shows a small black island at the top of your screen with Lumi, a character you can talk to.</p>
+                <p><b>Using it:</b> click the island for your PC at a glance, scroll on it for volume, right-click it for this menu, hover Lumi for the mic, and use the command bar shortcut to search apps or start a focus session.</p>
+                <p><b>Your data:</b> settings live in <code>config.json</code>, your note in <code>notes.txt</code>, your reminders in <code>reminders.json</code> and your focus history in <code>focus_log.json</code>, all in <code id="data-dir">the app's data folder</code>, with your other Lumi files. API keys and the Gmail app password are kept in Windows Credential Manager. Lumi has no account and no analytics, and sends nothing to its maker. It only goes online for features you use: what you ask Lumi, and the text or notes you choose to explain, rewrite or quiz on, go to the AI provider you chose (Gemini, Claude, OpenAI, or your own server); in standard voice mode your voice goes to Google to become text; in live mode your voice streams to Gemini while the mic is on; natural voices send Lumi's replies to Microsoft to be spoken; your town's name goes to open-meteo.com for the umbrella; currency codes go to frankfurter.dev; Gmail and Google Calendar are read from Google if you connect them.</p>
+                <div class="inline"><button type="button" class="btn" data-doc="privacy">Privacy policy</button><button type="button" class="btn" data-doc="terms">Terms of use</button><button type="button" class="btn" data-doc="security">Report a security problem</button></div>
+            </div>
+
+            <h2>Support Lumi</h2>
+            <div class="card">
+                <p class="prose">Lumi is free and made by one developer. If it helps you, you can send any amount by mobile money. It is a gift, not a purchase: it unlocks nothing and Lumi stays free either way. It goes towards code-signing, so Windows stops warning about the installer, and time to keep building. Thank you!</p>
+                <div class="row"><div class="label"><b>Kenya · M-Pesa</b><span>+254707582239 · from 50 KES</span></div>
+                    <button type="button" class="btn" data-copy="kenya" aria-label="Copy the Kenya number">Copy</button></div>
+                <div class="row"><div class="label"><b>Uganda · Mobile Money</b><span>+256752634420 · from 3,000 UGX</span></div>
+                    <button type="button" class="btn" data-copy="uganda" aria-label="Copy the Uganda number">Copy</button></div>
+                <div class="inline"><button type="button" class="btn" data-doc="support">Other ways to help</button></div>
+                <p class="message" id="msg-support" role="status"></p>
+            </div>
+        </section>
+<div id="status" role="status" aria-live="polite"></div>
+</main>
+<script src="app-home.js"></script>
+<script src="app-nav.js"></script>
+<script src="lumi-skins.js"></script>
+<script src="lumi-guides.js"></script>
+<script src="lumi-bond.js"></script>
+<script src="lumi-card.js"></script>
+<script src="settings.js"></script>
+<script src="toolbox.js"></script>
+</body>
+</html>

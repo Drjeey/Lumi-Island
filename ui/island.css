@@ -75,10 +75,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #island.idle.act-status { width: var(--status-w, 168px); }  /* sized to the label by fitStatus() */
 #island.idle.act-toast { width: 240px; }
 #island.idle.act-volume { width: 210px; }
-#island.idle.act-focus { width: 220px; border-color: rgba(245, 184, 61, 0.35); }
-#island.idle.act-focus.with-agent { width: 256px; }
-#island.idle.act-media { width: 232px; }
-#island.idle.act-agent { width: 270px; }
+#island.idle.act-focus { width: 228px; border-color: var(--amber); }
+#island.idle.act-focus.with-agent { width: 264px; }
+#island.idle.act-media { width: 232px; border-color: rgba(185, 140, 255, 0.7); }
+#island.idle.act-agent { width: 290px; border-color: rgba(76, 141, 255, 0.7); }
+#island.idle.act-due { width: 240px; }
+#due-title { flex: 1; min-width: 0; }
+#due-days { flex: none; color: var(--blue); }
+#due-days.soon { color: var(--amber); }
 .compact { gap: 8px; padding: 0 14px; box-sizing: border-box; font-size: 13px; font-weight: 600; }
 .compact svg.icon { width: 16px; height: 16px; }
 #status-ui.listening { color: var(--blue); }
@@ -98,7 +102,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .receipt.failed::before { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E"); background: var(--red); }
 #status-ui.thinking svg.icon { stroke-width: 3.5; animation: blink-dots 1.2s ease-in-out infinite; }
 @keyframes blink-dots { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-#island.idle.act-focus.break { border-color: rgba(52, 199, 123, 0.35); }
+#island.idle.act-focus.break { border-color: var(--green); }
 #island.break #focus-ui { color: var(--green); }
 #island.break #focus-progress { background: rgba(52, 199, 123, 0.18); }
 #island.break #focus-progress i { background: var(--green); }
@@ -113,7 +117,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .agent-badge svg.icon { width: 14px; height: 14px; animation: blink-dots 1.4s ease-in-out infinite; }
 .agent-badge:hover, .agent-badge:focus-visible { background: rgba(10, 132, 255, 0.3); }
 #focus-ui .label { color: var(--text); flex: 1; }
-#focus-timer { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+#focus-timer { font-family: var(--font-display); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--amber); }
+#island.break #focus-timer { color: var(--green); }
 #focus-progress { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 1px; background: rgba(245, 184, 61, 0.18); overflow: hidden; }
 #focus-progress i { display: block; height: 100%; width: 0; background: var(--amber); transition: width 1s linear; }
 #media-ui .art { width: 22px; height: 22px; border-radius: 6px; background: var(--tile) center / cover no-repeat; color: var(--violet); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -126,31 +131,45 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 14px; } }
 
 /* --- EXPANDED PANELS --- */
-#island.dashboard { width: 548px; height: 104px; border-radius: 30px; }
+#island.dashboard { width: 548px; height: 104px; border-radius: 40px; }
 #island.music { width: 360px; height: 150px; border-radius: 30px; }
 #island.notes { width: 320px; height: 180px; border-radius: 28px; }
 #island.menu { width: 560px; height: 64px; border-radius: 32px; }
 #island.focus { width: 360px; height: 140px; border-radius: 30px; }
+/* A running timer: Lumi on the left, big figures, round buttons, outlined in the activity's colour */
+#island.focus:has(#focuspanel-ui.running) { height: 112px; border-radius: 38px; border-color: var(--amber); }
+#island.focus:has(#focuspanel-ui.running.on-break) { border-color: var(--green); }
 #island.command { width: 520px; border-radius: 24px; } /* height is set from the number of results */
 #island.chat { width: 460px; border-radius: 24px; }    /* height is set from the conversation */
 
 /* Only the active state's content is shown */
 .content { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0; visibility: hidden; position: absolute; inset: 0; transition: opacity 0.18s ease, visibility 0s 0.18s; }
 #island.act-status #status-ui, #island.act-toast #toast-ui, #island.act-volume #volume-ui, #island.act-focus #focus-ui, #island.act-media #media-ui,
-#island.act-agent #agent-ui,
+#island.act-agent #agent-ui, #island.act-due #due-ui,
 #island.dashboard #dashboard-ui, #island.music #music-ui, #island.notes #notes-ui, #island.menu #menu-ui, #island.command #command-ui,
 #island.focus #focuspanel-ui, #island.chat #chat-ui, #island.agents #agents-ui, #island.permission #permission-ui, #island.action #action-ui {
     opacity: 1; visibility: visible; transition: opacity 0.2s ease 0.14s, visibility 0s; /* fade in once the shape has mostly settled */
 }
 
-/* --- DASHBOARD --- */
+/* --- DASHBOARD: what's happening, then round actions; the PC's figures are one tap away --- */
+.dash-main { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0 22px 0 28px; box-sizing: border-box; }
+.dash-main[hidden], #dash-stats[hidden] { display: none; }
+.dash-now { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dash-big { font-family: var(--font-display); font-size: 34px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--amber); white-space: nowrap; }
+.dash-sub { font-size: 12px; color: var(--text-2); }
+.orb { width: 58px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); border-radius: 18px; padding: 0; }
+.orb i { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tile-hover); color: var(--text); }
+.orb i svg.icon { width: 21px; height: 21px; }
+.orb.focus i { background: var(--amber); color: var(--island); }
+.orb.agents i { background: rgba(76, 141, 255, 0.22); color: var(--blue); }
+.orb.pc i { background: rgba(52, 199, 123, 0.2); color: var(--green); }
+.orb.back { width: 34px; justify-content: center; align-self: center; }
+.orb.back i { width: 34px; height: 34px; }
+.orb:hover i { filter: brightness(1.2); }
+
+/* --- PC FIGURES --- */
 .stats-container { display: flex; gap: 8px; padding: 0 12px; width: 100%; box-sizing: border-box; }
 .tile { flex: 1 1 auto; height: 76px; border-radius: 16px; background: var(--surface); box-shadow: var(--lift); display: flex; align-items: center; gap: 8px; padding: 0 10px; box-sizing: border-box; }
-button.tile { justify-content: center; flex-direction: column; gap: 6px; flex: 0 0 58px; padding: 0; transition: background 0.15s, transform 0.12s; }
-button.tile:hover { background: var(--surface-hover); }
-button.tile:active { transform: scale(0.96); }
-button.tile span { font-size: 11px; color: var(--text-2); }
-#btn-focus svg.icon { color: var(--amber); }
 .ring { width: 36px; height: 36px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; }
 /* Only the band is painted (the middle is masked out), so the ring sits on any surface */
 .ring::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--color) var(--pct), rgba(255,255,255,0.09) 0deg);
@@ -215,8 +234,22 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 .fp-secondary { background: var(--surface); box-shadow: var(--lift); color: var(--text); }
 .fp-secondary:hover { background: var(--surface-hover); }
 .fp-primary:active, .fp-secondary:active { transform: scale(0.97); }
-.fp-running { flex-direction: row; align-items: center; }
-.fp-time { flex: 1; font-family: var(--font-mono); font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#focuspanel-ui { --accent: var(--amber); --accent-dim: rgba(245, 184, 61, 0.2); }
+#focuspanel-ui.on-break { --accent: var(--green); --accent-dim: rgba(52, 199, 123, 0.2); }
+#focuspanel-ui.running { justify-content: center; padding: 0 20px; }
+#focuspanel-ui.running .fp-head { display: none; }
+.fp-running { flex-direction: row; align-items: center; gap: 12px; }
+.fp-face { width: 50px; height: 42px; flex: none; border-radius: 48% 48% 46% 46%; background: var(--lumi); display: flex; align-items: center; justify-content: center; gap: 11px; box-shadow: inset 2px 3px 5px rgba(255,255,255,0.45), inset -2px -4px 7px rgba(0,0,0,0.14); }
+.fp-face i { width: 6px; height: 11px; border-radius: 3px; background: var(--eye); }
+.fp-clock { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.fp-time { font-family: var(--font-display); font-size: 36px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+.fp-bar { height: 6px; border-radius: 3px; background: var(--accent-dim); overflow: hidden; }
+.fp-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
+.fp-note { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-round { width: 42px; height: 42px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-dim); color: var(--accent); }
+.fp-round.quiet { background: var(--tile); color: var(--text-2); }
+.fp-round:hover { filter: brightness(1.25); }
+.fp-round svg.icon { width: 18px; height: 18px; stroke-width: 2.4; }
 
 /* --- CHAT --- */
 #chat-ui { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 10px 10px 10px; box-sizing: border-box; gap: 8px; cursor: default; }
@@ -276,6 +309,12 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 /* Each step an agent takes is a node: grey when done, blue and pulsing while it runs, red if it failed */
 #island.agents { width: 480px; border-radius: 24px; }  /* height is set from the steps shown */
 #island.action { width: 440px; height: 200px; border-radius: 24px; }
+#island.action.tall { height: 330px; }
+#island.stacked #action-text { flex: 0 1 auto; }  /* answers sit right under the question */
+#island.stacked #action-buttons { flex-direction: column; gap: 6px; }
+#island.stacked #action-buttons button { text-align: left; font-weight: 500; line-height: 1.3; }
+.notes-quiz { padding: 3px 9px; border-radius: 8px; background: var(--tile); font-size: 11px; font-weight: 600; }
+.notes-quiz:hover { background: var(--tile-hover); }
 #action-ui { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 12px 16px; box-sizing: border-box; cursor: default; }
 .action-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 #action-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -564,6 +603,22 @@ button.tile span { font-size: 11px; color: var(--text-2); }
 /* While Lumi listens, thinks or speaks, the mic stays out of the way (the pill has Stop) */
 .mood-listening #mic-btn, .mood-speaking #mic-btn, .mood-thinking #mic-btn { opacity: 0 !important; pointer-events: none; }
 #mic-btn:hover { background: var(--blue); }
+
+/* SNACK: waits at Lumi's upper left, clear of the morning mug, until you give it over; click it or drag it onto Lumi */
+#snack-btn {
+    position: absolute; top: -4px; left: -24px; width: 28px; height: 28px; border-radius: 50%; padding: 0;
+    display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; z-index: 2;
+    background: #2A2A30; border: 1px solid rgba(255,255,255,0.18); transition: opacity 0.2s, background 0.2s;
+}
+#snack-btn[hidden] { display: none; }
+#snack-btn svg { width: 19px; height: 19px; pointer-events: none; }
+#snack-btn:hover { background: #3A3A42; }
+.lumi-peeking #snack-btn { opacity: 0 !important; pointer-events: none; }
+/* The check-in's three faces */
+#card-choices { display: flex; justify-content: center; gap: 12px; }
+#card-choices:empty { display: none; }
+#card-choices button { font-size: 24px; line-height: 1; width: 52px; height: 44px; border-radius: 12px; background: #222228; }
+#card-choices button:hover { background: #33333B; }
 
 /* SPEECH BUBBLE */
 #speech-bubble {
