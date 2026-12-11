@@ -267,9 +267,10 @@ class IslandController:
         dark = _windows_uses_dark_theme()
         page = 'text' if initial else page
         self._app_api = AppAPI(self, target, initial)
+        width, height = _fit_to_screen(1040, 740)
         self.app_window = webview.create_window(
             'Lumi Island', url='ui/app.html' + (f'#{page}' if page else ''), js_api=self._app_api,
-            width=1040, height=740, min_size=(640, 520), background_color='#17152A' if dark else '#FBF6EF')
+            width=width, height=height, min_size=(min(640, width), min(520, height)), background_color='#17152A' if dark else '#FBF6EF')
         self.app_window.events.closed += self._app_closed
         self.app_window.events.shown += self._bring_app_forward
 
@@ -455,6 +456,27 @@ class IslandController:
                 last = inside
             time.sleep(0.15)
 
+    def _watch_gaze(self):
+        # The window is click-through, so the page only sees the mouse over its own shapes.
+        # Tell it where the cursor is (in window pixels) so Lumi's eyes can follow it anywhere.
+        last = None
+        while True:
+            time.sleep(0.08)
+            if not self._hwnd or not self._window_visible():
+                continue
+            pt = wintypes.POINT()
+            if not user32.GetCursorPos(ctypes.byref(pt)):
+                continue
+            user32.ScreenToClient(self._hwnd, ctypes.byref(pt))
+            cur = (pt.x, pt.y)
+            if last is not None and abs(cur[0] - last[0]) < 3 and abs(cur[1] - last[1]) < 3:
+                continue
+            last = cur
+            self.push('gaze', {'x': pt.x, 'y': pt.y})
+
+    def _window_visible(self):
+        return bool(user32.IsWindowVisible(self._hwnd))
+
     def _watch_stats(self):
         # Live numbers while the dashboard is open, nothing otherwise
         while True:
@@ -625,7 +647,7 @@ class IslandController:
             return
         self._hwnd = hwnd
         self._snap()
-        for watcher in (self._watch_visibility, self._watch_pointer, self._watch_stats):
+        for watcher in (self._watch_visibility, self._watch_pointer, self._watch_stats, self._watch_gaze):
             threading.Thread(target=watcher, daemon=True).start()
         self.pc.start()
         self.reminders.start()
@@ -761,6 +783,21 @@ class IslandController:
         webview.start(debug=False, http_server=True, storage_path=str(STORAGE_PATH),
                       icon=str(ICON_PATH) if ICON_PATH.is_file() else None)
         self.hotkey.unregister()
+
+
+def _fit_to_screen(width, height):
+    """Shrinks the Lumi window to fit the usable screen (a 1080p screen at 150% scaling is only 1280x720 points)."""
+    try:
+        area = wintypes.RECT()
+        ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0)  # SPI_GETWORKAREA
+        try: scale = ctypes.windll.user32.GetDpiForSystem() / 96
+        except Exception: scale = 1
+        usable_w, usable_h = (area.right - area.left) / scale, (area.bottom - area.top) / scale
+        if usable_w > 0 and usable_h > 0:
+            return int(min(width, usable_w - 40)), int(min(height, usable_h - 60))
+    except Exception as e:
+        print(f'Window size: {e}')
+    return width, height
 
 
 AWAY_AFTER = 600  # seconds

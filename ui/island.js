@@ -490,17 +490,20 @@ function fmtMinutes(m) {
 }
 
 // Eyes follow the cursor while Lumi is idle
+function lookToward(x, y) {
+    const rect = dom.lumi.getBoundingClientRect();
+    const anchorX = rect.left + rect.width / 2, anchorY = rect.top + rect.height / 2;
+    const angle = Math.atan2(y - anchorY, x - anchorX);
+    const dist = Math.min(3, Math.hypot(x - anchorX, y - anchorY) / 50);
+    dom.eyes.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
+}
 document.addEventListener('mousemove', (e) => {
     wake();
     if(characterBehavior && characterBehavior.attention()) syncAmbient();
     lastPointerMove = performance.now();
     if (lastPointerMove < eyesBusyUntil) return; // a glance is playing
     if (!dom.lumi.classList.contains('mood-idle')) return;
-    const rect = dom.lumi.getBoundingClientRect();
-    const anchorX = rect.left + rect.width / 2, anchorY = rect.top + rect.height / 2;
-    const angle = Math.atan2(e.clientY - anchorY, e.clientX - anchorX);
-    const dist = Math.min(3, Math.hypot(e.clientX - anchorX, e.clientY - anchorY) / 50);
-    dom.eyes.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
+    lookToward(e.clientX, e.clientY);
 });
 
 // Blink every 4-9 s
@@ -728,6 +731,14 @@ function renderStats(data) {
 window.updateState = function(msg) {
     const data = msg.data || {};
     switch (msg.state) {
+        // Python reports the cursor anywhere on screen (this window is click-through, so mousemove only fires over its shapes)
+        case 'gaze': {
+            if (windowHidden || document.hidden || document.body.classList.contains('resting')) return;
+            if (performance.now() < eyesBusyUntil || !dom.lumi.classList.contains('mood-idle')) return;
+            const r = window.devicePixelRatio || 1;
+            lookToward(data.x / r, data.y / r);
+            return;
+        }
         // Python reports whether the pointer is over the island or Lumi while a panel is open
         case 'pointer': overIsland = data.inside; overLumi = false; updatePointer(); return;
         case 'prefs': applyPrefs(data); showSnack(waitingSnack); return;

@@ -15,7 +15,7 @@ Download `LumiIsland-Setup-<version>-Windows.exe` from the [latest release](http
 The installer isn't code-signed yet, so Windows SmartScreen may say the publisher is unknown. Only download it from the releases page above, and check that the file's SHA-256 matches the one listed in the release notes:
 
 ```powershell
-Get-FileHash .\LumiIsland-Setup-1.3.0-Windows.exe -Algorithm SHA256
+Get-FileHash .\LumiIsland-Setup-1.3.1-Windows.exe -Algorithm SHA256
 ```
 
 If Microsoft Defender reports a threat (not just an unknown publisher), don't run the file. [Open an issue](https://github.com/Drjeey/Lumi-Island/issues) with the warning text instead.
