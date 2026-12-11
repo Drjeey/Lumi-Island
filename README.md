@@ -10,12 +10,12 @@ A Windows desktop "Dynamic Island" overlay with Lumi, a small AI pet you can tal
 
 ## Install
 
-Download `LumiIsland-Setup-<version>.exe` from the [latest release](https://github.com/Drjeey/Lumi-Island/releases/latest) (under **Assets**, not "Source code") and run it (Windows 10 or later, no admin rights needed). Your settings are kept in `%APPDATA%\Lumi Island`.
+Download `LumiIsland-Setup-<version>-Windows.exe` from the [latest release](https://github.com/Drjeey/Lumi-Island/releases/latest) (under **Assets**, not "Source code") and run it (Windows 10 or 11 only, not Mac or Linux; no admin rights needed). Your settings are kept in `%APPDATA%\Lumi Island`.
 
 The installer isn't code-signed yet, so Windows SmartScreen may say the publisher is unknown. Only download it from the releases page above, and check that the file's SHA-256 matches the one listed in the release notes:
 
 ```powershell
-Get-FileHash .\LumiIsland-Setup-1.3.0.exe -Algorithm SHA256
+Get-FileHash .\LumiIsland-Setup-1.3.0-Windows.exe -Algorithm SHA256
 ```
 
 If Microsoft Defender reports a threat (not just an unknown publisher), don't run the file. [Open an issue](https://github.com/Drjeey/Lumi-Island/issues) with the warning text instead.
