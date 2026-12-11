@@ -28,5 +28,5 @@ Out of scope: problems in Windows, WebView2 or the AI services themselves, and a
 Installers are only published on the releases page. Each release lists the installer's SHA-256; check it with:
 
 ```powershell
-Get-FileHash .\LumiIsland-Setup-<version>.exe -Algorithm SHA256
+Get-FileHash .\LumiIsland-Setup-<version>-Windows.exe -Algorithm SHA256
 ```
