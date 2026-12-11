@@ -96,6 +96,14 @@ def worn_accessory(config):
     return value if value in state(config)['accessories'] else 'none'
 
 
+def snack_for(minutes, waiting=''):
+    """The treat a finished focus session earns: a strawberry from 15 minutes, cake from 45. One waits at a time,
+    and a bigger one is never swapped for a smaller one. Lumi never gets hungry; this is only ever a bonus."""
+    if minutes >= 45 or waiting == 'cake':
+        return 'cake'
+    return 'strawberry' if minutes >= 15 else waiting
+
+
 def award(config, kind, today=None):
     """Counts one moment. Returns the new level (as state() does) when this moment reached it, otherwise None."""
     if kind not in MOMENTS:

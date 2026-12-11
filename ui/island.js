@@ -70,7 +70,7 @@ function hideBubble() { clearTimeout(bubbleTimer); dom.bubble.classList.remove('
 let cardActions = null, cardShrinkingTo = null, cardShrinkTimer = null;
 let reminderShowing = null, reminderSeen = null;
 const CARD_LINGER_MS = 250;  // long enough for the click area behind the card to be repainted
-function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary }) {
+function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary, choices = [] }) {
     if (permissionRequests.length) return;
     hideBubble();
     cardActions = { onPrimary, onSecondary };
@@ -82,7 +82,17 @@ function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary 
     dom.card.style.minHeight = '';
     dom.cardText.innerHTML = html;
     dom.cardStep.textContent = step;
-    dom.cardPrimary.textContent = primary;
+    dom.cardPrimary.textContent = primary || '';
+    dom.cardPrimary.style.display = primary ? '' : 'none';
+    $('card-choices').replaceChildren(...choices.map(choice => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = choice.text;
+        button.title = choice.label;
+        button.setAttribute('aria-label', choice.label);
+        button.addEventListener('click', () => { hideCard(); choice.run(); });
+        return button;
+    }));
     dom.cardSecondary.textContent = secondary || '';
     dom.cardSecondary.style.display = secondary ? '' : 'none';
     dom.card.classList.add('visible');
@@ -132,7 +142,7 @@ function soundFor(name) {
     lastSound = performance.now();
     sounds.play(name, (prefs.sound_volume ?? 60) / 100);
 }
-let characterRig = null, characterBehavior = null;
+let characterRig = null, characterBehavior = null, gentleUntil = 0;  // gentle: after a rough day's check-in
 const lumiState = createLumiState({
     apply: s => { dom.lumi.className = STATE_CLASS[s] || 'mood-idle'; if(characterRig) characterRig.show(s); queueMicrotask(() => { syncPeek(); trackHitAreas(); }); },
     onReaction: name => soundFor(name),
@@ -151,7 +161,7 @@ characterRig = createCharacterRig({container:dom.lumi, reduced:()=>intensity !==
 characterBehavior = createCharacterBehavior({
     allowed:()=> {
         const s=lumiState.snapshot();
-        return intensity==='full' && prefs.lumi_visible && !windowHidden && !document.hidden && state==='idle'
+        return intensity==='full' && Date.now() >= gentleUntil && prefs.lumi_visible && !windowHidden && !document.hidden && state==='idle'
             && !s.activity && (!s.reaction || ['sleepy','sleeping','dreaming'].includes(s.reaction))
             && !focusRunning && !media.playing && !currentRun && !agents.running && !previewing && tourStep<0 && !pc.password;
     },
@@ -465,7 +475,7 @@ let lastCharacterTouch=-Infinity;
 dom.lumiBody.addEventListener('pointerdown', () => {
     const woke=characterBehavior && characterBehavior.attention();
     if(woke) syncAmbient();
-    else if(persona().startles && performance.now()-lastCharacterTouch>8000 && !lumiState.snapshot().activity) lumiState.react('surprised',true);
+    else if(persona().startles && Date.now() >= gentleUntil && performance.now()-lastCharacterTouch>8000 && !lumiState.snapshot().activity) lumiState.react('surprised',true);
     lastCharacterTouch=performance.now();
     if (intensity === 'off') return;
     dom.lumiBody.classList.remove('boop');
@@ -610,6 +620,21 @@ let trackingPointer = false;
 // The compact island shows the most important live thing: status > confirmation > an agent at work > focus/break > now playing
 // While focus and an agent are both running, "focus" (the default) keeps the timer on the island with a small agent
 // badge; "agent" keeps the agent's steps. An agent that just finished or failed always gets its moment first.
+// Deadlines: whole days from today, in this PC's time
+let deadlineList = [];
+function daysLeft(day) {
+    const [y, m, d] = day.split('-').map(Number), now = new Date();
+    return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+const daysText = n => n < 0 ? 'overdue' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `${n} days`;
+const nextDeadline = () => deadlineList.find(item => daysLeft(item.date) >= -7);  // week-old ones stop nagging
+function setDeadlines(items) {
+    deadlineList = items || [];
+    if (state === 'idle') renderCompact();
+    trackHitAreas(500);
+}
+setInterval(() => { if (state === 'idle' && deadlineList.length) renderCompact(); }, 60000);  // the day rolls over
+
 function renderCompact() {
     let act = '';
     const agent = shownAgent();
@@ -620,6 +645,7 @@ function renderCompact() {
     else if (agent) act = 'agent';
     else if (focusRunning) act = 'focus';
     else if (media.active) act = 'media';
+    else if (nextDeadline()) act = 'due';  // only when nothing live needs the space
     const badge = act === 'focus' && !!agent && agent.status === 'running';
     dom.focusAgent.hidden = !badge;
     if (badge) dom.focusAgent.setAttribute('aria-label', `${agent.agent_name} is working: ${agent.current}. Open the Agents panel`);
@@ -627,6 +653,12 @@ function renderCompact() {
         + (act === 'status' && currentRun ? ' can-stop' : '') + (act === 'agent' && agent.status !== 'running' ? ' agent-' + (agent.status === 'done' ? 'done' : 'failed') : '')
         + ' pywebview-drag-region';
     if (act === 'agent') renderAgentPill(agent);
+    if (act === 'due') {
+        const next = nextDeadline();
+        $('due-title').textContent = next.title;
+        $('due-days').textContent = daysText(daysLeft(next.date));
+        $('due-days').classList.toggle('soon', daysLeft(next.date) <= 1);
+    }
     if (act === 'status') fitStatus();
     // What a screen reader hears, and what Enter will open
     else dom.island.setAttribute('aria-label', compactLabel(act));
@@ -639,6 +671,7 @@ function compactLabel(act) {
         const s = shownAgent();
         return `${s.status === 'running' ? s.agent_name + ': ' + s.current : dom.agentCurrent.textContent}. Press Enter to see its steps`;
     }
+    if (act === 'due') return `Next deadline: ${nextDeadline().title}, ${daysText(daysLeft(nextDeadline().date))}. Press Enter to open the dashboard`;
     return 'Lumi Island. Press Enter to open the dashboard';
 }
 
@@ -685,6 +718,7 @@ function renderStats(data) {
     dom.ramLabel.textContent = data.ram_high ? 'Memory high' : 'Memory';
     dom.batRing.style.setProperty('--pct', (onAC ? 100 : data.bat) + '%');
     dom.batVal.textContent = onAC ? 'AC' : data.bat + '%';
+    $('btn-pc-label').textContent = onAC ? 'PC' : data.bat + '%';
     dom.batLabel.textContent = onAC ? 'Plugged in' : (data.charging ? 'Charging' : 'Battery');
     dom.netVal.textContent = data.online === null ? 'Checking' : (data.online ? 'Online' : 'Offline');
     dom.netIcon.classList.toggle('online', data.online === true);
@@ -696,7 +730,7 @@ window.updateState = function(msg) {
     switch (msg.state) {
         // Python reports whether the pointer is over the island or Lumi while a panel is open
         case 'pointer': overIsland = data.inside; overLumi = false; updatePointer(); return;
-        case 'prefs': applyPrefs(data); return;
+        case 'prefs': applyPrefs(data); showSnack(waitingSnack); return;
         case 'stats': if (state === 'dashboard') renderStats(data); return;
         case 'media': {
             const was = media;
@@ -735,6 +769,7 @@ window.updateState = function(msg) {
         }
         case 'summary': showSummary(data); return;
         case 'bond_up': showBondUp(data); return;
+        case 'snack': showSnack(data.snack); return;
         case 'reminder': showReminder(data); return;
         case 'pc': onPc(data); return;
         // The focus timer ticks without taking over whatever panel is open
@@ -744,8 +779,10 @@ window.updateState = function(msg) {
             focusKind = data.kind || 'focus';
             if (focusKind === 'break' && wasKind !== 'break') reactToContext('greet');  // a little stretch for the break
             dom.focusTime.textContent = dom.fpTime.textContent = data.timer;
-            dom.focusLabel.textContent = focusKind === 'break' ? 'Break' : 'Focus';
-            dom.focusBar.style.width = (100 * (1 - data.remaining / data.total)) + '%';
+            focusPaused = !!data.paused;
+            dom.focusLabel.textContent = focusPaused ? 'Paused' : focusKind === 'break' ? 'Break' : 'Focus';
+            dom.focusBar.style.width = $('fp-bar').style.width = (100 * (1 - data.remaining / data.total)) + '%';
+            if (state === 'dashboard') renderDashNow();
             syncFocusButton();
             if (state === 'focus') renderFocusPanel();
             if (state === 'idle') renderCompact();
@@ -758,7 +795,9 @@ window.updateState = function(msg) {
                 say(persona().lines.stoppedEarly);
             }
             focusRunning = false;
+            focusPaused = false;
             if (data.today) focusInfo.today = data.today;
+            if (state === 'dashboard') renderDashNow();
             syncFocusButton();
             if (state === 'focus') renderFocusPanel();
             if (state === 'idle') renderCompact();
@@ -774,6 +813,10 @@ window.updateState = function(msg) {
         case 'quick_dictation': quickDictation(data); return;
         case 'quick_usage': quickUsage(data); return;
         case 'quick_meeting': quickMeeting(); return;
+        case 'quick_mail': quickMail(); return;
+        case 'quick_deadlines': quickDeadlines(data.items); return;
+        case 'quick_quiz': quickQuiz(data); return;
+        case 'deadlines': setDeadlines(data.items); return;
     }
 
     // Listening/thinking/speaking take over the compact island (you started them); other statuses never close a panel
@@ -787,7 +830,6 @@ window.updateState = function(msg) {
     if (st === 'focus' && 'durations' in data) { focusInfo = data; focusMinutes = data.last_minutes || 25; }
     if (prevState === 'notes' && st !== 'notes') flushNote();  // leaving the note never drops what you just typed
     setIslandState(st);
-    if (st !== prevState) maybeOfferGuide(st);
     if (statusActive) dom.island.setAttribute('aria-label', `${petName()} is ${data.status}`);
 
     // Statuses from Python become Lumi's activity (or a reaction); the controller decides how that looks
@@ -817,7 +859,12 @@ window.updateState = function(msg) {
         hideBubble();
     }
 
-    if (st === 'dashboard' && 'ram' in data) renderStats(data);
+    if (st === 'dashboard' && 'ram' in data) {
+        if (data.today) focusInfo.today = data.today;
+        renderStats(data);
+        renderDashNow();
+        showPcStats(false);
+    }
     if (st === 'music' && 'active' in data) { media = data; renderMedia(); }
     // Unsaved text (after a failed save) wins over the file when the note opens again
     if (st === 'notes' && typeof data.note === 'string' && document.activeElement !== dom.notesArea && !noteDirty) { dom.notesArea.value = data.note; savedNote = data.note; }
@@ -856,6 +903,13 @@ function renderFocusPanel() {
     const t = focusInfo.today || { minutes: 0, sessions: 0 };
     dom.fpToday.textContent = `Today: ${t.minutes} min · ${t.sessions} ${t.sessions === 1 ? 'session' : 'sessions'}`;
     dom.fpUi.classList.toggle('running', focusRunning);
+    dom.fpUi.classList.toggle('on-break', focusRunning && focusKind === 'break');
+    if (focusRunning) {
+        $('fp-note').textContent = `${focusPaused ? 'Paused' : focusKind === 'break' ? 'Break' : 'Focusing'} · ${t.minutes} min today`;
+        $('fp-pause-icon').setAttribute('href', focusPaused ? '#i-play' : '#i-pause');
+        $('fp-pause').setAttribute('aria-label', focusPaused ? 'Resume' : 'Pause');
+        $('fp-pause').title = focusPaused ? 'Resume' : 'Pause';
+    }
     dom.fpTitle.textContent = focusRunning && focusKind === 'break' ? 'Break' : 'Focus';
     dom.fpChips.innerHTML = (focusInfo.durations || [15, 25, 45, 60]).map(m =>
         `<button class="fp-chip" type="button" role="radio" aria-checked="${m === focusMinutes}" tabindex="${m === focusMinutes ? 0 : -1}" data-min="${m}">${m} min</button>`).join('');
@@ -877,6 +931,22 @@ dom.fpChips.addEventListener('keydown', e => {
 dom.fpStart.addEventListener('click', () => { call('start_focus', focusMinutes); collapseSoon(); });
 $('fp-break').addEventListener('click', () => { call('start_break', 5); collapseSoon(); });
 $('fp-stop').addEventListener('click', () => call('stop_focus'));
+$('fp-pause').addEventListener('click', () => call('toggle_focus_pause'));
+
+// The dashboard leads with what's happening; the PC's figures are behind their own button
+let focusPaused = false;
+function renderDashNow() {
+    const today = (focusInfo.today || {}).minutes || 0;
+    $('dash-big').textContent = focusRunning ? dom.focusTime.textContent : today;
+    $('dash-sub').textContent = focusRunning ? (focusPaused ? 'paused' : focusKind === 'break' ? 'left of your break' : 'left of your focus') : 'min focused today';
+}
+function showPcStats(on) {
+    $('dash-main').hidden = on;
+    $('dash-stats').hidden = !on;
+    trackHitAreas(400);
+}
+$('btn-pc').addEventListener('click', e => { e.stopPropagation(); showPcStats(true); });
+$('btn-pc-back').addEventListener('click', e => { e.stopPropagation(); showPcStats(false); });
 
 // When a session ends, offer the natural next step
 function offerNext(data) {
@@ -886,8 +956,8 @@ function offerNext(data) {
                    onPrimary: () => call('start_focus', focusInfo.last_minutes || 25) });
     } else {
         const t = data.today || {};
-        showCard({ html: `Focus done · ${data.minutes} min. That's ${t.minutes || data.minutes} min today.<br>Take a 5-minute break?`,
-                   primary: 'Take a break', secondary: 'Not now', onPrimary: () => call('start_break', 5) });
+        cardThen(() => showCard({ html: `Focus done · ${data.minutes} min. That's ${t.minutes || data.minutes} min today.<br>Take a 5-minute break?`,
+                                  primary: 'Take a break', secondary: 'Not now', onPrimary: () => call('start_break', 5) }));
         // A milestone gets its own spin instead; one celebration at a time is enough
         if (!(data.milestone && prefs.celebrations)) celebrate();
     }
@@ -1011,17 +1081,6 @@ function addError(text, action, question = lastQuestion) {
     div.appendChild(b);
     layoutChat();
 }
-// Lumi asks once whether it may make sounds (Python only offers it once, after the tour); a yes is answered with a jingle
-function offerSounds() {
-    if (dom.card.classList.contains('visible') || tourStep >= 0 || state !== 'idle') { setTimeout(offerSounds, 30000); return; }
-    lumiState.react('notice');
-    showCard({
-        html: 'Want me to make little sounds? Just soft ones, now and then. You can change this in Settings.',
-        primary: 'Yes, please', secondary: 'No thanks',
-        onPrimary: () => call('answer_sounds', true).then(() => { prefs.sounds = true; lumiState.react('jingle'); }),
-        onSecondary: () => call('answer_sounds', false)
-    });
-}
 // First run with no AI behind Lumi: offer once to set it up (Python only offers it once)
 function offerAiSetup() {
     if (dom.card.classList.contains('visible') || tourStep >= 0 || state !== 'idle') { setTimeout(offerAiSetup, 20000); return; }
@@ -1046,17 +1105,6 @@ function showReminder(r) {
         onSecondary: () => { call('reminder_snooze', r.id); showToast('Snoozed for 10 minutes'); }
     });
     reminderShowing = reminderSeen = r.id;
-}
-// Once: show how to play with Lumi, and where to name it
-function offerPlay() {
-    if (dom.card.classList.contains('visible') || tourStep >= 0 || state !== 'idle') { setTimeout(offerPlay, 25000); return; }
-    lumiState.react('notice');
-    showCard({
-        html: 'Want to learn how to play with me? You can also give me a name and choose my personality.',
-        primary: 'Show me', secondary: 'Later',
-        onPrimary: () => startGuide('play'),
-        onSecondary: () => showToast('Any time: Guides, in the right-click menu')
-    });
 }
 function showSettingsCard(text, page) {
     showCard({ html: escapeHtml(text), primary: page === 'ai' ? 'Set up AI' : 'Open Settings', secondary: 'Not now', onPrimary: () => call('open_settings', page) });
@@ -1401,7 +1449,6 @@ function openAgents(d) {
     dom.agInput.value = d.prompt || '';
     setIslandState('agents');
     renderAgentsPanel();
-    maybeOfferGuide('agents');
     startGrace();
     scheduleCollapse(pointerInside ? 600 : 4000);
     setTimeout(() => focusAgentInput(), 30);
@@ -1679,7 +1726,6 @@ $('menu-quit').addEventListener('click', () => { flushNote(); call('quit'); });
 // Guides: the command bar, listing every guide (type to narrow it down)
 $('menu-guides').addEventListener('click', () => {
     collapseSoon();
-    if (!guidesInfo.offered.includes('command')) guidesInfo.offered = guidesInfo.offered.concat('command');  // you came for the list, not an offer
     setTimeout(() => call('open_command_bar').then(() => setTimeout(() => {
         if (state !== 'command') return;
         dom.cmdInput.value = 'guide ';
@@ -1698,6 +1744,8 @@ dom.notesArea.addEventListener('input', () => {
 // The note is saved a moment after you stop typing, and "Saved" shows only once Python says the file was written.
 // A failed save keeps your text in the box and says so; the next keystroke (or leaving the panel) tries again.
 let savedNote = null, noteDirty = false, saveMsgTimer = null;
+$('notes-quiz').addEventListener('click', () => { flushNote(); call('start_quiz', dom.notesArea.value); });
+
 function flushNote() {
     clearTimeout(saveTimeout);
     saveTimeout = null;
@@ -1760,7 +1808,6 @@ function openCommandBar(pins) {
     dom.cmdInput.value = '';
     renderCommand({ pins, results: [] });
     setIslandState('command');
-    maybeOfferGuide('command');
     setTimeout(() => dom.cmdInput.focus(), 30);
 }
 
@@ -1852,7 +1899,7 @@ const GUIDES = Object.fromEntries((window.LUMI_GUIDES || []).map(g => [g.id, g])
 const GUIDE_OPEN = { dashboard: 'open_dashboard', notes: 'open_notes', music: 'open_music', focus: 'open_focus', chat: 'open_chat',
                      agents: 'open_agents', menu: 'open_menu', command: 'open_command_bar' };
 let guideReturnFocus = null;
-let tourStep = -1, guide = null, guideMoving = false, guidesInfo = { seen: [], offered: [] }, onboardingPending = false;
+let tourStep = -1, guide = null, guideMoving = false, guidesInfo = { seen: [] }, onboardingPending = false;
 // Plain text in, safe HTML out: [[Enter]] becomes a key cap and {hotkey} your shortcut
 const guideHtml = text => escapeHtml(withName(text, petName()).replace(/\{name\}/g, petName()).replace(/\{hotkey\}/g, prefs.hotkey || 'Win+Alt+Space')).replace(/\[\[(.+?)\]\]/g, '<kbd>$1</kbd>');
 function clearGuideMarks() {
@@ -1912,23 +1959,6 @@ function endTour(finished) {
     }
     if (EXPANDED.includes(state) && !pointerInside) scheduleCollapse(1500);
 }
-// The first time you open a feature, Lumi offers its guide, once
-function maybeOfferGuide(st) {
-    const g = (window.LUMI_GUIDES || []).find(x => x.opens === st);
-    if (!g || onboardingPending || tourStep >= 0 || guidesInfo.seen.includes(g.id) || guidesInfo.offered.includes(g.id)) return;
-    guidesInfo.offered = guidesInfo.offered.concat(g.id);
-    setTimeout(() => {
-        if (state !== st || tourStep >= 0 || dom.card.classList.contains('visible')) { guidesInfo.offered = guidesInfo.offered.filter(x => x !== g.id); return; }
-        call('mark_guide', g.id, 'offered');
-        showCard({
-            html: guideHtml(`First time here? Want a quick tour of ${g.title}? It's ${g.steps.length} short steps.`),
-            primary: 'Show me', secondary: 'Not now',
-            onPrimary: () => startGuide(g.id),
-            onSecondary: () => showToast('Any time: Guides, in the right-click menu')
-        });
-    }, 900);
-}
-
 // --- HIT AREAS AND WINDOW HEIGHT ---
 // The window background is see-through and click-through; Python paints these shapes
 // (slightly inset, hidden behind the page) so only the island, Lumi, the mic and the card catch the mouse.
@@ -2036,6 +2066,8 @@ function init() {
         if (!info) return;
         applyPrefs(info.prefs);
         if (info.media) { media = info.media; renderMedia(); }
+        setDeadlines(info.deadlines);
+        showSnack(info.snack);
         if (info.agents) onAgents(info.agents);
         if (info.permission_requests) onPermissionRequests(info.permission_requests);
         if (info.hotkey_error) showSettingsCard(info.hotkey_error);
@@ -2043,8 +2075,6 @@ function init() {
         if (info.onboarding) { onboardingPending = true; setTimeout(startOnboarding, 1200); }
         else if (info.greeting) setTimeout(() => greet(info.greeting), 800);
         if (info.offer_ai) setTimeout(offerAiSetup, 9000);  // after the tour; it waits if the tour or another card is up
-        if (info.offer_sounds) setTimeout(offerSounds, info.offer_ai ? 40000 : 6000);
-        if (info.offer_play) setTimeout(offerPlay, 60000);  // last in line, once you've had a minute with Lumi
         if (info.bond_up) setTimeout(() => showBondUp(info.bond_up), 4000);
     });
     call('activity_snapshot').then(e => { if (e) { currentRun = e.run; lastSeq = e.seq - 1; onActivity(e); } });

@@ -22,7 +22,7 @@ evaluate('call("open_tools");true')
 time.sleep(.8)
 tools('location.reload();true')
 time.sleep(1)
-assert tools('document.querySelectorAll(".page").length')==10
+assert tools('document.querySelectorAll(".page").length')==18
 assert tools('typeof window.pywebview.api.suggest_filename')=='function'
 tools('page("capture");$("capture-send").click();true')
 assert wait_for('$("status").textContent==="Select a region first."')
@@ -55,4 +55,4 @@ assert evaluate('document.querySelectorAll("#permission-questions input").length
 assert evaluate('$("permission-allow").textContent')=='Send answers'
 evaluate('window.updateState({state:"permission_requests",data:{requests:[]}});true')
 tools('page("text");message("Native Tools checks passed");true')
-print('Native Tools passed: 10 panels, real bridge calculation/timezone, saved search, workspace/reminder persistence, file preview, synthetic crop, agent controls and question inputs. No private data sent.')
+print('Native Tools passed: 18 pages, real bridge calculation/timezone, saved search, workspace/reminder persistence, file preview, synthetic crop, agent controls and question inputs. No private data sent.')

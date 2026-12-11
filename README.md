@@ -15,7 +15,7 @@ Download `LumiIsland-Setup-<version>.exe` from the [latest release](https://gith
 The installer isn't code-signed yet, so Windows SmartScreen may say the publisher is unknown. Only download it from the releases page above, and check that the file's SHA-256 matches the one listed in the release notes:
 
 ```powershell
-Get-FileHash .\LumiIsland-Setup-1.2.0.exe -Algorithm SHA256
+Get-FileHash .\LumiIsland-Setup-1.3.0.exe -Algorithm SHA256
 ```
 
 If Microsoft Defender reports a threat (not just an unknown publisher), don't run the file. [Open an issue](https://github.com/Drjeey/Lumi-Island/issues) with the warning text instead.
@@ -50,14 +50,18 @@ setx GEMINI_API_KEY "your-key-here"
 - **Scroll** on the island to change the volume; the level shows in the island.
 - **Hover** over Lumi and click the mic at its lower right to talk (or type `talk` in the command bar). Lumi answers in a natural online voice; choose another, or the offline Windows voice, in Settings. The first click explains where your voice is sent; click again to start. In Settings you can switch to **Live (preview)** voice, a flowing conversation you can interrupt (headphones recommended).
 - **Drag** the island to another display; it snaps to the top centre. Choose "Free" in Settings to leave it where you drop it.
+- **Deadlines:** type `due Friday biology essay` or `due 20 Dec maths exam` in the command bar, or add them in **Tools > Deadlines**. The nearest one counts down on the resting island; type `due` to see them all and mark one done. They stay on this PC.
+- **Quiz me:** press **Quiz me** in your quick note, type `quiz`, drop a file of notes on the island, or use **Quiz me on this** in Tools. **Recall cards** work offline with no AI: lines like `Osmosis = movement of water`, headings with points under them, and sentences to finish. Mark each one Knew it or Missed it; missed ones come back the next day, and one is asked when a Focus session ends. If you have set up AI, **AI questions** gives up to 5 multiple-choice questions instead; your notes are sent only when you choose it, and the AI can be wrong.
 - **Reminders:** in the command bar type `remind 20m stretch`, `remind at 15:30 call mum` or `remind tomorrow at 9 report`, or ask Lumi in chat or by voice. A due reminder shows under Lumi until you press Done or Snooze, and comes back after a restart or when the PC wakes. Type `reminders` to see or cancel them. Reminders need Lumi to be running.
 - **Make it yours:** in **Settings → Lumi**, give your Lumi a name and pick a personality (playful, calm or cheeky).
 - **Play:** rub the pointer over Lumi to pet it, double-click for a giggle, press and hold to squish it, or shake the island. The **Play with Lumi** guide shows each one.
 - **Around you** (Settings → Lumi): turn on reactions to downloads and password boxes (off by default), choose outfits, and type your town for an umbrella in the rain (the name is sent to open-meteo.com).
 - **Share:** Settings → Lumi saves a card of your Lumi and focus streak to your Pictures folder.
+- **Snacks and check-in:** finish a focus session to get a strawberry or cake to give Lumi, and Lumi asks once a day how it is going. Turn either off in Settings → Lumi.
+- **Lumi's room:** the Lumi window opens on a 3D room where you can feed, bathe, dress and play with Lumi. It works offline, and finishing focus sessions earns stars for the wardrobe.
 - **Friendship:** playing, chatting, focusing and starting your day together build a bond that never goes down. It unlocks moves and things to wear.
 - **Dress Lumi up** in Settings → Lumi → Skin: cat, bunny, bear, robot, pixel, hologram, cloud, slime, sprout, pumpkin, party, or for Christmas a star, Santa hat, reindeer, snowman, gingerbread, elf or jumper. Turn on **Dress up for the season** to have Lumi change by itself for Halloween, Christmas (a different skin each day, plus snowfall, presents and a few other festive moments) and New Year.
-- **Sounds** are off until you say yes (Lumi asks once). Turn them on or set the volume in Settings → Lumi. Lumi stays quiet while it's listening or speaking, and while a full-screen app is in front.
+- **Sounds** are off until you turn them on. Do that, or set the volume, in Settings → Lumi. Lumi stays quiet while it's listening or speaking, and while a full-screen app is in front.
 - Panels close when the mouse leaves them, or with **Esc**. Use **Tab** to move between buttons.
 - The island hides itself while a full-screen app (video, game, slideshow) is in front.
 
@@ -65,12 +69,14 @@ The microphone uses `sounddevice`, which installs on any Python version. If `PyA
 
 ### Practical tools (1.2.0)
 
-Quick actions happen in the island itself: selected text (**Ctrl+Alt+L**), dictation (**Ctrl+Alt+D**), a dropped file, and `usage` or `meeting` in the command bar. For everything else, open **Tools** from the island menu or type `tools` in the command bar. The Tools window is grouped into Ask, Plan, Launch and Agents:
+Quick actions happen in the island itself: selected text (**Ctrl+Alt+L**), dictation (**Ctrl+Alt+D**), a dropped file, and `usage`, `meeting` or `email` in the command bar. For everything else, open **Tools** from the island menu or type `tools` in the command bar. Tools and Settings share one window, with the pages listed on the left:
 
 - **Text:** preview/edit selected text and ask the configured AI to explain, summarize, translate or rewrite it. Optional **Ctrl+Alt+L** reads selections from apps that support Windows UI Automation; paste text when selection capture is unavailable.
 - **Screenshot:** capture a local preview, select a region, then explicitly send that region and a question to an image-capable AI model. Nothing is uploaded by capturing alone.
 - **Dictation:** Start/Stop or optional hold **Ctrl+Alt+D**, then review the transcript and choose Insert or Copy. Audio goes to Google's speech service when transcribing; recording is capped at 60 seconds. Insertion targets the original app and may be unavailable in protected/elevated apps.
 - **Meetings:** explicitly refresh the next seven days from a configured **classic Outlook for Windows** calendar, with countdowns and supported Teams/Zoom/Meet Join links. New Outlook and Google Calendar account connections are not implemented.
+- **Google Meet:** on the Meetings page, paste your calendar's "Secret address in iCal format" (Google Calendar settings > Integrate calendar). Meetings then come from Google Calendar instead of Outlook.
+- **Email:** shows who sent your unread Gmail and the subject, without marking anything read. Needs a Google app password (personal accounts with 2-Step Verification; school and work accounts cannot). An app password can open the whole mailbox; Lumi keeps it in Windows Credential Manager.
 - **Files:** drop a text/code file, PDF, PNG or JPEG, or use the picker (10 MB limit). Preview locally before asking AI. PDF extraction handles text, not scanned-page OCR. To rename a file, select it with the picker, review the proposed path and confirm; dropped files cannot be renamed.
 - **Workspaces:** save named lists of apps, folders and HTTPS pages; review the exact targets before launching them together.
 - **Calculate:** arithmetic, percentages, units and timezones run locally. The command bar also copies calculation results. Currency conversion uses an explicit online lookup and shows dated [Frankfurter reference rates](https://frankfurter.dev/).
@@ -82,7 +88,7 @@ Enable the two additional global shortcuts explicitly in Tools after reading the
 
 ## Support Lumi
 
-Lumi is free and made by one developer. If it helps you, please send any amount you can by mobile money. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you!
+Lumi is free and made by one developer. If it helps you, please send any amount you can by mobile money. It is a gift: it unlocks nothing, and Lumi stays free either way. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you! See [SUPPORT.md](SUPPORT.md) for other ways to help.
 
 **Kenya** · M-Pesa, from 50 KES
 
@@ -116,7 +122,7 @@ Lumi is free and made by one developer. If it helps you, please send any amount 
 | `lumi/permissions.py` | Optional Claude Code permission hook, local bridge, and settings preview/backup |
 | `lumi/usage.py` | Reported Codex/Claude allowance snapshots and optional Claude status-line collector |
 | `lumi/credentials.py` | The Gemini key in Windows Credential Manager |
-| `ui/` | The island and Settings pages (HTML, CSS, JavaScript) |
+| `ui/` | The island and the Lumi window (HTML, CSS, JavaScript); `ui/art/` holds the page pictures, drawn by `design/make_scenes.py` |
 
 ## config.json
 
@@ -146,6 +152,10 @@ Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Is
 | `agent_kind`, `agent_mode`, `agent_cwd` | The agent, permission (`edit` or `read`) and folder used last in the Agents panel |
 | `voice_notice_seen`, `live_notice_seen` | Set after the first mic click in each voice mode shows the privacy notice |
 | `onboarding_done` | Set after the getting-started tour |
+
+## Privacy, terms and security
+
+Lumi has no account and no analytics, and keeps your data on your PC. It goes online only for features you turn on. Read the [privacy policy](PRIVACY.md) and [terms of use](TERMS.md). Report security problems privately as described in [SECURITY.md](SECURITY.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

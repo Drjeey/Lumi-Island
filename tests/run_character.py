@@ -31,7 +31,7 @@ from lumi.window import IslandController
 
 controller = IslandController()
 controller.config.update({'auto_start':False, 'lumi_idle':'always', 'motion':'full', 'onboarding_done':True,
-                          'ai_setup_offered':True, 'sounds_offered':True, 'play_offered':True,
+                          'ai_setup_offered':True,
                           'last_greeting':time.strftime('%Y-%m-%d'), 'hide_in_fullscreen':False})
 controller._apply_auto_start = lambda: None
 controller._cleanup_old_storage = lambda: None
@@ -82,7 +82,7 @@ def driver():
                     controller.window.native.Invoke(Action(lambda: sys.setprofile(paint_profile)))
                     result = True
                 else:
-                    window=controller.tools_window if request.get('window')=='tools' else controller.window
+                    window=controller.app_window if request.get('window')=='tools' else controller.window
                     if not window:raise ValueError('Requested QA window is not open.')
                     result = window.evaluate_js(request['js'])
                 (DATA / 'result.json').write_text(json.dumps({'id':request['id'], 'result':result}), encoding='utf-8')

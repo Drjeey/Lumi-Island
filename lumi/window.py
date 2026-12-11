@@ -13,7 +13,7 @@ from pathlib import Path
 import webview
 
 from . import bond, bridge, providers, weather
-from .api import IslandAPI, SettingsAPI
+from .api import IslandAPI, ai_state
 from .activity import ActivityBus
 from .agents import AgentManager
 from .permissions import PermissionBridge
@@ -22,6 +22,7 @@ from .speech import VOICES
 from .apps import AppIndex
 from .credentials import migrate_from_config
 from .focus import FocusManager
+from . import deadlines, notes, quiz
 from .config import (AUTO_START_NAME, ENTRY_SCRIPT, FROZEN, HIT_COLOR, ICON_PATH, REMINDERS_PATH, MIN_HEIGHT, STORAGE_PATH, TRANSPARENT_KEY,
                      LUMI_COLORS, SKINS, WINDOW_TITLE, WINDOW_WIDTH, Config, is_christmas, seasonal_skin)
 from .hotkey import GlobalHotkey
@@ -59,7 +60,6 @@ class IslandController:
     def __init__(self):
         self.config = Config()
         self.window = None
-        self.settings_window = None
         self._hwnd = None  # set once the window is shown
         self._keyed_out = False  # the see-through background is set up (see _key_out_background)
         self._backdrop_guard = None
@@ -86,13 +86,13 @@ class IslandController:
         self.activity = ActivityBus(self.push)  # what Lumi is doing, as events for the page
         self.agents = AgentManager(self)  # Claude Code and Codex sessions, run here or followed
         self.permissions = PermissionBridge(self)
-        self.tools_window = None
-        self._tools_api = None
+        self.app_window = None
+        self._app_api = None
         self._quick = None
         self._selection_hotkey = GlobalHotkey(self._selected_text_tool)
         self._dictation_hotkey = GlobalHotkey(self._start_dictation_tool, self._stop_dictation_tool)
         self.focus.milestone_allowed = self._milestone_allowed
-        self.focus.on_completed = lambda: self.award('focus')
+        self.focus.on_completed = self._focus_completed
         self._chat = None
         self._live = None
         self._chat_lock = threading.RLock()  # live() calls chat() while holding it
@@ -139,7 +139,7 @@ class IslandController:
 
     PREF_KEYS = ('motion', 'lumi_visible', 'lumi_idle', 'scroll_volume', 'hotkey', 'lumi_color', 'celebrations',
                  'skin', 'seasonal_skins', 'sounds', 'sound_volume', 'island_priority',
-                 'outfits')
+                 'outfits', 'snacks', 'checkin')
     # Who your Lumi is: changing one sends the page its new prefs
     BOND_KEYS = ('pet_name', 'personality', 'accessory')
 
@@ -171,6 +171,16 @@ class IslandController:
         if reached:
             self.push('prefs', self.prefs())
             self.push('bond_up', reached)
+
+    def _focus_completed(self, minutes):
+        self.award('focus')
+        if not self.config.get('snacks', True):
+            return
+        snack = bond.snack_for(minutes, self.config.get('snack', ''))
+        if snack:
+            self.config['snack'] = snack
+            self.config.save()
+            self.push('snack', {'snack': snack})
 
     # --- milestones and the weekly summary ---
     def _milestone_allowed(self, key):
@@ -241,51 +251,49 @@ class IslandController:
         if key in self.PREF_KEYS or key in self.BOND_KEYS: self.push('prefs', self.prefs())
         return None
 
-    def open_settings(self, page=None):
-        """Opens Settings, on a given page (general, lumi, ai, guides, about) when asked."""
-        if self.settings_window:
-            self.settings_window.show()
-            self.settings_window.restore()
-            self._bring_settings_forward()
-            if page:
-                self.settings_window.evaluate_js(f"window.showPage && window.showPage({json.dumps(page)})")
+    def open_app(self, page=None, initial='', target=None):
+        """Opens the one Lumi window (tools and settings), on a page when asked; ui/app.html has the names."""
+        from .app_api import AppAPI
+        target = target or self._previous_foreground or user32.GetForegroundWindow()
+        if self.app_window:
+            self.app_window.show()
+            self.app_window.restore()
+            self._bring_app_forward()
+            if initial:
+                self.app_window.evaluate_js('window.receiveSelection && window.receiveSelection(' + json.dumps(initial) + ')')
+            elif page:
+                self.app_window.evaluate_js(f"window.showPage && window.showPage({json.dumps(page)})")
             return
         dark = _windows_uses_dark_theme()
-        self.settings_window = webview.create_window(
-            'Lumi Island settings', url='ui/settings.html' + (f'#{page}' if page else ''), js_api=SettingsAPI(self),
-            width=760, height=640, min_size=(560, 480), background_color='#202020' if dark else '#F3F3F3')
-        self.settings_window.events.closed += self._settings_closed
-        self.settings_window.events.shown += self._bring_settings_forward
+        page = 'text' if initial else page
+        self._app_api = AppAPI(self, target, initial)
+        self.app_window = webview.create_window(
+            'Lumi Island', url='ui/app.html' + (f'#{page}' if page else ''), js_api=self._app_api,
+            width=1040, height=740, min_size=(640, 520), background_color='#17152A' if dark else '#FBF6EF')
+        self.app_window.events.closed += self._app_closed
+        self.app_window.events.shown += self._bring_app_forward
 
-    def _bring_settings_forward(self, *args):
+    def _bring_app_forward(self, *args):
         # A new window otherwise opens behind whatever app was in front
         try:
-            user32.SetForegroundWindow(ctypes.c_void_p(self.settings_window.native.Handle.ToInt64()))
+            user32.SetForegroundWindow(ctypes.c_void_p(self.app_window.native.Handle.ToInt64()))
         except Exception as e:
-            print(f"Settings Window Error: {e}")
+            print(f"Lumi Window Error: {e}")
 
-    def _settings_closed(self, *args):
-        self.settings_window = None
+    def _app_closed(self, *args):
+        if self._app_api:
+            self._app_api._dictation.stop()
+        self.app_window = None
+        self._app_api = None
 
     def close_settings(self):
-        if self.settings_window: self.settings_window.destroy()
+        if self.app_window: self.app_window.destroy()
+
+    def open_settings(self, page=None):
+        self.open_app(page or 'general')
 
     def open_tools(self, initial='', target=None):
-        from .practical_api import PracticalAPI
-        target = target or self._previous_foreground or user32.GetForegroundWindow()
-        if self.tools_window:
-            self.tools_window.show(); self.tools_window.restore()
-            if initial:
-                self.tools_window.evaluate_js('window.receiveSelection && window.receiveSelection('+json.dumps(initial)+')')
-            return
-        self._tools_api=PracticalAPI(self,target,initial)
-        self.tools_window=webview.create_window('Lumi Tools',url='ui/toolbox.html',js_api=self._tools_api,
-                                               width=860,height=700,min_size=(600,480),background_color='#0B0B0D')
-        self.tools_window.events.closed += self._tools_closed
-
-    def _tools_closed(self,*args):
-        if self._tools_api:self._tools_api._dictation.stop()
-        self.tools_window=None;self._tools_api=None
+        self.open_app(None if initial else 'home', initial, target)
 
     # --- quick actions in the island ---
     def quick_tools(self):
@@ -298,6 +306,21 @@ class IslandController:
     def show_usage(self):
         from .usage import state
         self.push('quick_usage', state())
+
+    def start_quiz(self, text=None, source='your quick note'):
+        """Offers a quiz in the island: recall cards stay on this PC; AI questions are sent only if you choose them."""
+        text = notes.read() if text is None else text
+        self.push('quick_quiz', {'text': text.strip()[:40000], 'source': source, 'shortest': quiz.SHORTEST,
+                                 'ai': ai_state(self.config)['ready'], 'provider': self.quick_tools().destination()})
+
+    def refresh_deadlines(self):
+        self.push('deadlines', {'items': deadlines.load()})
+
+    def show_deadlines(self):
+        self.push('quick_deadlines', {'items': deadlines.load()})
+
+    def open_tools_page(self, name):
+        self.open_app(name)
 
     def _selected_text_tool(self):
         from .desktop_tools import selection
@@ -401,10 +424,9 @@ class IslandController:
     def quit(self):
         self.hotkey.unregister()
         self._selection_hotkey.unregister();self._dictation_hotkey.unregister()
-        if self.tools_window:self.tools_window.destroy()
+        if self.app_window: self.app_window.destroy()
         self.permissions.stop()
         self.agents.stop()
-        if self.settings_window: self.settings_window.destroy()
         if self.window: self.window.destroy()
 
     # --- watchers ---

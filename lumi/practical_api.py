@@ -18,6 +18,9 @@ from .practical import PracticalStore,convert,launch_target
 from .desktop_tools import Dictation,insert_text,outlook_meetings,capture_screen,user32
 
 
+from . import cards, deadlines, google, quiz
+
+
 def result(method):
     @functools.wraps(method)
     def guarded(self,*args,**kwargs):
@@ -31,6 +34,17 @@ class PracticalAPI:
         self._ctrl=ctrl;self._target=target;self._initial=initial;self._file=None;self._meeting_links=set()
         self._dictation=Dictation();self._store=PracticalStore();self._rename=None
 
+    @result
+    def deadlines(self):return deadlines.load()
+
+    @result
+    def add_deadline(self,title,day):
+        row=deadlines.add(title,day);self._ctrl.refresh_deadlines();return row
+
+    @result
+    def remove_deadline(self,ident):
+        deadlines.remove(ident);self._ctrl.refresh_deadlines();return True
+
     def destination(self):
         """Where AI actions send what you give them, in words."""
         name=providers.chosen(self._ctrl.config)
@@ -39,6 +53,7 @@ class PracticalAPI:
     @result
     def init(self):
         return {'provider':self.destination(),'initial':self._initial,
+                'deadlines':deadlines.load(),
                 'file':getattr(self,'_initial_file',None),
                 'dictation_pending':bool(self._dictation.thread and (self._dictation.thread.is_alive() or self._dictation.audio)),
                 'dictation_stopped':self._dictation.stop_event.is_set(),
@@ -68,7 +83,7 @@ class PracticalAPI:
 
     @result
     def pick_target(self,folder=False):
-        picked=self._ctrl.tools_window.create_file_dialog(webview.FOLDER_DIALOG if folder else webview.OPEN_DIALOG)
+        picked=self._ctrl.app_window.create_file_dialog(webview.FOLDER_DIALOG if folder else webview.OPEN_DIALOG)
         return launch_target(picked[0]) if picked else ''
 
     @result
@@ -84,9 +99,42 @@ class PracticalAPI:
 
     @result
     def meetings(self):
-        meetings=outlook_meetings()
+        # Google Calendar once it is connected, so classic Outlook is not started for no reason
+        if google.status()['calendar']:meetings=google.meetings()
+        else:
+            try:meetings=outlook_meetings()
+            except Exception:raise ValueError('No calendar yet. Connect Google Calendar on the Meetings page, or set up classic Outlook.') from None
         self._meeting_links={i['join'] for i in meetings if i['join'] and urlsplit(i['join']).scheme=='https'}
         return meetings
+
+    # --- Google: both secrets stay in Credential Manager; see google.py ---
+    @result
+    def google_status(self):return google.status()
+
+    @result
+    def connect_calendar(self,url):
+        google.connect_calendar(url);return google.status()
+
+    @result
+    def disconnect_calendar(self):
+        google.disconnect_calendar();return google.status()
+
+    @result
+    def connect_mail(self,address,password):
+        google.connect_mail(address,password);return google.status()
+
+    @result
+    def disconnect_mail(self):
+        google.disconnect_mail();return google.status()
+
+    @result
+    def unread_mail(self):return google.unread()
+
+    @result
+    def open_google(self,which):
+        # Only these pages, never an address from the page
+        os.startfile({'mail':'https://mail.google.com/','calendar':'https://calendar.google.com/calendar/r/settings',
+                      'app_password':'https://myaccount.google.com/apppasswords'}[which]);return True
 
     @result
     def join_meeting(self,url):
@@ -128,10 +176,32 @@ class PracticalAPI:
         return self._text_answer(str(text),tasks[action])
 
     @result
+    def recall_start(self,text,source):return cards.session(str(text)[:40000],str(source)[:200])
+
+    @result
+    def recall_card(self):return cards.one()
+
+    @result
+    def recall_mark(self,ident,knew):cards.mark(ident,bool(knew));return True
+
+    @result
+    def recall_remove(self,ident):cards.remove(ident);return True
+
+    @result
+    def make_quiz(self,text):
+        text=str(text).strip()
+        if len(text)<quiz.SHORTEST:raise ValueError('Add a few more lines of notes first.')
+        return quiz.parse(self._text_answer(text[:40000],quiz.INSTRUCTION))
+
+    @result
+    def quiz_on_island(self,text):
+        self._ctrl.start_quiz(str(text)[:40000],'this text');return True
+
+    @result
     def capture(self):
-        self._ctrl.tools_window.hide()
+        self._ctrl.app_window.hide()
         try:time.sleep(.3);return capture_screen()
-        finally:self._ctrl.tools_window.show()
+        finally:self._ctrl.app_window.show()
 
     @result
     def image_help(self,data,question):
@@ -155,7 +225,7 @@ class PracticalAPI:
 
     @result
     def choose_file(self):
-        picked=self._ctrl.tools_window.create_file_dialog(webview.OPEN_DIALOG)
+        picked=self._ctrl.app_window.create_file_dialog(webview.OPEN_DIALOG)
         if not picked:return None
         path=Path(picked[0]);self._file=None;self._rename=None
         if path.stat().st_size>10_000_000:raise ValueError('Choose a file under 10 MB.')

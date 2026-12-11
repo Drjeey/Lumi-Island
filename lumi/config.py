@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 # --- PATHS ---
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 FROZEN = getattr(sys, 'frozen', False)   # True in the installed (PyInstaller) build
 BASE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # where the code and ui/ are
 ENTRY_SCRIPT = BASE_DIR / 'island7.py'
@@ -51,13 +51,15 @@ DEFAULT_CONFIG = {
     "seasonal_skins": False,           # dress up for Halloween, Christmas and New Year, then go back to "skin"
     "sounds": False,                   # Lumi's sound effects (ui/lumi-sounds.js); off until you say yes
     "sound_volume": 60,                # 0-100
-    "sounds_offered": False,           # Lumi asks once whether it may make sounds
     "guides_seen": [],                 # guides you've finished (ui/lumi-guides.js)
-    "guides_offered": [],              # guides Lumi has offered on a feature's first use; each is offered once
     "celebrations": True,              # a short moment for focus milestones
     "weekly_summary": True,            # Lumi offers last week's focus recap once a week
     "last_summary_week": "",
     "last_greeting": "",               # date of the last daily greeting
+    "snacks": True,                    # a treat to give Lumi after a finished focus session
+    "snack": "",                       # the one waiting to be given: "", "strawberry" or "cake"
+    "checkin": True,                   # "How's today going?" once a day; the answer is never saved
+    "last_checkin": "",                # date it was last asked
     "milestones_shown": [],            # milestone keys already celebrated
     "hotkey": "Win+Alt+Space",         # Ctrl+Alt+Space is taken by the Claude desktop app on some PCs
     "gemini_api_key": "",              # only read once, to move an old key into Credential Manager
@@ -76,7 +78,6 @@ DEFAULT_CONFIG = {
     "tool_shortcuts": False,           # opt-in selection/dictation shortcuts; enabled from Lumi Tools with disclosure
     "claude_permissions": False,       # opt-in Claude Code PermissionRequest prompts on the island
     "ai_setup_offered": False,         # Lumi offers once to set up chatting
-    "play_offered": False,             # Lumi offers once to show how to play with it
     "pet_name": "Lumi",                # what you call your Lumi
     "personality": "playful",          # playful, calm or cheeky: how Lumi reacts and talks (bond.py, ui/lumi-bond.js)
     "bond_points": 0,                  # your friendship with Lumi; only ever grows (bond.py)
@@ -110,7 +111,7 @@ EDITABLE = {
     'lumi_color': str, 'skin': str, 'seasonal_skins': bool, 'sounds': bool, 'sound_volume': int, 'celebrations': bool, 'weekly_summary': bool, 'lumi_idle': str,
     'agent_watch': bool, 'island_priority': str,
     'pet_name': str, 'personality': str, 'accessory': str,
-    'react_to_pc': bool, 'outfits': bool, 'weather_city': str,
+    'react_to_pc': bool, 'outfits': bool, 'weather_city': str, 'snacks': bool, 'checkin': bool,
 }
 
 # Lumi's colour presets (soft, light tints so the dark eyes stay readable)
