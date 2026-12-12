@@ -14,6 +14,7 @@
         RAW_SAVE.appPaid = rounds;
         award((rounds - paid) * 5);
     };
+    window.wardEarn = 'Each focus round you finish earns 5 ★.';
     let tries = 0;
     (function enter() {
         if (typeof nkEnter === 'function' && typeof NK !== 'undefined' && NK.feet) {
