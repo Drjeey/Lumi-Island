@@ -302,25 +302,34 @@ function renderFriendship(f) {
     const percent = next ? Math.round(100 * (bond.points - bond.from) / (next.at - bond.from)) : 100;
     $('bond-level').textContent = `Level ${bond.level} · ${bond.name}`;
     const gift = next ? [accessories[next.accessory], moves[next.move] && `the “${moves[next.move]}” move`].filter(Boolean).join(' and ') : '';
-    $('bond-next').textContent = next ? `${next.at - bond.points} points to ${next.name}: unlocks ${gift}. Playing, chatting, focusing and starting your day together all count.`
+    const points = n => `${n} ${n === 1 ? 'point' : 'points'}`;
+    $('bond-next').textContent = next ? `${points(next.at - bond.points)} to ${next.name}: unlocks ${gift}. Playing, chatting, focusing and starting your day together all count.`
         : "You've unlocked everything. Thank you for being such good company.";
     $('bond-bar').querySelector('i').style.width = percent + '%';
     $('bond-bar').setAttribute('aria-valuenow', percent);
     if (document.activeElement !== $('pet_name')) $('pet_name').value = f.pet_name;
     $('personality').replaceChildren(...Object.entries(f.personalities).map(([id, label]) => new Option(label, id)));
     $('personality').value = f.personality;
-    const unlocksAt = (kind, id) => (levels.find(l => l[kind] === id) || {}).name;
+    // A locked choice says what it needs, so it never looks like a broken button
+    const needed = (kind, id) => Math.max(0, ((levels.find(l => l[kind] === id) || {}).at || 0) - bond.points);
     $('accessory').replaceChildren(new Option('Nothing', 'none'), ...Object.entries(accessories).map(([id, label]) => {
         const have = bond.accessories.includes(id);
-        const option = new Option(have ? label : `${label} (${unlocksAt('accessory', id)})`, id);
+        const option = new Option(have ? label : `🔒 ${label}: ${points(needed('accessory', id))} more`, id);
         option.disabled = !have;
         return option;
     }));
     $('accessory').value = f.accessory;
+    const locked = Object.keys(accessories).find(id => !bond.accessories.includes(id));
+    $('wear-help').textContent = locked
+        ? `🔒 Locked until you're closer. ${accessories[locked]} needs ${points(needed('accessory', locked))} more (you have ${bond.points}). Earn points by playing, chatting, focusing or starting your day with Lumi.`
+        : 'Pick something for Lumi to wear on the island';
+    $('moves-help').textContent = bond.moves.length < Object.keys(moves).length
+        ? '🔒 Locked moves unlock with the same friendship points. Press an unlocked one to see it.'
+        : 'Press one to see it';
     $('bond-moves').replaceChildren(...Object.entries(moves).map(([id, label]) => {
         const b = document.createElement('button'), have = bond.moves.includes(id);
         b.type = 'button'; b.className = 'chip'; b.disabled = !have;
-        b.textContent = have ? label : `${label} (${unlocksAt('move', id)})`;
+        b.textContent = have ? label : `🔒 ${label}: ${points(needed('move', id))} more`;
         b.addEventListener('click', () => api().preview(id));
         return b;
     }));
