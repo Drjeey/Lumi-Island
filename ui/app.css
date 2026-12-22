@@ -229,6 +229,30 @@ body.at-room main { padding: 14px 16px 40px; }
 .room-menu { background: none; border: 1px solid rgba(255,255,255,.3); border-radius: 18px; color: #E9E5FF; padding: 6px 14px; font: inherit; cursor: pointer; }
 .room-stage { flex: 1; min-height: 0; position: relative; background: #FFE3D2; display: flex; align-items: center; justify-content: center; color: #4A2F2A; }
 .room-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.room-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: #2A2550; }
+.room-tabs button { border: 0; border-radius: 20px; padding: 6px 16px; font: 600 13px var(--font); background: none; color: #E9E5FF; cursor: pointer; }
+.room-tabs button[aria-selected="true"] { background: #FFC857; color: #412402; }
+/* The Worlds grid lies over the room, which stays its full size underneath: one big world, the rest around it */
+.worlds { position: absolute; inset: 0; z-index: 2; overflow-y: auto; display: grid; gap: 10px; padding: 12px; background: #3B3566;
+    grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(112px, 1.25fr)) minmax(104px, 1fr); }
+.world { position: relative; overflow: hidden; border: 3px solid #fff; border-radius: 16px; padding: 0; background: #FFE3D2; cursor: pointer; font-family: var(--font); }
+.world:nth-child(1) { grid-column: 1 / span 3; grid-row: 1 / span 2; }
+.world:nth-child(2), .world:nth-child(3) { grid-column: span 2; }
+.world img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }
+.world:hover img, .world:focus-visible img { transform: scale(1.06); }
+.world:focus-visible { outline: 3px solid #FFC857; outline-offset: 1px; }
+.world-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 9px; text-align: left; color: #fff; background: linear-gradient(transparent, rgba(20, 12, 45, .92)); }
+.world-text b { display: block; font-size: 15px; line-height: 1.1; font-weight: 900; text-transform: uppercase; text-shadow: 0 2px 0 rgba(0,0,0,.55); }
+.world-text small { display: none; margin-top: 4px; font-size: 12px; font-weight: 600; color: #FFE9A8; }
+.world:nth-child(-n+3) small { display: block; }
+.world:nth-child(1) b { font-size: clamp(22px, 3.6vw, 44px); }
+.world-tag { position: absolute; top: 9px; left: 9px; z-index: 1; padding: 3px 8px; border-radius: 8px; transform: rotate(-3deg); font-size: 11px; font-weight: 800; text-transform: uppercase; background: #C8284A; color: #fff; }
+@media (max-width: 760px) {
+    .room-top { flex-wrap: wrap; }
+    .worlds { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 130px; }
+    .world:nth-child(1) { grid-column: 1 / -1; grid-row: span 2; }
+    .world:nth-child(2), .world:nth-child(3) { grid-column: auto; }
+}
 .room-dock { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 12px; background: #A8734F; }
 .room-dock button { border: 0; border-radius: 22px; padding: 10px 22px; font: 600 14px var(--font); background: #fff; color: #26215C; cursor: pointer; }
 .room-dock button.primary { background: #FFC857; color: #412402; }

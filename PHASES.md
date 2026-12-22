@@ -2831,3 +2831,23 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - Quick wins: room wallpaper and rug colours; a short turn-around when picking back items; keep shoes visible while bathing; let the room's look match the island skin.
 - Medium: seasonal themes; a study board showing this week's focus time; upcoming deadlines on a noticeboard; ambient sound (rain, fire) with its own switch.
 - Later: arranging furniture; collections unlocked by streak-free milestones; several rooms.
+
+## Worlds grid on Home (22 Dec 2026, not released)
+
+The user chose layout B of three mockups.
+
+**Changes**
+- Home has two tabs, "My room" and "Worlds". The grid: Dockside Cove large, Dragon World and Stilt Village medium, then Little Planet, Pond Planet, Music, Book and the Nook. Covers in `ui/art/worlds/`. Below 760 px it becomes two columns.
+- `ui/room/app-room.js`: `lumiWorld(id)` jumps between worlds; a world's Leave returns to the Nook (the home island is never shown); in-world "Worlds" buttons and "Fly home" rings use the app.
+- Wardrobe returns to the Nook first. Nook trays close when leaving it (found in testing).
+- `design/prototype/js/worlds.js`: removed `eval`, which the app's policy blocked, so the rest of the file (arrival tips) now runs.
+
+**Tested**
+- 49 Python and 6 Node tests pass.
+- Browser, 1040x740 and 600x700: every world entered, each Leave and Worlds button, a pick made before the room was ready, Wardrobe from a world. No room script errors apart from the expected blocked song list (offline).
+- A real pywebview window with stand-in data: all eight worlds opened from the grid, and the bottom buttons stay on screen.
+
+**Not done**
+- Playing inside each world (fishing, parcels, dragons, concert) not tried in the app. Installer not rebuilt, version still 1.3.2.
+- The room keeps drawing behind the grid (CPU not measured). Cove fishing still has its own timer, not the app's focus session.
+- The "support me" card from the island can still appear after two minutes on Home (from the code, not seen).
