@@ -47,9 +47,21 @@
 <div class="room">
 <div class="room-top">
 <div class="energy"><span id="energy-text">Today's energy</span><progress id="energy-bar" max="3" value="0" aria-labelledby="energy-text"></progress></div>
+<div class="room-tabs" role="tablist"><button type="button" role="tab" id="tab-room" aria-selected="true">My room</button><button type="button" role="tab" id="tab-worlds" aria-selected="false">Worlds</button></div>
 <button type="button" class="room-menu" id="room-menu" aria-expanded="false">Everything else</button>
 </div>
-<div class="room-stage" id="room-stage"><p id="room-wait">Opening Lumi's room…</p></div>
+<div class="room-stage" id="room-stage"><p id="room-wait">Opening Lumi's room…</p>
+<div class="worlds" id="worlds" role="tabpanel" aria-label="Worlds" hidden>
+<button type="button" class="world" data-world="cove"><img src="art/worlds/cove.jpg" alt=""><span class="world-tag">Focus</span><span class="world-text"><b>Dockside Cove</b><small>Catch a fish. Finish your work.</small></span></button>
+<button type="button" class="world" data-world="roost"><img src="art/worlds/roost.jpg" alt=""><span class="world-tag">Whoa</span><span class="world-text"><b>Dragon World</b><small>5 sleeping dragons. Wake one?</small></span></button>
+<button type="button" class="world" data-world="stilt"><img src="art/worlds/stilt.jpg" alt=""><span class="world-tag">Secrets</span><span class="world-text"><b>Stilt Village</b><small>5 houses, 5 things Lumi can do</small></span></button>
+<button type="button" class="world" data-world="planet"><img src="art/worlds/planet.jpg" alt=""><span class="world-tag">Explore</span><span class="world-text"><b>Little Planet</b><small>Can you walk all the way round?</small></span></button>
+<button type="button" class="world" data-world="pond"><img src="art/worlds/pond.jpg" alt=""><span class="world-tag">So cosy</span><span class="world-text"><b>Pond Planet</b><small>Fill the friendship meter</small></span></button>
+<button type="button" class="world" data-world="music"><img src="art/worlds/music.jpg" alt=""><span class="world-tag">Live</span><span class="world-text"><b>Music World</b><small>Throw Lumi a concert</small></span></button>
+<button type="button" class="world" data-world="books"><img src="art/worlds/books.jpg" alt=""><span class="world-tag">Story</span><span class="world-text"><b>Book World</b><small>Fall into a storybook</small></span></button>
+<button type="button" class="world" data-world="nook"><img src="art/worlds/nook.jpg" alt=""><span class="world-tag">Home</span><span class="world-text"><b>Lumi's Nook</b><small>Someone is waiting for you</small></span></button>
+</div>
+</div>
 <div class="room-dock">
 <button type="button" class="primary" id="room-focus">Focus 25 min</button>
 <button type="button" data-goto="text">Ask</button>

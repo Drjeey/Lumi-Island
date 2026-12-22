@@ -3,7 +3,7 @@
     const $ = id => document.getElementById(id);
     const GOAL = 3;  // focus rounds that fill today's energy
     const KEY = 'lumiIsland';  // the room's own save
-    let frame = null, timer = null, wait = null, ready = false, kept = '';
+    let frame = null, timer = null, wait = null, ready = false, kept = '', going = '';
 
     // The room keeps its progress in the browser's storage, which this window loses on closing: Python holds it
     async function keep() {
@@ -43,6 +43,21 @@
         keep();
     }
 
+    // "My room" shows the 3D worlds, "Worlds" shows the grid laid over them
+    function showGrid(on) {
+        $('worlds').hidden = !on;
+        $('tab-worlds').setAttribute('aria-selected', String(on));
+        $('tab-room').setAttribute('aria-selected', String(!on));
+        if (frame) frame.inert = on;  // keys and focus stay with the grid
+    }
+
+    // Before the room is ready the choice waits, and happens when it is
+    function visit(world) {
+        showGrid(false);
+        going = world;
+        if (ready && frame && frame.contentWindow.lumiWorld) { frame.contentWindow.lumiWorld(world); going = ''; }
+    }
+
     function enter(on) {
         document.body.classList.toggle('at-room', on);
         clearInterval(timer);
@@ -52,6 +67,8 @@
             if (frame) frame.remove();
             frame = null;
             ready = false;
+            going = '';
+            showGrid(false);
             return;
         }
         if (!window.pywebview || !window.pywebview.api || !window.pywebview.api.room_load) return;  // pywebviewready calls again
@@ -68,11 +85,15 @@
 
     addEventListener('message', e => {
         if (!frame || e.source !== frame.contentWindow || !e.data) return;
-        if (e.data.lumiRoom === 'ready') { clearTimeout(wait); ready = true; refresh(); }
+        if (e.data.lumiRoom === 'ready') { clearTimeout(wait); ready = true; refresh(); if (going) visit(going); }
+        if (e.data.lumiRoom === 'worlds') showGrid(true);
         if (e.data.lumiRoom === 'failed') failed(String(e.data.why || '').slice(0, 80));
     });
     $('room-focus').addEventListener('click', async () => { await window.pywebview.api.room_focus(); refresh(); });
-    $('room-wardrobe').addEventListener('click', () => { if (ready && frame && frame.contentWindow.lumiWardrobe) frame.contentWindow.lumiWardrobe(); });
+    $('tab-room').addEventListener('click', () => showGrid(false));
+    $('tab-worlds').addEventListener('click', () => showGrid(true));
+    $('worlds').addEventListener('click', e => { const card = e.target.closest('[data-world]'); if (card) visit(card.dataset.world); });
+    $('room-wardrobe').addEventListener('click', () => { visit('nook'); if (ready && frame && frame.contentWindow.lumiWardrobe) frame.contentWindow.lumiWardrobe(); });
     $('room-menu').addEventListener('click', () => $('room-menu').setAttribute('aria-expanded', document.body.classList.toggle('menu')));
     addEventListener('lumi-page', e => enter(e.detail === 'home'));
     addEventListener('pywebviewready', () => { if (!location.hash || location.hash === '#home') enter(true); });
