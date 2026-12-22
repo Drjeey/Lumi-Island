@@ -33,7 +33,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - Their code is MIT (reuse needs their notice), but write our own. Build features in Lumi's own design and wording.
 - The comparison used their README, releases, licence files and first page of open issues. Coucou was not run.
 
-## Battle Realm (22 Dec 2026, Claude Code, committed on `release-1.1.1`, not pushed)
+## Battle Realm (22 Dec 2026, Claude Code, committed and pushed to `release-1.1.1` (cf57ff9), not merged or released)
 
 - **What:** the user's Battle Realm brief. Phases 1-3 are built (six fighters, 3D skins and wardrobe, animated selection, move demos): `ui/battle/`, plan in `design/battle-realm.md`, details and testing in `PHASES.md`.
 - **Run it:** Worlds > Battle Realm, or the `lumi-battle` preview and open `/battle/index.html`. Tests: `node --test tests/battle.test.mjs`.
