@@ -2851,3 +2851,43 @@ The user chose layout B of three mockups.
 - Playing inside each world (fishing, parcels, dragons, concert) not tried in the app. Installer not rebuilt, version still 1.3.2.
 - The room keeps drawing behind the grid (CPU not measured). Cove fishing still has its own timer, not the app's focus session.
 - The "support me" card from the island can still appear after two minutes on Home (from the code, not seen).
+
+## Lumi Battle Realm, phases 1 and 2 (22 Dec 2026, not released)
+
+**Changes**
+- Plan and combat design: `design/battle-realm.md`.
+- New, separate world in `ui/battle/`, opened from a "Battle Realm" card under Worlds. The room is removed while it runs.
+- Ember Colosseum (Jolt physics: ledges, pillars, moving platform, breakable crates, jump pad, lava ring-out), Ember Lumi and Frost Lumi, light chain, charged heavy, air, ranged, signature, special, ultimate with close-up, block and perfect block, dodge, grab, ground recovery, lock-on, rival AI (easy, normal, hard), training, HUD with minimap, rebindable keys, gamepad mapping, sound and music (off by default), shake, flash, motion, contrast and graphics settings.
+- Settings and wins are kept in `battle.json`. `lumi/window.py` sets the `.js` type for module loading.
+- Added `jolt-physics` 1.1.2 (MIT, `ui/battle/vendor/`), downloaded with the user's approval.
+
+**Testing**
+- `node --test tests/battle.test.mjs`: 8 tests with real Jolt, including every special move of both fighters and two rivals playing to a knock out. 51 Python and 6 character tests pass.
+- Browser preview: fight, training, ultimate close-up, moving and jumping by keyboard events, pause, rebinding, narrow width, no console errors.
+- Real pywebview window with stand-in data: Worlds card, one 3D frame at a time, a match to a knock out, Leave, room and grid return, settings saved. About 49 fps on Intel Iris Xe after automatic quality dropped two steps (885x571): the 60 fps target is not met there.
+
+**Not done**
+- Not played by a person: feel and balance are untuned. Sound not listened to. Gamepad, installer build and other PCs untried.
+- Phase 3 onwards: animated selection and signature reactions, wardrobe and 3D skins, four more fighters, Effekseer, open world, NPCs, power-ups, bosses, progression.
+
+## Lumi Battle Realm, phase 3 (22 Dec 2026, not released)
+
+**Changes**
+- Four new fighters: Volt (blink through, chain zaps, overdrive; electricity is stronger on ice), Nova (gravity pull, three falling stars, supernova), Verdant (vine snare, healing shield, grove) and Shadow (blink behind, rift, eclipse).
+- Looks: all 19 island skins rebuilt in 3D (`js/skins.js`), and "My Lumi" now wears your Nook colour, accessory and wardrobe. Wardrobe shapes are generated from the room's files by `design/make_battle_wardrobe.py`; run it after changing the wardrobe.
+- Selection: six animated cards, drag to turn and zoom, a signature reaction per fighter, stats compared with the chosen rival, rival and look pickers, and move demos that run the real combat rules against a practice partner.
+- Each fighter has its own stance, entrance, victory pose and ultimate camera shots. Entrances and close-ups can be skipped, and are off with "Ultimate cutscenes" off or reduced motion.
+- Effects for the new elements (lightning arcs, falling stars, leaves and trees, void sparks) and a sound per element. Built in code: the user chose this over Effekseer, so nothing new was downloaded.
+- Balance: health 100 to 140, and a per-fighter `power` number tuned from rival-v-rival matches.
+- Fixed: every new match leaked physics memory and would eventually have run out.
+
+**Testing**
+- `node --test tests/battle.test.mjs tests/character.test.js`: 17 pass. They cover every ranged, signature, special and ultimate move, the new tricks, every pairing of fighters, and memory over 200 restarts. 53 Python tests pass.
+- Browser preview: all skins and wardrobe items rendered side by side, stances, reactions and victory poses, the six ultimates through the demos, an entrance, a fight to victory, 375 px width.
+- Real pywebview window with stand-in data: demo, entrance, match, Leave, settings saved. About 56 fps at 1042x672 on Intel Iris Xe (match partly over during the measurement): 60 fps not confirmed.
+
+**Not done**
+- Not played by a person. Balance comes from computer rivals only, which says little about how fighters feel; they win between about 40% and 60% over many matches.
+- Sound not listened to. Gamepad, installer build and other PCs untried.
+- No photo mode, no accessory preview separate from the Nook (change it there), no Effekseer.
+- Phase 4 onwards: open region, NPCs, power-ups, bosses, progression.

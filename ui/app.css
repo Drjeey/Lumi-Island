@@ -234,7 +234,7 @@ body.at-room main { padding: 14px 16px 40px; }
 .room-tabs button[aria-selected="true"] { background: #FFC857; color: #412402; }
 /* The Worlds grid lies over the room, which stays its full size underneath: one big world, the rest around it */
 .worlds { position: absolute; inset: 0; z-index: 2; overflow-y: auto; display: grid; gap: 10px; padding: 12px; background: #3B3566;
-    grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(112px, 1.25fr)) minmax(104px, 1fr); }
+    grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(96px, 1.25fr)) minmax(90px, 1fr) minmax(62px, .6fr); }
 .world { position: relative; overflow: hidden; border: 3px solid #fff; border-radius: 16px; padding: 0; background: #FFE3D2; cursor: pointer; font-family: var(--font); }
 .world:nth-child(1) { grid-column: 1 / span 3; grid-row: 1 / span 2; }
 .world:nth-child(2), .world:nth-child(3) { grid-column: span 2; }
@@ -246,6 +246,14 @@ body.at-room main { padding: 14px 16px 40px; }
 .world-text small { display: none; margin-top: 4px; font-size: 12px; font-weight: 600; color: #FFE9A8; }
 .world:nth-child(-n+3) small { display: block; }
 .world:nth-child(1) b { font-size: clamp(22px, 3.6vw, 44px); }
+/* The Battle Realm is its own place: a gateway across the bottom */
+.world.battle { grid-column: 1 / -1; background: radial-gradient(circle at 74% 55%, #FFD36A 0 5%, #FF6A2B 13%, transparent 34%), radial-gradient(circle at 92% 40%, #9FE4FF 0 3%, #3D7FE0 9%, transparent 24%), linear-gradient(110deg, #241A4A, #6B3566 55%, #C8503C); }
+.world.battle:hover, .world.battle:focus-visible { filter: brightness(1.15); }
+.world.battle small { display: block; }
+.world.battle .world-text { padding: 6px 12px 7px; }
+.world.battle .world-tag { left: auto; right: 9px; }
+.world.battle b { font-size: clamp(18px, 2.6vw, 30px); }
+body.at-battle .room-top, body.at-battle .room-dock { display: none; }
 .world-tag { position: absolute; top: 9px; left: 9px; z-index: 1; padding: 3px 8px; border-radius: 8px; transform: rotate(-3deg); font-size: 11px; font-weight: 800; text-transform: uppercase; background: #C8284A; color: #fff; }
 @media (max-width: 760px) {
     .room-top { flex-wrap: wrap; }

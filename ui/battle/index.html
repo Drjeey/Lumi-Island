@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumi Battle Realm</title>
+<link rel="stylesheet" href="battle.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Battle arena"></canvas>
+
+<div id="hud" hidden>
+    <div class="side" id="side0"></div>
+    <div class="side right" id="side1"></div>
+    <button type="button" id="pauseBtn" class="chip" aria-label="Pause">II</button>
+    <div id="combo" hidden><b></b><span></span></div>
+    <div id="banner" aria-live="polite"></div>
+    <div id="marker" hidden></div>
+    <div id="bars"></div>
+    <canvas id="map" width="112" height="112" aria-label="Arena map"></canvas>
+    <p id="goal"></p>
+    <div id="abilities"></div>
+</div>
+
+<section id="pick" class="screen">
+    <header><p class="kicker">Lumi World</p><h1>Battle Realm</h1><p id="where">Ember Colosseum</p></header>
+    <div class="row view" aria-label="Preview"><button type="button" id="turnLeft" aria-label="Turn left">⟲</button><button type="button" id="turnRight" aria-label="Turn right">⟳</button><button type="button" id="zoomIn" aria-label="Zoom in">＋</button><button type="button" id="zoomOut" aria-label="Zoom out">−</button></div>
+    <div id="cards" role="radiogroup" aria-label="Choose your fighter"></div>
+    <div id="info"></div>
+    <div class="row">
+        <label>Look <select id="look"></select></label>
+        <label>Rival <select id="rival"></select></label>
+        <label>Difficulty <select id="difficulty"></select></label>
+    </div>
+    <div class="row">
+        <button type="button" class="primary" id="fight">Fight</button>
+        <button type="button" id="random">Random fighter</button>
+        <button type="button" id="train">Training</button>
+        <button type="button" data-open="settings">Settings</button>
+        <button type="button" id="leave">Leave</button>
+    </div>
+    <p id="loading">Loading physics…</p>
+</section>
+
+<div id="demo" hidden><span id="demoName" aria-live="polite"></span><button type="button" id="demoStop">Back to fighters</button></div>
+
+<section id="pause" class="screen panel" hidden>
+    <h2>Paused</h2>
+    <div id="moves"></div>
+    <div class="row"><button type="button" class="primary" id="resume">Resume</button><button type="button" data-open="settings">Settings</button><button type="button" data-act="restart">Restart</button><button type="button" data-act="quit">Change fighter</button></div>
+</section>
+
+<section id="settings" class="screen panel" hidden role="dialog" aria-label="Settings">
+    <h2>Settings</h2>
+    <div id="options"></div>
+    <h3>Keys <small>click one, then press the new key or mouse button</small></h3>
+    <div id="keys"></div>
+    <div class="row"><button type="button" class="primary" id="closeSettings">Done</button><button type="button" id="resetKeys">Reset keys</button></div>
+</section>
+
+<section id="over" class="screen panel" hidden>
+    <h2 id="result"></h2>
+    <p id="resultNote"></p>
+    <div class="row"><button type="button" class="primary" data-act="restart">Fight again</button><button type="button" data-act="quit">Change fighter</button></div>
+</section>
+
+<script src="../room/js/vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

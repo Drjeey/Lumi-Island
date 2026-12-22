@@ -1,0 +1,517 @@
+// The Battle Realm: menus, settings and the game loop around the fixed-step match (sim.js).
+import { FIGHTERS, DIFFICULTY, ACTIONS, TICK } from './data.js';
+import { createPhysics, loadJolt } from './physics.js';
+import { createMatch, emptyInput } from './sim.js';
+import { createRival } from './ai.js';
+import { buildLumi } from './lumi-model.js';
+import { SKINS, resolveLook } from './skins.js';
+import { buildArena } from './arena.js';
+import { createFx } from './fx.js';
+import { createDirector } from './camera.js';
+import { createInput, defaultKeys, keyName } from './input.js';
+import { createHud } from './hud.js';
+import { createAudio } from './audio.js';
+
+const THREE = window.THREE;
+const $ = id => document.getElementById(id);
+const SAVE = 'lumiBattle';
+
+// --- settings, kept between visits ----------------------------------------------------------------------------
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const defaults = { sound: false, music: true, volume: 0.7, shake: 1, flash: 1, particles: 1, reducedMotion: calm, cinematics: true, contrast: false, quality: 'auto', difficulty: 'normal', look: 'own', rival: 'random', fighter: 'ember', wins: 0, keys: defaultKeys() };
+function load() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (e) {}
+    const out = { ...defaults };
+    for (const k of Object.keys(defaults)) if (typeof saved[k] === typeof defaults[k]) out[k] = saved[k];
+    out.keys = defaultKeys();
+    for (const [id] of ACTIONS) { const c = saved.keys && saved.keys[id]; if (Array.isArray(c) && c.length && c.every(x => typeof x === 'string')) out.keys[id] = c.slice(0, 2); }
+    if (!FIGHTERS[out.fighter]) out.fighter = 'ember';
+    if (!DIFFICULTY[out.difficulty]) out.difficulty = 'normal';
+    if (saved.ownLook === true && !saved.look) out.look = 'mine';
+    if (!['own', 'mine'].includes(out.look) && !SKINS.some(s => s.id === out.look)) out.look = 'own';
+    if (out.rival !== 'random' && !FIGHTERS[out.rival]) out.rival = 'random';
+    return out;
+}
+const settings = load();
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(settings)); } catch (e) {} };
+
+// --- scene ----------------------------------------------------------------------------------------------------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 260);
+const arena = buildArena(scene);
+const fx = createFx(scene, settings);
+const director = createDirector(camera, settings);
+const input = createInput(canvas, settings);
+const hud = createHud(settings);
+const audio = createAudio(settings);
+
+// Low to ultra: sharpness, shadows and how many particles
+// Auto starts at medium and steps down while frames are slow
+const AUTO = [{ ratio: 1.25, shadow: 1024, particles: 1 }, { ratio: 1, shadow: 1024, particles: 0.8 }, { ratio: 0.85, shadow: 0, particles: 0.6 }, { ratio: 0.65, shadow: 0, particles: 0.35 }];
+let step = 1, slow = 0, frames = 0;
+const QUALITY = { auto: null, low: { ratio: 0.75, shadow: 0, particles: 0.35 }, medium: { ratio: 1, shadow: 1024, particles: 0.65 }, high: { ratio: 1.5, shadow: 1024, particles: 1 }, ultra: { ratio: 2, shadow: 2048, particles: 1.4 } };
+function applyQuality() {
+    const q = QUALITY[settings.quality] || AUTO[step];
+    renderer.setPixelRatio(Math.min(devicePixelRatio * Math.min(1, q.ratio), q.ratio));
+    settings.particles = q.particles;
+    renderer.shadowMap.enabled = !!q.shadow;
+    arena.sun.castShadow = !!q.shadow;
+    if (q.shadow && arena.sun.shadow.mapSize.x !== q.shadow) { arena.sun.shadow.mapSize.set(q.shadow, q.shadow); if (arena.sun.shadow.map) { arena.sun.shadow.map.dispose(); arena.sun.shadow.map = null; } }
+    scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
+    document.body.classList.toggle('contrast', settings.contrast);
+    resize();
+}
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Judged over two seconds of fighting; a long gap is a hidden or covered window, not a slow one
+function adapt(dt) {
+    if (settings.quality !== 'auto' || step >= AUTO.length - 1 || dt > 0.09) return;
+    frames++; slow += dt;
+    if (slow < 2) return;
+    if (slow / frames > 0.022) { step++; applyQuality(); }
+    slow = 0; frames = 0;
+}
+function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / Math.max(1, innerHeight);
+    camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+// --- the match ------------------------------------------------------------------------------------------------
+let mode = 'menu', match = null, physics = null, rival = null, models = [], locked = true;
+let acc = 0, last = performance.now(), time = 0, overAt = 0, hurtFlash = [0, 0], previous = [], starting = false;
+const idle = emptyInput();
+
+function clearModels() { models.forEach(m => scene.remove(m.root)); models = []; }
+function addModel(def, look) { const m = buildLumi(def, look); scene.add(m.root); models.push(m); return m; }
+const viewOf = (f, extra) => ({ shield: f.shield, boost: f.boost, holdKind: f.holdKind, state: f.state, t: f.t, move: f.move, moveKey: f.moveKey, chain: f.chain, charged: f.charged, face: f.face, vel: f.vel, grounded: f.body.grounded, guard: f.guard, hurtFlash: 0, won: false, ...extra });
+
+// The rival picked on the selection screen, or anyone else
+function rivalId() {
+    const others = Object.keys(FIGHTERS).filter(id => id !== settings.fighter);
+    return settings.rival !== 'random' && settings.rival !== settings.fighter ? settings.rival : others[Math.floor(Math.random() * others.length)];
+}
+
+async function startMatch(difficulty, again) {
+    if (starting) return;
+    starting = true;
+    try {
+        const next = await createPhysics();
+        if (physics) physics.destroy();
+        physics = next;
+        const mine = settings.fighter, theirs = again && match ? match.fighters[1].def.id : rivalId();
+        match = createMatch(physics, [mine, theirs]);
+        rival = createRival(difficulty, Math.random);
+        clearModels();
+        const look = resolveLook(settings.look);
+        addModel(match.fighters[0].def, look);
+        addModel(match.fighters[1].def, null);
+        match.fighters.forEach((f, i) => models[i].snap(f.face));
+        previous = match.fighters.map(f => ({ ...f.pos }));
+        director.reset();
+        input.clear();
+        locked = true; acc = 0; overAt = 0;
+        const training = difficulty === 'training';
+        hud.start(match, [look ? look.color : match.fighters[0].def.color, match.fighters[1].def.color],
+            training ? 'Training: the rival will not attack. Press Esc for the move list.' : 'Empty the rival’s health. Mind the edge: below is lava.');
+        match.training = training;
+        show(null);
+        // Each fighter gets an entrance, unless cutscenes are off
+        if (settings.cinematics && !settings.reducedMotion && !again) { mode = 'intro'; introT = 0; introShown = -1; }
+        else fightNow();
+        canvas.focus();
+    } finally { starting = false; }
+}
+
+function fightNow() {
+    mode = 'fight';
+    input.clear();
+    models.forEach(m => { m.root.position.y = 0; });
+    hud.banner(match.training ? 'Training' : 'Ready… fight!', 1.4);
+}
+const INTRO = 1.6;  // seconds each
+let introT = 0, introShown = -1;
+function intro(dt) {
+    introT += dt;
+    const who = Math.min(1, Math.floor(introT / INTRO)), f = match.fighters[who], t = (introT - who * INTRO) / INTRO;
+    if (who !== introShown) { introShown = who; hud.banner(f.def.name, INTRO * 0.9); audio.on({ type: 'blink', element: f.def.element }, match); }
+    match.fighters.forEach((g, i) => {
+        const drop = i === who ? Math.max(0, 1 - t / 0.25) : i > who ? 9 : 0;
+        models[i].root.position.set(g.pos.x, g.pos.y + drop * drop * 4, g.pos.z);
+        models[i].root.visible = i <= who;
+        models[i].animate(viewOf(g, { state: 'free', grounded: drop === 0, react: i === who && t > 0.25 ? { kind: g.def.react, t: (t - 0.25) / 0.75 } : null }), dt, time);
+    });
+    const a = f.face + 0.5 - t * 0.5, d = (8 - t * 1.6) * Math.max(1, 1.1 / camera.aspect);
+    camera.position.set(f.pos.x + Math.sin(a) * d, f.pos.y + 2.2, f.pos.z + Math.cos(a) * d);
+    camera.lookAt(f.pos.x, f.pos.y + 0.9, f.pos.z);
+    if (t > 0.25) fx.flourish(f.def.react, f.pos, (t - 0.25) / 0.75);
+    if (introT >= INTRO * 2) fightNow();
+}
+function skipIntro() {
+    if (mode !== 'intro') return;
+    models.forEach((m, i) => { m.root.visible = true; m.root.position.copy(match.fighters[i].pos); });
+    fightNow();
+}
+
+// --- move demos: the real combat rules against a practice partner ----------------------------------------------
+let demo = null;
+function placeFighter(f, x, face) { f.body.place(x, 0.05, 0); f.pos = f.body.pos; f.face = face; }
+async function startDemo(key) {
+    if (starting || mode !== 'menu' && mode !== 'demo') return;
+    starting = true;
+    try {
+        const next = await createPhysics();
+        if (physics) physics.destroy();
+        physics = next;
+        const mine = settings.fighter, move = FIGHTERS[mine].moves[key];
+        match = createMatch(physics, [mine, rivalId()]);
+        const gap = move.kind === 'bloom' || move.ai[1] <= 6 ? 1.7 : 5;
+        const [p, q] = match.fighters;
+        placeFighter(p, -gap / 2, Math.PI / 2);
+        placeFighter(q, gap / 2, -Math.PI / 2);
+        p.ult = 100;
+        clearModels();
+        addModel(p.def, resolveLook(settings.look));
+        addModel(q.def, null);
+        match.fighters.forEach((f, i) => models[i].snap(f.face));
+        previous = match.fighters.map(f => ({ ...f.pos }));
+        director.reset();
+        demo = { key, t: 0, idle: 0 };
+        acc = 0; mode = 'demo';
+        $('pick').hidden = true; $('demo').hidden = false;
+        $('demoName').textContent = `${move.name}: ${DEMO_SAYS[move.kind] || 'watch the move'}`;
+        $('demoStop').focus();
+    } finally { starting = false; }
+}
+const DEMO_SAYS = { shot: 'hits from range', dash: 'charges through', blink: 'jumps across the gap', trap: 'lands where the rival stands', spin: 'strikes all around, several times', burst: 'blasts everything near', wave: 'sweeps a wide circle', bloom: 'soaks hits and heals', zone: 'thorns for them, healing for you', overdrive: 'speeds everything up for a while' };
+function demoInputs() {
+    const a = emptyInput(), b = emptyInput(), t = demo.t, move = match.fighters[0].def.moves[demo.key];
+    if (t === 30) a[demo.key] = true;
+    if (move.kind === 'bloom' && t > 70 && t < 130 && t % 30 < 3) b.light = true;
+    if (move.kind === 'overdrive' && t > 100 && t < 260) a.light = t % 9 < 2;
+    return [a, b];
+}
+function endDemo() {
+    if (mode !== 'demo') return;
+    demo = null; match = null;
+    mode = 'menu';
+    $('demo').hidden = true;
+    preview();
+    show('pick');
+}
+
+function handle(events) {
+    for (const e of events) {
+        fx.on(e, match);
+        audio.on(e, match);
+        if (e.type === 'hit') {
+            hurtFlash[e.who] = 0.09;
+            director.kick(e.big ? 0.32 : 0.09);
+            if (e.by === 0 && e.combo > 1) hud.combo(e.combo, match.fighters[1].comboDamage);
+        }
+        if (e.type === 'parry') hud.banner('Perfect block', 0.8);
+        if (e.type === 'guardbreak') hud.banner('Guard break', 0.8);
+        if (e.type === 'ringout') { hud.banner('Splash!', 0.9); director.kick(0.3); }
+        if (e.type === 'cast' && e.key === 'ultimate') { director.hero(match.fighters[e.who]); hud.banner(e.name, 1.2); }
+        if (e.type === 'release' && (e.kind === 'burst' || e.kind === 'wave')) director.kick(0.45);
+        if (e.type === 'denied' && e.who === 0) hud.banner(e.why === 'energy' ? 'Not enough energy' : e.why === 'ultimate' ? 'Ultimate not charged' : 'Still cooling down', 0.6);
+        if (e.type === 'ko') { overAt = time + 2.6; hud.banner('Knock out!', 2); }
+    }
+}
+
+function show(id) { for (const s of ['pick', 'pause', 'settings', 'over']) $(s).hidden = s !== id; $('demo').hidden = true; }
+function pause() {
+    if (mode !== 'fight') return;
+    mode = 'pause';
+    const me = match.fighters[0].def;
+    $('moves').textContent = '';
+    for (const [id, label] of ACTIONS) {
+        const row = document.createElement('div'), key = document.createElement('kbd'), name = document.createElement('span');
+        name.textContent = me.moves[id] && me.moves[id].name ? `${label}: ${me.moves[id].name}` : label;
+        key.textContent = settings.keys[id].map(keyName).join(' / ');
+        row.append(name, key);
+        $('moves').append(row);
+    }
+    audio.stop();
+    show('pause');
+    $('resume').focus();
+}
+function resume() { show(null); mode = 'fight'; input.clear(); canvas.focus(); }
+function finish() {
+    mode = 'over';
+    const won = match.winner === 0;
+    if (won) { settings.wins++; save(); audio.on({ type: 'victory' }, match); }
+    $('result').textContent = won ? 'Victory!' : 'Dizzy… this time';
+    $('resultNote').textContent = won ? `${match.fighters[0].def.name} wins. Battles won: ${settings.wins}.` : 'Nobody is hurt. Lumi shakes it off and wants another go.';
+    show('over');
+    $('over').querySelector('button').focus();
+}
+function toMenu() {
+    mode = 'menu';
+    hud.hide();
+    audio.stop();
+    match = null;
+    if (physics) { physics.destroy(); physics = null; }
+    preview();
+    show('pick');
+}
+
+// --- choosing a fighter ---------------------------------------------------------------------------------------
+let previewT = 0, spin = 0, spinV = 0, zoom = 1, dragging = null;
+const still = { x: 0, y: 0, z: 0 };
+function preview() {
+    clearModels();
+    fx.clear();
+    addModel(FIGHTERS[settings.fighter], resolveLook(settings.look)).snap(0);
+    previewT = 0; spin = 0; spinV = 0;
+}
+// The chosen fighter performs when picked, then again every so often
+function showOff(dt) {
+    previewT += dt;
+    const f = FIGHTERS[settings.fighter], m = models[0];
+    if (!m) return;
+    if (!dragging) { spin += spinV; spinV *= Math.pow(0.02, dt); }
+    const phase = (previewT + 6.6) % 7;  // the first one starts 0.4 s after picking
+    const react = !settings.reducedMotion && phase < 2.3 ? { kind: f.react, t: phase / 2.3 } : null;
+    m.root.position.set(0, 0, 0);
+    m.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: spin + Math.sin(time * 0.4) * 0.2, vel: still, grounded: true, guard: 100, hurtFlash: 0, won: false, react }, dt, time);
+    if (react) fx.flourish(react.kind, still, react.t);
+    // Fit the fighter into the space the menu leaves free, between the title and the cards
+    const top = $('where').getBoundingClientRect().bottom, bottom = $('cards').getBoundingClientRect().top;
+    const free = Math.max(90, bottom - top), middle = bottom - free / 2;
+    const d = Math.max(7, 2.9 * innerHeight / (0.65 * free), 9 / camera.aspect) * zoom;
+    camera.position.lerp(menuEye.set(0, 1 + d * 0.14, d), 1 - Math.pow(0.001, dt));
+    camera.lookAt(0, 1, 0);
+    camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight / 2 - Math.max(top + 45, middle), innerWidth, innerHeight);
+}
+const menuEye = new THREE.Vector3();
+function compare() {
+    const f = FIGHTERS[settings.fighter], other = settings.rival !== settings.fighter && FIGHTERS[settings.rival], stats = document.createElement('dl');
+    for (const [name, value] of Object.entries(f.stats)) {
+        const box = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = name;
+        for (const [n, cls, who] of [[value, 'me', f.name], ...(other ? [[other.stats[name], 'them', other.name]] : [])]) {
+            const bar = document.createElement('i');
+            bar.className = cls;
+            bar.style.width = `${n * 20}%`;
+            bar.setAttribute('role', 'img');
+            bar.setAttribute('aria-label', `${who}: ${name} ${n} of 5`);
+            dd.append(bar);
+        }
+        box.append(dt, dd); stats.append(box);
+    }
+    return stats;
+}
+function describe() {
+    const f = FIGHTERS[settings.fighter], info = $('info');
+    info.textContent = '';
+    const story = document.createElement('p');
+    story.textContent = `${f.story} ${f.strength}. ${f.weakness}.`;
+    const moves = document.createElement('div');
+    moves.className = 'row demos';
+    moves.append('Watch:');
+    for (const key of ['signature', 'special', 'ultimate']) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = f.moves[key].name;
+        b.disabled = !physicsReady;
+        b.addEventListener('click', () => startDemo(key));
+        moves.append(b);
+    }
+    info.append(story, moves, compare());
+}
+function choose(id) {
+    settings.fighter = id;
+    save();
+    for (const card of $('cards').children) card.setAttribute('aria-checked', String(card.dataset.id === id));
+    describe();
+    if (match === null) preview();
+}
+let physicsReady = false;
+for (const f of Object.values(FIGHTERS)) {
+    const card = document.createElement('button');
+    card.type = 'button'; card.className = 'card'; card.dataset.id = f.id;
+    card.setAttribute('role', 'radio');
+    card.style.setProperty('--tone', '#' + new THREE.Color(f.accent).multiplyScalar(0.72).getHexString());
+    card.style.setProperty('--face', '#' + new THREE.Color(f.color).getHexString());
+    const face = document.createElement('span'), name = document.createElement('b'), title = document.createElement('small');
+    face.className = 'face'; name.textContent = f.name; title.textContent = f.title;
+    card.append(face, name, title);
+    card.addEventListener('click', () => choose(f.id));
+    $('cards').append(card);
+}
+for (const [id, d] of Object.entries(DIFFICULTY)) if (id !== 'training') $('difficulty').add(new Option(d.name, id));
+$('difficulty').value = settings.difficulty === 'training' ? 'normal' : settings.difficulty;
+$('difficulty').addEventListener('change', e => { settings.difficulty = e.target.value; save(); });
+$('rival').add(new Option('Surprise me', 'random'));
+for (const f of Object.values(FIGHTERS)) $('rival').add(new Option(f.name, f.id));
+$('rival').value = settings.rival;
+$('rival').addEventListener('change', e => { settings.rival = e.target.value; save(); describe(); });
+$('look').add(new Option('Fighter’s own', 'own'));
+$('look').add(new Option('My Lumi from the Nook', 'mine'));
+for (const s of SKINS) $('look').add(new Option(s.name, s.id));
+$('look').value = settings.look;
+$('look').addEventListener('change', e => { settings.look = e.target.value; save(); preview(); });
+
+// Drag to turn the fighter round, scroll or pinch buttons to come closer
+canvas.addEventListener('pointerdown', e => { if (mode === 'menu') { dragging = e.clientX; spinV = 0; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', e => { if (dragging === null) return; spinV = (e.clientX - dragging) * 0.012; spin += spinV; dragging = e.clientX; });
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { dragging = null; });
+const zoomBy = step => { zoom = Math.min(1.25, Math.max(0.6, zoom + step)); };
+$('pick').addEventListener('wheel', e => { if (!e.target.closest('#info, #cards, select')) zoomBy(Math.sign(e.deltaY) * 0.08); }, { passive: true });
+canvas.addEventListener('wheel', e => { if (mode === 'menu') zoomBy(Math.sign(e.deltaY) * 0.08); }, { passive: true });
+$('turnLeft').addEventListener('click', () => { spin -= 0.6; });
+$('turnRight').addEventListener('click', () => { spin += 0.6; });
+$('zoomIn').addEventListener('click', () => zoomBy(-0.15));
+$('zoomOut').addEventListener('click', () => zoomBy(0.15));
+$('demoStop').addEventListener('click', endDemo);
+
+// --- settings panel -------------------------------------------------------------------------------------------
+const OPTIONS = [['sound', 'Sound', 'check'], ['music', 'Battle music', 'check'], ['volume', 'Volume', 'range'], ['shake', 'Camera shake', 'range'], ['flash', 'Flash brightness', 'range'],
+    ['reducedMotion', 'Reduce motion', 'check'], ['cinematics', 'Ultimate cutscenes', 'check'], ['contrast', 'High contrast interface', 'check'], ['quality', 'Graphics', 'select']];
+function drawSettings() {
+    $('options').textContent = '';
+    for (const [key, label, type] of OPTIONS) {
+        const row = document.createElement('label'), name = document.createElement('span');
+        name.textContent = label;
+        let box;
+        if (type === 'select') { box = document.createElement('select'); for (const q of Object.keys(QUALITY)) box.add(new Option(q[0].toUpperCase() + q.slice(1), q)); box.value = settings[key]; }
+        else { box = document.createElement('input'); box.type = type === 'check' ? 'checkbox' : 'range'; if (type === 'check') box.checked = settings[key]; else { box.min = 0; box.max = 1; box.step = 0.1; box.value = settings[key]; } }
+        box.addEventListener('change', () => { settings[key] = type === 'check' ? box.checked : type === 'range' ? Number(box.value) : box.value; save(); applyQuality(); });
+        row.append(name, box);
+        $('options').append(row);
+    }
+    $('keys').textContent = '';
+    for (const [id, label] of ACTIONS) {
+        const row = document.createElement('div'), name = document.createElement('span'), button = document.createElement('button');
+        name.textContent = label;
+        button.type = 'button';
+        button.textContent = settings.keys[id].map(keyName).join(' / ');
+        button.addEventListener('click', e => {
+            e.stopPropagation();
+            button.textContent = 'Press a key…';
+            input.listen(code => {
+                if (code !== 'Escape') {
+                    for (const [other] of ACTIONS) settings.keys[other] = settings.keys[other].map(c => (c === code && other !== id ? settings.keys[id][0] : c));  // swap, never double up
+                    settings.keys[id] = [code];
+                    save();
+                }
+                drawSettings();
+            });
+        });
+        row.append(name, button);
+        $('keys').append(row);
+    }
+}
+addEventListener('pointerdown', e => { if (!$('settings').hidden && e.target.closest('#keys') === null) input.listen(null); }, true);
+let settingsFrom = 'pick';
+document.querySelectorAll('[data-open="settings"]').forEach(b => b.addEventListener('click', () => { settingsFrom = mode === 'pause' ? 'pause' : 'pick'; drawSettings(); show('settings'); $('closeSettings').focus(); }));
+$('closeSettings').addEventListener('click', () => { input.listen(null); show(settingsFrom); if (match && settingsFrom === 'pause') { match.fighters[0].prev = {}; } });
+$('resetKeys').addEventListener('click', () => { settings.keys = defaultKeys(); save(); drawSettings(); });
+
+// --- buttons --------------------------------------------------------------------------------------------------
+$('fight').addEventListener('click', () => startMatch(settings.difficulty));
+canvas.addEventListener('pointerdown', skipIntro);
+$('train').addEventListener('click', () => startMatch('training'));
+$('random').addEventListener('click', () => { const ids = Object.keys(FIGHTERS); choose(ids[Math.floor(Math.random() * ids.length)]); });
+$('resume').addEventListener('click', resume);
+$('pauseBtn').addEventListener('click', pause);
+document.querySelectorAll('[data-act="restart"]').forEach(b => b.addEventListener('click', () => startMatch(match.training ? 'training' : settings.difficulty, true)));
+document.querySelectorAll('[data-act="quit"]').forEach(b => b.addEventListener('click', toMenu));
+$('leave').addEventListener('click', () => parent.postMessage({ lumiBattle: 'leave' }, location.origin));
+canvas.addEventListener('pointerdown', () => director.skip());
+addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { if (mode === 'intro') { e.preventDefault(); skipIntro(); return; } if (director.cinematic && e.code !== 'Escape') director.skip(); }
+    if (mode === 'demo') { if (e.code === 'Escape') endDemo(); return; }
+    if (e.code === 'Escape') { if (!$('settings').hidden) $('closeSettings').click(); else if (mode === 'pause') resume(); else if (mode === 'fight' && e.target !== canvas) pause(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', () => pause());
+
+// --- the loop -------------------------------------------------------------------------------------------------
+function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (document.hidden) return;
+    if (mode === 'pause') return;  // nothing moves, nothing is redrawn
+    time += dt;
+    if (mode === 'fight') adapt(dt);
+
+    if (match && camera.view) camera.clearViewOffset();
+    if (mode === 'intro') {
+        intro(dt);
+        hud.update(dt, match, camera, locked);
+        arena.update(time, physics.mover(), physics.crates.map(physics.crateState));
+        fx.update(dt, match, time);
+    } else if (match) {
+        if (mode === 'demo' && !director.cinematic) demo.t++;
+        const read = input.read(director.yaw);
+        if (read.pause && mode === 'fight') { pause(); return; }
+        if (read.lock) { locked = !locked; match.fighters[0].locked = locked; hud.banner(locked ? 'Locked on' : 'Free aim', 0.7); }
+        director.rotate && read.turn && director.rotate(read.turn);
+        // An ultimate's close-up holds the match for a moment
+        if (!director.cinematic) {
+            acc += dt;
+            while (acc >= TICK) {
+                previous = match.fighters.map(f => ({ ...f.pos }));
+                if (mode === 'demo') for (const e of match.step(demoInputs())) { fx.on(e, match); audio.on(e, match); if (e.type === 'cast' && e.key === 'ultimate') director.hero(match.fighters[0]); if (e.type === 'hit') { hurtFlash[e.who] = 0.09; director.kick(e.big ? 0.3 : 0.08); } }
+                else handle(match.step([mode === 'fight' ? read.buttons : idle, rival(match, 1)]));
+                acc -= TICK;
+                if (director.cinematic) { acc = 0; break; }
+            }
+            if (match.training) { const d = match.fighters[1]; if (d.state === 'free' && d.hp < 100) d.hp = Math.min(100, d.hp + dt * 12); match.fighters[0].ult = Math.min(100, match.fighters[0].ult + dt * 9); }
+        }
+        const blend = acc / TICK;  // draw between the last two ticks, so motion is smooth at any frame rate
+        match.fighters.forEach((f, i) => {
+            const a = previous[i] || f.pos, jumped = Math.hypot(f.pos.x - a.x, f.pos.y - a.y, f.pos.z - a.z) > 3, u = jumped ? 1 : blend;
+            models[i].root.position.set(a.x + (f.pos.x - a.x) * u, a.y + (f.pos.y - a.y) * u, a.z + (f.pos.z - a.z) * u);
+            models[i].root.visible = !(f.safe > 0 && f.state === 'free' && Math.floor(time * 12) % 2);
+            hurtFlash[i] -= dt;
+            models[i].animate(viewOf(f, { hurtFlash: hurtFlash[i] * settings.flash, won: match.winner === i }), match.frozenByHit ? dt * 0.1 : dt, time);
+        });
+        director.update(dt, match.fighters, locked, physics, camera.aspect, match.winner);
+        match.fighters.forEach((f, i) => { if (director.blocks(f.pos)) models[i].root.visible = false; });
+        arena.clearView(camera.position, match.fighters.map(f => f.pos));
+        if (mode !== 'demo') hud.update(dt, match, camera, locked);
+        arena.update(time, physics.mover(), physics.crates.map(physics.crateState));
+        fx.update(dt, match, time);
+        audio.music(match, mode === 'fight');
+        if (mode === 'fight' && overAt && time > overAt) finish();
+        if (mode === 'demo') {
+            // Over once the move has played out and nothing of it is left in the arena
+            const busy = demo.t < 60 || match.fighters[0].state === 'attack' || match.shots.length || match.traps.length || match.zones.length || match.fighters[0].shield > 0 && demo.t < 220 || match.fighters[0].boost > 0 && demo.t < 300;
+            demo.idle = busy ? 0 : demo.idle + dt;
+            if (demo.idle > 1.4) endDemo();
+        }
+    } else {
+        showOff(dt);
+        arena.update(time, null, []);
+        fx.update(dt, { fighters: [], shots: [], traps: [], patches: [], zones: [] }, time);
+    }
+    renderer.render(scene, camera);
+}
+
+// --- start ----------------------------------------------------------------------------------------------------
+applyQuality();
+choose(settings.fighter);
+for (const id of ['fight', 'train']) $(id).disabled = true;
+loadJolt().then(() => {
+    $('loading').textContent = '';
+    physicsReady = true;
+    describe();
+    for (const id of ['fight', 'train']) $(id).disabled = false;
+    parent.postMessage({ lumiBattle: 'ready' }, location.origin);
+}).catch(error => {
+    $('loading').textContent = 'The physics engine could not start on this PC, so the arena cannot open.';
+    parent.postMessage({ lumiBattle: 'failed', why: String(error && error.message || error).slice(0, 80) }, location.origin);
+});
+requestAnimationFrame(frame);
+
+window.battleDebug = {
+    get match() { return match; }, get mode() { return mode; }, settings, start: startMatch, pause, resume,
+    renderer, choose, get autoStep() { return step; },
+};

@@ -4,8 +4,26 @@
     {
       "name": "lumi-prototype",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "design/prototype"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--directory",
+        "design/prototype"
+      ],
       "port": 8765
+    },
+    {
+      "name": "lumi-battle",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--directory",
+        "ui"
+      ],
+      "port": 8766
     }
   ]
 }
