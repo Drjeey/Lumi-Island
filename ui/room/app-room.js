@@ -15,6 +15,10 @@
         award((rounds - paid) * 5);
     };
     window.wardEarn = 'Each focus round you finish earns 5 ★.';
+    window.lumiFocus = function (running) { if (typeof NL !== 'undefined') NL.focus = !!running; };
+    // Notes that point to the wider world (Explore, the World Map) have nothing to point at here
+    const say = tag;
+    tag = function (message) { if (!/^(Discovered|Next):/.test(message)) say(message); };
     let tries = 0;
     (function enter() {
         if (typeof nkEnter === 'function' && typeof NK !== 'undefined' && NK.feet) {

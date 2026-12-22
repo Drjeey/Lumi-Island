@@ -39,6 +39,7 @@
         $('room-focus').textContent = state.running ? 'Focus is running' : 'Focus 25 min';
         $('room-focus').disabled = state.running;
         if (ready && frame && frame.contentWindow.lumiPay) frame.contentWindow.lumiPay(state.all_rounds);  // stars for focusing
+        if (ready && frame && frame.contentWindow.lumiFocus) frame.contentWindow.lumiFocus(state.running);  // calm light
         keep();
     }
 
@@ -71,6 +72,7 @@
         if (e.data.lumiRoom === 'failed') failed(String(e.data.why || '').slice(0, 80));
     });
     $('room-focus').addEventListener('click', async () => { await window.pywebview.api.room_focus(); refresh(); });
+    $('room-wardrobe').addEventListener('click', () => { if (ready && frame && frame.contentWindow.lumiWardrobe) frame.contentWindow.lumiWardrobe(); });
     $('room-menu').addEventListener('click', () => $('room-menu').setAttribute('aria-expanded', document.body.classList.toggle('menu')));
     addEventListener('lumi-page', e => enter(e.detail === 'home'));
     addEventListener('pywebviewready', () => { if (!location.hash || location.hash === '#home') enter(true); });

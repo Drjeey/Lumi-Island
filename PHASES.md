@@ -2804,3 +2804,30 @@ The all-icons version was still too busy on a real phone and a wide window. A sh
 - **Changes:** new `video/launch13/` project: 60 s 16:9, 15 s 16:9, 60 s 9:16, captioned silent copies of each, three thumbnails. No app code changed.
 - **Testing:** still frames of every scene in all three layouts were looked at; `hyperframes check` reports only the flip card's two faces overlapping (only one shows) and short-reading-time warnings. Final file checks: see HANDOFF.md.
 - **Voice-over added** to the three films with sound; speech recognition read back the lines from the finished audio. Not listened to by a person yet.
+
+## Room experience and visual upgrade (22 Dec 2026, not released)
+
+**Issues found**
+- Try-on: the tray's lift was a fixed guess and a second close-up camera worked against it, so Lumi or her shoes could end up behind the tray.
+- The Home page's Wardrobe button opened the skins page, not the room's wardrobe.
+- Two buttons were both called "Back" in the wardrobe (close, and the Back clothing slot).
+- "Discovered:" and "Next:" notes pointed to the Explore and World Map parts of the island world, which the app does not have.
+- The room was flat: one light following a 6-minute clock, no shadows, plain surfaces.
+- Not fixed: `worlds.js` logs a content-security (eval) error in the room. It is from before this work and nothing visible depends on it.
+
+**Changes** (prototype first, copied into `ui/room` by `design/make_room.py`)
+- `js/nook-frame.js`: camera framed from the real tray size; wardrobe docked at the side in wide windows; Wearing / Trying on / locked states; Take off, Turn, three saved looks; small pop when something is put on; Lumi steps to a clear spot.
+- `js/nook-light.js`: Auto (by the PC's clock, calm during focus), Morning glow, Afternoon, Sunset, Cozy night, Moonlight, Focus, Rainy day; painted window view; soft shadows; wood, cloth, plush and plaster textures; lavender lower wall.
+- `js/nook-home.js`: floor lamp, a plant and a bookshelf that fill with finished focus rounds, fairy lights, dust motes, tap targets for lamp, window, plant and books.
+- `ui/app-home.js`, `ui/app.html`, `ui/room/app-room.js`: Wardrobe opens the room tray; focus state reaches the room; wider-world notes hidden.
+
+**Testing**
+- Browser preview: every wardrobe slot, six items worn together, try-on and cancel with too few stars, save and wear a look, restore after reload, kitchen, bath, play, bed, all lights, 1100x620, 1680x750 and 420x640.
+- Real window, throwaway data: Wardrobe button, docked tray, unlock, outfit and look kept after restart; native Tools check; 49 Python and 6 Node tests.
+- Frame time in the real window on this PC was about 18-26 ms, no worse than the released room in the same test (17-42 ms). Readings are noisy. Shadows switch off when the room runs slowly, which happened here after about ten seconds.
+- Not tested: installer build, other display scalings, reduced-motion setting, touch, hover tooltips with a real mouse, the Christmas tree tray.
+
+**Roadmap**
+- Quick wins: room wallpaper and rug colours; a short turn-around when picking back items; keep shoes visible while bathing; let the room's look match the island skin.
+- Medium: seasonal themes; a study board showing this week's focus time; upcoming deadlines on a noticeboard; ambient sound (rain, fire) with its own switch.
+- Later: arranging furniture; collections unlocked by streak-free milestones; several rooms.
