@@ -33,6 +33,16 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - Their code is MIT (reuse needs their notice), but write our own. Build features in Lumi's own design and wording.
 - The comparison used their README, releases, licence files and first page of open issues. Coucou was not run.
 
+## Battle Realm (22 Dec 2026, Claude Code, committed and pushed to `release-1.1.1` (cf57ff9), not merged or released)
+
+- **What:** the user's Battle Realm brief. Phases 1-3 are built (six fighters, 3D skins and wardrobe, animated selection, move demos): `ui/battle/`, plan in `design/battle-realm.md`, details and testing in `PHASES.md`.
+- **Run it:** Worlds > Battle Realm, or the `lumi-battle` preview and open `/battle/index.html`. Tests: `node --test tests/battle.test.mjs`.
+- **Next:** the user plays it and says how it feels; then Phase 4 (open region). The user chose built-in effects over Effekseer for now.
+- **Wardrobe changes:** run `python design/make_battle_wardrobe.py` (a test fails until you do).
+- **Keep:** the island world stays soft and never-fail; health and knock outs exist only in the realm.
+
+- **Phone play (23 Dec 2026, deployed; code on `release-1.1.1`):** "Play on phone" shows a QR code for https://lumi-battle-arena.netlify.app (Netlify project `lumi-battle-arena`). After changing `ui/battle/`, run `python design/make_phone_site.py` and redeploy (ask the user first). Needs `segno`. Waiting for the user to try it on a real phone.
+
 ## Backlog (in recommended order)
 
 | # | Improvement | Today | Effort | Status |
@@ -73,7 +83,7 @@ Don't chase Coucou's mail, crypto, payments or background agents. Lumi's strengt
 
 ## Log (newest first)
 
-- **22 Dec 2026, Claude Code: Worlds grid on Home (layout B, user's choice).** All eight worlds open from a new "Worlds" tab. Tested in the browser and a real window with stand-in data; world activities not played through. Details in PHASES.md. Committed on `release-1.1.1`, not pushed, not released.
+- **22 Dec 2026, Claude Code: Worlds grid on Home (layout B, user's choice).** All eight worlds open from a new "Worlds" tab. Tested in the browser and a real window with stand-in data; world activities not played through. Details in PHASES.md. Committed and pushed to `release-1.1.1` (cebb94f), merged into `main` by PR #13 (65d223a), not released.
 - **22 Dec 2026, Claude Code: room experience upgrade, committed (6a355b9) and pushed to `release-1.1.1`, merged into `main` by PR #12 (db9ebde); not released.** Try-on no longer covers Lumi; docked wardrobe with saved looks; eight room lights; materials and soft shadows; lamp, habit plant, bookshelf. New `design/prototype/js/nook-{frame,light,home}.js`, copied to `ui/room` by `design/make_room.py`. Details, tests and roadmap in PHASES.md. Version is still 1.3.2; not released, installer not rebuilt.
 - **12 Dec 2026, Claude Code: locks now say how to unlock (1.3.2).** User: locked clothes are fine, but nothing said why, so the Wearing list looked broken. (An earlier 'all free' change was made after a misread and reverted.) Panel (`ui/settings.js`): each locked item and move shows the points still needed, with a line saying how to earn them. Room tray (`design/prototype/js/nook-wardrobe.js`, copied by `make_room.py`): 'Unlock N ★' instead of 'Buy', the shortfall, and how stars are earned (`window.wardEarn` in `app-room.js`); zero-cost items say 'Free'. **Tested:** texts read in the real window with throwaway data. Installer `installer/Output/LumiIsland-Setup-1.3.2-Windows.exe` (64,250,759 bytes, SHA-256 `ef678adbd279f010dc23d5cfb734c813bc0886cb3d94dbf43d4d8241a2bed713`); packaged check passes; installer itself not run. Published as release `v1.3.2` on 12 Dec at the user's request.
 - **11 Dec 2026, Claude Code: 1.3.1 published at the user's request.** Commit 8973fe9 pushed to `release-1.1.1` (not merged into `main`; no PR opened). Release `v1.3.1` is Latest, tagged on 8973fe9, with the installer; GitHub's digest matches the SHA-256 below. Notes in `installer/Output/RELEASE-NOTES-v1.3.1.md`. `main` still lacks 1.3.1 until the branch is merged.

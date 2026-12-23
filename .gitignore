@@ -16,6 +16,7 @@ notes.txt
 focus_log.json
 reminders.json*
 room.json*
+battle.json*
 
 # HyperFrames caches
 video/.hyperframes/
@@ -33,6 +34,7 @@ installer/Output/
 video/
 .impeccable/
 design/netlify-site/
+design/netlify-battle/
 # commercial recordings stay local; see design/prototype/assets/music/README.md
 design/prototype/assets/music/*.mp3
 design/prototype/assets/music/*.m4a

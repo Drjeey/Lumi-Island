@@ -2851,3 +2851,96 @@ The user chose layout B of three mockups.
 - Playing inside each world (fishing, parcels, dragons, concert) not tried in the app. Installer not rebuilt, version still 1.3.2.
 - The room keeps drawing behind the grid (CPU not measured). Cove fishing still has its own timer, not the app's focus session.
 - The "support me" card from the island can still appear after two minutes on Home (from the code, not seen).
+
+## Lumi Battle Realm, phases 1 and 2 (22 Dec 2026, not released)
+
+**Changes**
+- Plan and combat design: `design/battle-realm.md`.
+- New, separate world in `ui/battle/`, opened from a "Battle Realm" card under Worlds. The room is removed while it runs.
+- Ember Colosseum (Jolt physics: ledges, pillars, moving platform, breakable crates, jump pad, lava ring-out), Ember Lumi and Frost Lumi, light chain, charged heavy, air, ranged, signature, special, ultimate with close-up, block and perfect block, dodge, grab, ground recovery, lock-on, rival AI (easy, normal, hard), training, HUD with minimap, rebindable keys, gamepad mapping, sound and music (off by default), shake, flash, motion, contrast and graphics settings.
+- Settings and wins are kept in `battle.json`. `lumi/window.py` sets the `.js` type for module loading.
+- Added `jolt-physics` 1.1.2 (MIT, `ui/battle/vendor/`), downloaded with the user's approval.
+
+**Testing**
+- `node --test tests/battle.test.mjs`: 8 tests with real Jolt, including every special move of both fighters and two rivals playing to a knock out. 51 Python and 6 character tests pass.
+- Browser preview: fight, training, ultimate close-up, moving and jumping by keyboard events, pause, rebinding, narrow width, no console errors.
+- Real pywebview window with stand-in data: Worlds card, one 3D frame at a time, a match to a knock out, Leave, room and grid return, settings saved. About 49 fps on Intel Iris Xe after automatic quality dropped two steps (885x571): the 60 fps target is not met there.
+
+**Not done**
+- Not played by a person: feel and balance are untuned. Sound not listened to. Gamepad, installer build and other PCs untried.
+- Phase 3 onwards: animated selection and signature reactions, wardrobe and 3D skins, four more fighters, Effekseer, open world, NPCs, power-ups, bosses, progression.
+
+## Lumi Battle Realm, phase 3 (22 Dec 2026, not released)
+
+**Changes**
+- Four new fighters: Volt (blink through, chain zaps, overdrive; electricity is stronger on ice), Nova (gravity pull, three falling stars, supernova), Verdant (vine snare, healing shield, grove) and Shadow (blink behind, rift, eclipse).
+- Looks: all 19 island skins rebuilt in 3D (`js/skins.js`), and "My Lumi" now wears your Nook colour, accessory and wardrobe. Wardrobe shapes are generated from the room's files by `design/make_battle_wardrobe.py`; run it after changing the wardrobe.
+- Selection: six animated cards, drag to turn and zoom, a signature reaction per fighter, stats compared with the chosen rival, rival and look pickers, and move demos that run the real combat rules against a practice partner.
+- Each fighter has its own stance, entrance, victory pose and ultimate camera shots. Entrances and close-ups can be skipped, and are off with "Ultimate cutscenes" off or reduced motion.
+- Effects for the new elements (lightning arcs, falling stars, leaves and trees, void sparks) and a sound per element. Built in code: the user chose this over Effekseer, so nothing new was downloaded.
+- Balance: health 100 to 140, and a per-fighter `power` number tuned from rival-v-rival matches.
+- Fixed: every new match leaked physics memory and would eventually have run out.
+
+**Testing**
+- `node --test tests/battle.test.mjs tests/character.test.js`: 17 pass. They cover every ranged, signature, special and ultimate move, the new tricks, every pairing of fighters, and memory over 200 restarts. 53 Python tests pass.
+- Browser preview: all skins and wardrobe items rendered side by side, stances, reactions and victory poses, the six ultimates through the demos, an entrance, a fight to victory, 375 px width.
+- Real pywebview window with stand-in data: demo, entrance, match, Leave, settings saved. About 56 fps at 1042x672 on Intel Iris Xe (match partly over during the measurement): 60 fps not confirmed.
+
+**Not done**
+- Not played by a person. Balance comes from computer rivals only, which says little about how fighters feel; they win between about 40% and 60% over many matches.
+- Sound not listened to. Gamepad, installer build and other PCs untried.
+- No photo mode, no accessory preview separate from the Nook (change it there), no Effekseer.
+- Phase 4 onwards: open region, NPCs, power-ups, bosses, progression.
+
+## Battle Realm on a phone (22 Dec 2026, not released, not committed)
+
+**Changes**
+- "Play on phone" in the Battle Realm shows a QR code for a web copy, https://lumi-battle-realm.netlify.app. A first version served it over home Wi-Fi; the user asked for Netlify instead, and that server is gone.
+- `design/make_phone_site.py` builds `design/netlify-battle` (game files only). Deployed to a new Netlify project `lumi-battle-realm` with the user's approval. Redeploy after changing the game.
+- Your Nook colour, accessory and wardrobe travel after the `#` in the QR address, which is not sent to the server.
+- Touch controls (`ui/battle/js/touch.js`): stick under the left thumb (push past it to sprint), action and ability buttons on the right, drag to turn the camera, button size, strength, left-handed swap and vibration settings.
+- On a phone: compact selection screen when sideways, fight pauses when held upright, low graphics by default, 30 fps option.
+- Added `segno` 1.6.6 (BSD, QR codes) to `requirements.txt`, with the user's approval.
+- Plan: `design/battle-mobile.md`.
+
+**Testing**
+- 55 Python tests (2 new: the address carries only your look, the web copy holds only the game) and 17 Node tests pass.
+- Live site in the browser pane at 740x360 with touch emulation: loads, wears the look from the address, fight with touch controls, no console errors; non-game paths give 404.
+- Before the move to Netlify, same size: stick, every button except Grab and Block, pause, settings, left-handed layout, upright pause (clicked with a mouse).
+- Real pywebview window with stand-in data: QR screen opens and closes.
+
+**Not done**
+- Not tried on a real phone: real fingers (two thumbs at once), frame rate, sound, vibration and full screen are untested. Installer build untried.
+
+**First real phone try (iPhone Safari, sideways)**
+- Reported: the page zoomed in while playing; the screenshots also showed the top buttons hidden behind the health bars.
+- Fixed: the page now refuses double-tap and pinch zoom; the ability buttons sit lower (nothing above 206 px) and shrink if the screen is shorter still; the health bars are slim on short screens.
+- Checked in the browser pane at 740x285 with touch emulation. Safari's zoom itself can only be confirmed on the phone. Not yet redeployed.
+
+## Battle Realm: combos, hit effects and sound (22 Dec 2026, not released, not committed)
+
+**Changes**
+- Combos: Light, Heavy = launcher (then Jump to follow); Light, Light, Heavy = smash; Heavy in the air = slam; two more air hits; a landed hit cancels into signature, special or ultimate; swings step into a rival just out of reach. Stun and lift shrink as a combo grows, so it always ends. The rival uses launchers and smashes too.
+- Effects: impact star, ring and directional streaks; swing arcs; slam shockwave; squash and shiver on the struck fighter; a small camera push on big hits; slow motion on a knock out.
+- Sound: layered hits, swings, slam, parry, knock out and menu taps, still synthesised in code. Sound is now on by default (it was off); "Sound effects" in Settings turns it off.
+- Fighter `power` retuned by rival-v-rival simulation (about 45 to 57% wins in the last pass).
+- Research used: hit-stop, hit flash and knockback together, sparks sized to attack strength and placed at contact, combo scaling, and punch sounds layered as click, body and low thump.
+
+**Testing**
+- 55 Python and 19 Node tests pass (2 new: the combo routes, and that combos end).
+- Browser pane: a launcher landed with its effects, a hard match ran to a knock out with no console errors, and each sound was rendered offline to confirm it produces a signal.
+
+**Not done**
+- Nobody has listened to the sounds or felt the combos by hand. Smash, slam and the air chain were tested in the rules, not watched.
+- The site on Netlify is still the older build.
+
+## Battle Realm: new selection screen (23 Dec 2026, not released, not committed)
+
+- Fighters are a column on the left, the chosen one stands in the open middle, and name, stats and "See a move" are on the right. Fight is the one large button; Settings, Play on phone and Leave moved to the top right.
+- The screen takes the chosen fighter's colour, shows your win count, and the turn and zoom buttons use drawn icons. The "Lumi World" line above the title is gone.
+- Checked in the browser pane at 1280x760, 960x600, 420x800 and 740x340, including picking a fighter, starting Training and returning, with no console errors. Not yet seen in the Lumi app window or on a real phone.
+
+## Phone play moved to a new Netlify account (23 Dec 2026)
+
+- Deployed the current build (combos, sound, new selection screen) to https://lumi-battle-arena.netlify.app (team `mrjayhub`, project id a1ae2c6b-35b9-4d1e-b8f0-b264c43a36f1). `lumi/phone.py` now points the QR code there.
+- The old lumi-battle-realm site is still up on the previous account with the older build.

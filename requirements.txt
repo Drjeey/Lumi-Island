@@ -13,6 +13,8 @@ pycaw
 pywin32
 keyring
 pypdf>=5
+# The QR code for playing the Battle Realm on a phone
+segno==1.6.6
 tzdata
 winrt-Windows.Media.Control
 winrt-Windows.Storage.Streams

@@ -1,5 +1,6 @@
 import ctypes
 import json
+import mimetypes
 import shutil
 import sys
 import tempfile
@@ -780,6 +781,8 @@ class IslandController:
         if not FROZEN:
             # Or the taskbar files Lumi's windows under Python, with Python's icon
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('LumiIsland.FromSource')
+        # The Battle Realm loads JavaScript modules, which need the right type even where Windows' registry says otherwise
+        mimetypes.add_type('text/javascript', '.js')
         webview.start(debug=False, http_server=True, storage_path=str(STORAGE_PATH),
                       icon=str(ICON_PATH) if ICON_PATH.is_file() else None)
         self.hotkey.unregister()

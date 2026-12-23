@@ -4,6 +4,8 @@
     const GOAL = 3;  // focus rounds that fill today's energy
     const KEY = 'lumiIsland';  // the room's own save
     let frame = null, timer = null, wait = null, ready = false, kept = '', going = '';
+    const BATTLE = 'lumiBattle';  // the Battle Realm's own save
+    let arena = null, arenaKept = '';
 
     // The room keeps its progress in the browser's storage, which this window loses on closing: Python holds it
     async function keep() {
@@ -29,6 +31,65 @@
         wait = setTimeout(() => { $('room-wait').textContent = "Lumi's room is taking a while to open (your antivirus may be checking it)…"; wait = setTimeout(failed, 90000); }, 15000);
     }
 
+    // The Battle Realm replaces the room while you're in it, so only one 3D scene is ever running
+    async function keepBattle() {
+        const text = localStorage.getItem(BATTLE);
+        if (!text || text === arenaKept) return;
+        arenaKept = text;
+        await window.pywebview.api.battle_save(text);
+    }
+
+    async function openBattle() {
+        if (arena || !window.pywebview || !window.pywebview.api.battle_load) return;
+        await keep();  // the fighter may wear your Lumi's colour, from the room's save
+        const saved = await window.pywebview.api.battle_load();
+        if (arena || !document.body.classList.contains('at-room')) return;
+        if (saved) localStorage.setItem(BATTLE, saved);
+        arenaKept = saved;
+        clearTimeout(wait);
+        if (frame) frame.remove();
+        frame = null;
+        ready = false;
+        going = '';
+        showGrid(false);
+        document.body.classList.add('at-battle');
+        arena = document.createElement('iframe');
+        arena.title = 'Lumi Battle Realm';
+        arena.src = 'battle/index.html';
+        arena.addEventListener('load', () => arena && arena.focus());
+        $('room-wait').textContent = 'Opening the Battle Realm…';
+        $('room-stage').append(arena);
+    }
+
+    // The QR code that opens the Battle Realm's web copy on a phone
+    async function showPhone() {
+        if (!window.pywebview.api.battle_phone) return;
+        $('phone-play').hidden = false;
+        $('phone-qr').hidden = true;
+        $('phone-url').textContent = 'Getting the code…';
+        const found = await window.pywebview.api.battle_phone();
+        if ($('phone-play').hidden || !arena) return;
+        $('phone-note').hidden = !!found.error;
+        $('phone-url').textContent = found.error || found.url;
+        if (found.qr) { $('phone-qr').src = found.qr; $('phone-qr').hidden = false; }
+        $('phone-stop').focus();
+    }
+
+    function hidePhone() {
+        if ($('phone-play').hidden) return;
+        $('phone-play').hidden = true;
+        $('phone-qr').removeAttribute('src');
+    }
+
+    function closeBattle() {
+        hidePhone();
+        document.body.classList.remove('at-battle');
+        if (!arena) return;
+        keepBattle();
+        arena.remove();
+        arena = null;
+    }
+
     async function refresh() {
         const api = window.pywebview && window.pywebview.api;
         if (!api || !api.room_state) return;
@@ -41,6 +102,7 @@
         if (ready && frame && frame.contentWindow.lumiPay) frame.contentWindow.lumiPay(state.all_rounds);  // stars for focusing
         if (ready && frame && frame.contentWindow.lumiFocus) frame.contentWindow.lumiFocus(state.running);  // calm light
         keep();
+        if (arena) keepBattle();
     }
 
     // "My room" shows the 3D worlds, "Worlds" shows the grid laid over them
@@ -53,6 +115,7 @@
 
     // Before the room is ready the choice waits, and happens when it is
     function visit(world) {
+        if (world === 'battle') { openBattle(); return; }
         showGrid(false);
         going = world;
         if (ready && frame && frame.contentWindow.lumiWorld) { frame.contentWindow.lumiWorld(world); going = ''; }
@@ -63,6 +126,7 @@
         clearInterval(timer);
         clearTimeout(wait);
         if (!on) {
+            closeBattle();
             keep();  // before the room goes
             if (frame) frame.remove();
             frame = null;
@@ -72,7 +136,7 @@
             return;
         }
         if (!window.pywebview || !window.pywebview.api || !window.pywebview.api.room_load) return;  // pywebviewready calls again
-        if (!frame) open();
+        if (!frame && !arena) open();
         refresh();
         timer = setInterval(refresh, 3000);
     }
@@ -84,11 +148,17 @@
     }
 
     addEventListener('message', e => {
+        if (arena && e.source === arena.contentWindow && e.data) {  // "Leave" goes back to the Worlds grid
+            if (e.data.lumiBattle === 'phone') showPhone();
+            if (e.data.lumiBattle === 'leave') { closeBattle(); $('room-wait').textContent = "Opening Lumi's room…"; open(); showGrid(true); }
+            return;
+        }
         if (!frame || e.source !== frame.contentWindow || !e.data) return;
         if (e.data.lumiRoom === 'ready') { clearTimeout(wait); ready = true; refresh(); if (going) visit(going); }
         if (e.data.lumiRoom === 'worlds') showGrid(true);
         if (e.data.lumiRoom === 'failed') failed(String(e.data.why || '').slice(0, 80));
     });
+    $('phone-stop').addEventListener('click', () => { hidePhone(); if (arena) arena.focus(); });
     $('room-focus').addEventListener('click', async () => { await window.pywebview.api.room_focus(); refresh(); });
     $('tab-room').addEventListener('click', () => showGrid(false));
     $('tab-worlds').addEventListener('click', () => showGrid(true));
