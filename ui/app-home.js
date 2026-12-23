@@ -61,7 +61,28 @@
         $('room-stage').append(arena);
     }
 
+    // The QR code that opens the Battle Realm's web copy on a phone
+    async function showPhone() {
+        if (!window.pywebview.api.battle_phone) return;
+        $('phone-play').hidden = false;
+        $('phone-qr').hidden = true;
+        $('phone-url').textContent = 'Getting the code…';
+        const found = await window.pywebview.api.battle_phone();
+        if ($('phone-play').hidden || !arena) return;
+        $('phone-note').hidden = !!found.error;
+        $('phone-url').textContent = found.error || found.url;
+        if (found.qr) { $('phone-qr').src = found.qr; $('phone-qr').hidden = false; }
+        $('phone-stop').focus();
+    }
+
+    function hidePhone() {
+        if ($('phone-play').hidden) return;
+        $('phone-play').hidden = true;
+        $('phone-qr').removeAttribute('src');
+    }
+
     function closeBattle() {
+        hidePhone();
         document.body.classList.remove('at-battle');
         if (!arena) return;
         keepBattle();
@@ -128,6 +149,7 @@
 
     addEventListener('message', e => {
         if (arena && e.source === arena.contentWindow && e.data) {  // "Leave" goes back to the Worlds grid
+            if (e.data.lumiBattle === 'phone') showPhone();
             if (e.data.lumiBattle === 'leave') { closeBattle(); $('room-wait').textContent = "Opening Lumi's room…"; open(); showGrid(true); }
             return;
         }
@@ -136,6 +158,7 @@
         if (e.data.lumiRoom === 'worlds') showGrid(true);
         if (e.data.lumiRoom === 'failed') failed(String(e.data.why || '').slice(0, 80));
     });
+    $('phone-stop').addEventListener('click', () => { hidePhone(); if (arena) arena.focus(); });
     $('room-focus').addEventListener('click', async () => { await window.pywebview.api.room_focus(); refresh(); });
     $('tab-room').addEventListener('click', () => showGrid(false));
     $('tab-worlds').addEventListener('click', () => showGrid(true));

@@ -17,7 +17,7 @@ const grab = { kind: 'grab', windup: 9, active: 4, recover: 26, damage: 10, rang
 
 export const FIGHTERS = {
     ember: {
-        id: 'ember', name: 'Ember Lumi', element: 'fire', title: 'Fire · close-range pressure', power: 1.14,
+        id: 'ember', name: 'Ember Lumi', element: 'fire', title: 'Fire · close-range pressure', power: 1.22,
         story: 'Warms her mittens, then forgets they are warm.', strength: 'Fast and relentless up close', weakness: 'Light: flies far when hit',
         color: 0xFFB394, accent: 0xFF6A2B, glow: 0xFFC14D, speed: 6.4, weight: 0.92, stats: { Power: 4, Speed: 4, Defence: 2, Control: 2 }, react: 'warm',
         cine: [[0, 0.9, 6.5, 0.4], [0.55, 0.2, 3.9, 0.3], [0.75, 0, 4.2, 0.9], [1, -0.3, 10, 4]],
@@ -31,7 +31,7 @@ export const FIGHTERS = {
         },
     },
     frost: {
-        id: 'frost', name: 'Frost Lumi', element: 'ice', title: 'Ice · battlefield control', power: 1.2,
+        id: 'frost', name: 'Frost Lumi', element: 'ice', title: 'Ice · battlefield control', power: 1.22,
         story: 'Slides everywhere, even on warm stone.', strength: 'Controls space and footing', weakness: 'Slower to move',
         color: 0xCBE6FF, accent: 0x4AA8F0, glow: 0x9FE4FF, speed: 5.5, weight: 1.15, stats: { Power: 3, Speed: 2, Defence: 4, Control: 5 }, react: 'slide',
         cine: [[0, -0.8, 7, 2.6], [0.5, -0.2, 4.4, 0.6], [0.75, 0, 4.4, 0.5], [1, 0.5, 11, 6]],
@@ -45,7 +45,7 @@ export const FIGHTERS = {
         },
     },
     volt: {
-        id: 'volt', name: 'Volt Lumi', element: 'volt', title: 'Electricity · speed and combos', power: 0.77,
+        id: 'volt', name: 'Volt Lumi', element: 'volt', title: 'Electricity · speed and combos', power: 0.73,
         story: 'Cannot sit still. Has tried once.', strength: 'The fastest on the floor', weakness: 'Hits softly on its own',
         color: 0xFFF08A, accent: 0xF5B800, glow: 0xFFF6A0, speed: 6.8, weight: 0.88, stats: { Power: 2, Speed: 5, Defence: 2, Control: 3 }, react: 'spark',
         cine: [[0, 1.4, 5.5, 0.2], [0.2, -1.1, 5, 0.3], [0.4, 0.7, 4.4, 0.4], [0.7, 0, 3.8, 0.5], [1, 0, 10, 4]],
@@ -73,7 +73,7 @@ export const FIGHTERS = {
         },
     },
     verdant: {
-        id: 'verdant', name: 'Verdant Lumi', element: 'nature', title: 'Nature · recovery and defence', power: 0.84,
+        id: 'verdant', name: 'Verdant Lumi', element: 'nature', title: 'Nature · recovery and defence', power: 0.87,
         story: 'Talks to the moss. The moss listens.', strength: 'Outlasts you', weakness: 'Little reach without a snare',
         color: 0xBDEBB0, accent: 0x3FA85A, glow: 0xD8FFB0, speed: 5.8, weight: 1.1, stats: { Power: 3, Speed: 3, Defence: 5, Control: 4 }, react: 'bloom',
         cine: [[0, 0.3, 3.6, -0.5], [0.4, 0.1, 3.8, 0.2], [0.7, -0.4, 7, 2.5], [1, -0.9, 11, 7]],
@@ -87,7 +87,7 @@ export const FIGHTERS = {
         },
     },
     shadow: {
-        id: 'shadow', name: 'Shadow Lumi', element: 'void', title: 'Void · evasion and trickery', power: 0.9,
+        id: 'shadow', name: 'Shadow Lumi', element: 'void', title: 'Void · evasion and trickery', power: 0.83,
         story: 'Is behind you. Waves politely.', strength: 'Never where you aimed', weakness: 'Fragile when caught',
         color: 0x8E7FB8, accent: 0x9B4DE0, glow: 0xD0A0FF, speed: 6.6, weight: 0.86, stats: { Power: 3, Speed: 4, Defence: 1, Control: 4 }, react: 'shadow',
         cine: [[0, -2.6, 5, 1.8], [0.45, -0.9, 3.6, 0.2], [0.72, 0, 3.3, 0.35], [1, 0.2, 10, 5]],
@@ -119,6 +119,15 @@ export const DIFFICULTY = {
     normal: { name: 'Normal', think: 15, react: 15, block: 0.4, dodge: 0.25, attack: 0.65, special: 0.4, chase: 0.9 },
     hard: { name: 'Hard', think: 7, react: 8, block: 0.65, dodge: 0.45, attack: 0.9, special: 0.65, chase: 1 },
 };
+
+// Combo enders, the same for everyone and scaled from each fighter's heavy attack
+for (const f of Object.values(FIGHTERS)) {
+    const power = f.moves.heavy.damage, combo = o => ({ kind: 'melee', ...o });
+    f.moves.light[f.moves.light.length - 1].finisher = 'Triple strike';
+    f.moves.launcher = combo({ finisher: 'Launcher', windup: 8, active: 5, recover: 18, damage: power * 0.65, range: 2, arc: 1.8, knock: 1.2, lift: 11, stun: 44, stop: 9 });
+    f.moves.smash = combo({ finisher: 'Smash', windup: 11, active: 5, recover: 26, damage: power * 1.1, range: 2.3, arc: 2.2, knock: 13, lift: 5, stun: 36, stop: 12 });
+    f.moves.slam = { finisher: 'Slam', kind: 'slam', windup: 7, active: 24, recover: 18, damage: power * 0.85, range: 2.6, arc: 6.3, knock: 8, lift: 6, stun: 34, stop: 10, dive: 16 };
+}
 
 export const ACTIONS = [
     ['up', 'Move up', ['KeyW', 'ArrowUp']], ['down', 'Move down', ['KeyS', 'ArrowDown']],

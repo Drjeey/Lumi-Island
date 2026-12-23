@@ -254,6 +254,14 @@ body.at-room main { padding: 14px 16px 40px; }
 .world.battle .world-tag { left: auto; right: 9px; }
 .world.battle b { font-size: clamp(18px, 2.6vw, 30px); }
 body.at-battle .room-top, body.at-battle .room-dock { display: none; }
+.phone-play { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(18, 10, 40, .8); overflow-y: auto; }
+.phone-play[hidden], .phone-play img[hidden], .phone-play p[hidden] { display: none; }
+.phone-card { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 360px; margin: auto; padding: 18px; border-radius: 18px; background: #241A4A; color: #FFF6EC; text-align: center; }
+.phone-card img { width: min(240px, 60vw); background: #fff; border-radius: 12px; }
+.phone-url { font-size: 12px; word-break: break-all; user-select: text; }
+.phone-small { font-size: 12px; color: #C9B8FF; }
+.phone-card h2, .phone-card p { margin: 0; }
+.phone-card button { border: 0; border-radius: 12px; padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer; background: #FF7A45; color: #1C1C1E; }
 .world-tag { position: absolute; top: 9px; left: 9px; z-index: 1; padding: 3px 8px; border-radius: 8px; transform: rotate(-3deg); font-size: 11px; font-weight: 800; text-transform: uppercase; background: #C8284A; color: #fff; }
 @media (max-width: 760px) {
     .room-top { flex-wrap: wrap; }

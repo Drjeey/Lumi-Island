@@ -60,6 +60,11 @@ function shell(outfit) {
 
 export const SKINS = Object.entries(SKIN).map(([id, [name, color]]) => ({ id, name, color }));
 
+// A phone gets your look in the address the QR code holds, and keeps it
+if (typeof location !== 'undefined' && location.hash.startsWith('#me=')) {
+    try { localStorage.setItem('lumiIsland', JSON.stringify(JSON.parse(atob(location.hash.slice(4).replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) {}
+}
+
 // What the Nook's save says you are wearing: only things you own
 function nook() {
     try {

@@ -41,6 +41,8 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Wardrobe changes:** run `python design/make_battle_wardrobe.py` (a test fails until you do).
 - **Keep:** the island world stays soft and never-fail; health and knock outs exist only in the realm.
 
+- **Phone play (23 Dec 2026, deployed; code on `release-1.1.1`):** "Play on phone" shows a QR code for https://lumi-battle-arena.netlify.app (Netlify project `lumi-battle-arena`). After changing `ui/battle/`, run `python design/make_phone_site.py` and redeploy (ask the user first). Needs `segno`. Waiting for the user to try it on a real phone.
+
 ## Backlog (in recommended order)
 
 | # | Improvement | Today | Effort | Status |

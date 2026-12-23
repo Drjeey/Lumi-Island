@@ -216,3 +216,38 @@ test('starting many matches does not use up physics memory', async () => {
     for (let i = 0; i < 200; i++) await first();
     assert.ok(await joltMemory() - before < 100_000);
 });
+
+test('combos: heavy after a light hit launches or smashes, and a launcher can be followed into the air', async () => {
+    const t = await arena();
+    t.close();
+    t.run(60, i => ({ light: i < 2, heavy: i >= 14 && i < 16 }));
+    assert.ok(t.seen('hit').some(h => h.finisher === 'Launcher'), 'light, heavy launches');
+    t.run(200);
+    t.close();
+    t.run(90, i => ({ light: i % 14 < 2 && i < 20, heavy: i >= 30 && i < 32 }));
+    assert.ok(t.seen('hit').some(h => h.finisher === 'Smash'), 'light, light, heavy smashes');
+    t.run(200);
+    t.close();
+    t.run(120, i => ({ light: i < 2 || (i >= 56 && i < 58), heavy: (i >= 14 && i < 16) || (i >= 80 && i < 82), jump: i >= 36 && i < 38 }));
+    const names = t.seen('hit').map(h => h.finisher);
+    assert.ok(names.includes('Launcher') && t.seen('hit').length >= 3, `juggle: ${names}`);
+    assert.equal(t.seen('slam').length, 1, 'heavy in the air slams');
+    t.physics.destroy();
+});
+
+test('a landed hit cancels into a special, and combos cannot go on for ever', async () => {
+    const t = await arena();
+    t.close();
+    t.run(40, i => ({ light: i < 2, signature: i >= 12 && i < 14 }));
+    assert.deepEqual(t.seen('cast').map(e => e.key), ['light', 'signature']);
+    t.run(200);
+    t.close();
+    t.q.hp = RULES.hp;
+    let longest = 0;
+    for (let i = 0; i < 900; i++) {
+        t.run(1, { light: i % 10 < 2, heavy: i % 34 >= 20 && i % 34 < 22, mx: t.q.pos.x > t.p.pos.x ? 0.2 : -0.2 });
+        longest = Math.max(longest, t.q.combo);
+    }
+    assert.ok(longest < 14, `combo of ${longest}`);
+    t.physics.destroy();
+});

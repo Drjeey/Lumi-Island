@@ -11,6 +11,7 @@ import { createDirector } from './camera.js';
 import { createInput, defaultKeys, keyName } from './input.js';
 import { createHud } from './hud.js';
 import { createAudio } from './audio.js';
+import { createTouch } from './touch.js';
 
 const THREE = window.THREE;
 const $ = id => document.getElementById(id);
@@ -18,7 +19,8 @@ const SAVE = 'lumiBattle';
 
 // --- settings, kept between visits ----------------------------------------------------------------------------
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const defaults = { sound: false, music: true, volume: 0.7, shake: 1, flash: 1, particles: 1, reducedMotion: calm, cinematics: true, contrast: false, quality: 'auto', difficulty: 'normal', look: 'own', rival: 'random', fighter: 'ember', wins: 0, keys: defaultKeys() };
+const onPhone = matchMedia('(pointer: coarse)').matches;
+const defaults = { audio: true, music: true, volume: 0.7, shake: 1, flash: 1, particles: 1, reducedMotion: calm, cinematics: true, contrast: false, quality: onPhone ? 'low' : 'auto', touch: 'auto', touchSize: 1, touchSee: 0.85, leftHanded: false, vibrate: true, fps30: false, difficulty: 'normal', look: 'own', rival: 'random', fighter: 'ember', wins: 0, keys: defaultKeys() };
 function load() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (e) {}
@@ -47,6 +49,10 @@ const director = createDirector(camera, settings);
 const input = createInput(canvas, settings);
 const hud = createHud(settings);
 const audio = createAudio(settings);
+const touch = createTouch(input, settings, { onTap: () => { skipIntro(); director.skip(); } });
+const touching = () => settings.touch === 'on' || settings.touch === 'auto' && onPhone;
+const upright = matchMedia('(orientation: portrait)');
+const sideways = matchMedia('(max-height: 500px) and (orientation: landscape) and (pointer: coarse)');
 
 // Low to ultra: sharpness, shadows and how many particles
 // Auto starts at medium and steps down while frames are slow
@@ -62,6 +68,8 @@ function applyQuality() {
     if (q.shadow && arena.sun.shadow.mapSize.x !== q.shadow) { arena.sun.shadow.mapSize.set(q.shadow, q.shadow); if (arena.sun.shadow.map) { arena.sun.shadow.map.dispose(); arena.sun.shadow.map = null; } }
     scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
     document.body.classList.toggle('contrast', settings.contrast);
+    document.body.classList.toggle('touching', touching());
+    touch.apply();
     resize();
 }
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -83,6 +91,7 @@ addEventListener('resize', resize);
 // --- the match ------------------------------------------------------------------------------------------------
 let mode = 'menu', match = null, physics = null, rival = null, models = [], locked = true;
 let acc = 0, last = performance.now(), time = 0, overAt = 0, hurtFlash = [0, 0], previous = [], starting = false;
+let squash = [0, 0], punch = 0, slowFor = 0;  // hit reactions: a body squashes, the view pushes in, a knock out slows
 const idle = emptyInput();
 
 function clearModels() { models.forEach(m => scene.remove(m.root)); models = []; }
@@ -113,11 +122,14 @@ async function startMatch(difficulty, again) {
         previous = match.fighters.map(f => ({ ...f.pos }));
         director.reset();
         input.clear();
-        locked = true; acc = 0; overAt = 0;
+        locked = true; acc = 0; overAt = 0; squash = [0, 0]; punch = slowFor = 0;
         const training = difficulty === 'training';
         hud.start(match, [look ? look.color : match.fighters[0].def.color, match.fighters[1].def.color],
-            training ? 'Training: the rival will not attack. Press Esc for the move list.' : 'Empty the rival’s health. Mind the edge: below is lava.');
+            training ? `Training: the rival will not attack. ${touching() ? 'Tap II' : 'Press Esc'} for the move list.` : 'Empty the rival’s health. Mind the edge: below is lava.');
         match.training = training;
+        touch.start(match.fighters[0].def);
+        // A phone in a browser: use the whole screen, held sideways, where the browser allows it
+        if (touching() && onPhone && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
         show(null);
         // Each fighter gets an entrance, unless cutscenes are off
         if (settings.cinematics && !settings.reducedMotion && !again) { mode = 'intro'; introT = 0; introShown = -1; }
@@ -207,9 +219,13 @@ function handle(events) {
     for (const e of events) {
         fx.on(e, match);
         audio.on(e, match);
+        if (e.type === 'hit' && touching() && settings.vibrate && navigator.vibrate && (e.who === 0 || e.big)) navigator.vibrate(e.big ? 60 : 25);
         if (e.type === 'hit') {
             hurtFlash[e.who] = 0.09;
-            director.kick(e.big ? 0.32 : 0.09);
+            squash[e.who] = e.finisher || e.big ? 1 : 0.6;
+            director.kick(e.finisher ? 0.42 : e.big ? 0.32 : 0.09);
+            if (e.big || e.finisher) punch = e.finisher ? 1 : 0.6;
+            if (e.finisher) hud.banner(e.finisher + '!', 0.7);
             if (e.by === 0 && e.combo > 1) hud.combo(e.combo, match.fighters[1].comboDamage);
         }
         if (e.type === 'parry') hud.banner('Perfect block', 0.8);
@@ -218,7 +234,8 @@ function handle(events) {
         if (e.type === 'cast' && e.key === 'ultimate') { director.hero(match.fighters[e.who]); hud.banner(e.name, 1.2); }
         if (e.type === 'release' && (e.kind === 'burst' || e.kind === 'wave')) director.kick(0.45);
         if (e.type === 'denied' && e.who === 0) hud.banner(e.why === 'energy' ? 'Not enough energy' : e.why === 'ultimate' ? 'Ultimate not charged' : 'Still cooling down', 0.6);
-        if (e.type === 'ko') { overAt = time + 2.6; hud.banner('Knock out!', 2); }
+        if (e.type === 'slam') director.kick(0.3);
+        if (e.type === 'ko') { overAt = time + 3.4; slowFor = settings.reducedMotion ? 0 : 1.1; punch = 1; hud.banner('Knock out!', 2); }
     }
 }
 
@@ -251,6 +268,7 @@ function finish() {
 }
 function toMenu() {
     mode = 'menu';
+    describe();  // the win count may have changed
     hud.hide();
     audio.stop();
     match = null;
@@ -279,13 +297,24 @@ function showOff(dt) {
     m.root.position.set(0, 0, 0);
     m.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: spin + Math.sin(time * 0.4) * 0.2, vel: still, grounded: true, guard: 100, hurtFlash: 0, won: false, react }, dt, time);
     if (react) fx.flourish(react.kind, still, react.t);
-    // Fit the fighter into the space the menu leaves free, between the title and the cards
-    const top = $('where').getBoundingClientRect().bottom, bottom = $('cards').getBoundingClientRect().top;
+    // A phone held sideways has the menu on the right, so your fighter stands on the left
+    if (sideways.matches) {
+        const d = Math.max(9, 7 / camera.aspect) * zoom * 1.15;
+        camera.position.lerp(menuEye.set(0, 1 + d * 0.14, d), 1 - Math.pow(0.001, dt));
+        camera.lookAt(0, 1, 0);
+        camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.27, -innerHeight * 0.04, innerWidth, innerHeight);
+        return;
+    }
+    // Fit the fighter into the space the menu leaves free: between the two side columns on a wide window,
+    // above the cards on a narrow one
+    const box = id => $(id).getBoundingClientRect(), wide = innerWidth >= 900;
+    const top = wide ? box('where').bottom : box('turnLeft').top - innerHeight * 0.3, bottom = wide ? box('look').top - 10 : box('turnLeft').top;
+    const left = wide ? box('cards').right : 0, right = wide ? box('info').left : innerWidth;
     const free = Math.max(90, bottom - top), middle = bottom - free / 2;
-    const d = Math.max(7, 2.9 * innerHeight / (0.65 * free), 9 / camera.aspect) * zoom;
+    const d = Math.max(7, 2.9 * innerHeight / (0.65 * free), 5 * innerHeight / Math.max(200, right - left)) * zoom;
     camera.position.lerp(menuEye.set(0, 1 + d * 0.14, d), 1 - Math.pow(0.001, dt));
     camera.lookAt(0, 1, 0);
-    camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight / 2 - Math.max(top + 45, middle), innerWidth, innerHeight);
+    camera.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (left + right) / 2, innerHeight / 2 - Math.max(top + 45, middle), innerWidth, innerHeight);
 }
 const menuEye = new THREE.Vector3();
 function compare() {
@@ -308,11 +337,16 @@ function compare() {
 function describe() {
     const f = FIGHTERS[settings.fighter], info = $('info');
     info.textContent = '';
-    const story = document.createElement('p');
-    story.textContent = `${f.story} ${f.strength}. ${f.weakness}.`;
+    const name = document.createElement('h2'), title = document.createElement('p'), story = document.createElement('p'), label = document.createElement('span');
+    name.textContent = f.name;
+    title.className = 'title'; title.textContent = f.title;
+    story.className = 'story'; story.textContent = `${f.story} ${f.strength}. ${f.weakness}.`;
+    $('pick').style.setProperty('--tint', '#' + new THREE.Color(f.color).getHexString());
+    $('wins').textContent = settings.wins ? ` · ${settings.wins} ${settings.wins === 1 ? 'win' : 'wins'}` : '';
     const moves = document.createElement('div');
     moves.className = 'row demos';
-    moves.append('Watch:');
+    label.textContent = 'See a move';
+    moves.append(label);
     for (const key of ['signature', 'special', 'ultimate']) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -321,7 +355,7 @@ function describe() {
         b.addEventListener('click', () => startDemo(key));
         moves.append(b);
     }
-    info.append(story, moves, compare());
+    info.append(name, title, story, compare(), moves);
 }
 function choose(id) {
     settings.fighter = id;
@@ -370,21 +404,24 @@ $('zoomOut').addEventListener('click', () => zoomBy(0.15));
 $('demoStop').addEventListener('click', endDemo);
 
 // --- settings panel -------------------------------------------------------------------------------------------
-const OPTIONS = [['sound', 'Sound', 'check'], ['music', 'Battle music', 'check'], ['volume', 'Volume', 'range'], ['shake', 'Camera shake', 'range'], ['flash', 'Flash brightness', 'range'],
-    ['reducedMotion', 'Reduce motion', 'check'], ['cinematics', 'Ultimate cutscenes', 'check'], ['contrast', 'High contrast interface', 'check'], ['quality', 'Graphics', 'select']];
+const OPTIONS = [['audio', 'Sound effects', 'check'], ['music', 'Battle music', 'check'], ['volume', 'Volume', 'range'], ['shake', 'Camera shake', 'range'], ['flash', 'Flash brightness', 'range'],
+    ['reducedMotion', 'Reduce motion', 'check'], ['cinematics', 'Ultimate cutscenes', 'check'], ['contrast', 'High contrast interface', 'check'], ['quality', 'Graphics', 'select'],
+    ['fps30', 'Limit to 30 frames a second', 'check'], ['touch', 'Touch controls', 'select'], ['touchSize', 'Button size', 'range', 0.8, 1.3], ['touchSee', 'Button strength', 'range', 0.4, 1], ['leftHanded', 'Left-handed buttons', 'check'], ['vibrate', 'Vibrate on hits', 'check']];
+const CHOICES = { quality: Object.keys(QUALITY), touch: ['auto', 'on', 'off'] };
 function drawSettings() {
     $('options').textContent = '';
-    for (const [key, label, type] of OPTIONS) {
+    for (const [key, label, type, low = 0, high = 1] of OPTIONS) {
         const row = document.createElement('label'), name = document.createElement('span');
         name.textContent = label;
         let box;
-        if (type === 'select') { box = document.createElement('select'); for (const q of Object.keys(QUALITY)) box.add(new Option(q[0].toUpperCase() + q.slice(1), q)); box.value = settings[key]; }
-        else { box = document.createElement('input'); box.type = type === 'check' ? 'checkbox' : 'range'; if (type === 'check') box.checked = settings[key]; else { box.min = 0; box.max = 1; box.step = 0.1; box.value = settings[key]; } }
+        if (type === 'select') { box = document.createElement('select'); for (const q of CHOICES[key]) box.add(new Option(q[0].toUpperCase() + q.slice(1), q)); box.value = settings[key]; }
+        else { box = document.createElement('input'); box.type = type === 'check' ? 'checkbox' : 'range'; if (type === 'check') box.checked = settings[key]; else { box.min = low; box.max = high; box.step = 0.1; box.value = settings[key]; } }
         box.addEventListener('change', () => { settings[key] = type === 'check' ? box.checked : type === 'range' ? Number(box.value) : box.value; save(); applyQuality(); });
         row.append(name, box);
         $('options').append(row);
     }
     $('keys').textContent = '';
+    $('keysTitle').hidden = $('keys').hidden = $('resetKeys').hidden = touching();
     for (const [id, label] of ACTIONS) {
         const row = document.createElement('div'), name = document.createElement('span'), button = document.createElement('button');
         name.textContent = label;
@@ -408,6 +445,7 @@ function drawSettings() {
 }
 addEventListener('pointerdown', e => { if (!$('settings').hidden && e.target.closest('#keys') === null) input.listen(null); }, true);
 let settingsFrom = 'pick';
+addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#touch, .view')) audio.ui(); });
 document.querySelectorAll('[data-open="settings"]').forEach(b => b.addEventListener('click', () => { settingsFrom = mode === 'pause' ? 'pause' : 'pick'; drawSettings(); show('settings'); $('closeSettings').focus(); }));
 $('closeSettings').addEventListener('click', () => { input.listen(null); show(settingsFrom); if (match && settingsFrom === 'pause') { match.fighters[0].prev = {}; } });
 $('resetKeys').addEventListener('click', () => { settings.keys = defaultKeys(); save(); drawSettings(); });
@@ -422,6 +460,15 @@ $('pauseBtn').addEventListener('click', pause);
 document.querySelectorAll('[data-act="restart"]').forEach(b => b.addEventListener('click', () => startMatch(match.training ? 'training' : settings.difficulty, true)));
 document.querySelectorAll('[data-act="quit"]').forEach(b => b.addEventListener('click', toMenu));
 $('leave').addEventListener('click', () => parent.postMessage({ lumiBattle: 'leave' }, location.origin));
+$('phone').addEventListener('click', () => parent.postMessage({ lumiBattle: 'phone' }, location.origin));
+// Both only mean something inside Lumi's window
+$('leave').hidden = $('phone').hidden = parent === window;
+addEventListener('pointerdown', () => audio.unlock(), true);
+// On a phone, two fingers or a quick double tap must never zoom the page
+if (onPhone) {
+    for (const type of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(type, e => e.preventDefault(), { passive: false });
+    addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
 canvas.addEventListener('pointerdown', () => director.skip());
 addEventListener('keydown', e => {
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { if (mode === 'intro') { e.preventDefault(); skipIntro(); return; } if (director.cinematic && e.code !== 'Escape') director.skip(); }
@@ -434,10 +481,15 @@ addEventListener('blur', () => pause());
 // --- the loop -------------------------------------------------------------------------------------------------
 function frame(now) {
     requestAnimationFrame(frame);
+    if (settings.fps30 && now - last < 31) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (document.hidden) return;
-    if (mode === 'pause') return;  // nothing moves, nothing is redrawn
+    if (mode === 'pause') { touch.show(false); return; }  // nothing moves, nothing is redrawn
+    // Upright there is no room for the controls: wait until the phone is turned
+    if (mode === 'fight' && touching() && upright.matches) { pause(); return; }
+    touch.show(touching() && !!match && (mode === 'fight' || mode === 'intro'));
+    if (match && mode !== 'demo') touch.update(match);
     time += dt;
     if (mode === 'fight') adapt(dt);
 
@@ -455,10 +507,11 @@ function frame(now) {
         director.rotate && read.turn && director.rotate(read.turn);
         // An ultimate's close-up holds the match for a moment
         if (!director.cinematic) {
-            acc += dt;
+            slowFor -= dt;
+            acc += slowFor > 0 ? dt * 0.3 : dt;
             while (acc >= TICK) {
                 previous = match.fighters.map(f => ({ ...f.pos }));
-                if (mode === 'demo') for (const e of match.step(demoInputs())) { fx.on(e, match); audio.on(e, match); if (e.type === 'cast' && e.key === 'ultimate') director.hero(match.fighters[0]); if (e.type === 'hit') { hurtFlash[e.who] = 0.09; director.kick(e.big ? 0.3 : 0.08); } }
+                if (mode === 'demo') for (const e of match.step(demoInputs())) { fx.on(e, match); audio.on(e, match); if (e.type === 'cast' && e.key === 'ultimate') director.hero(match.fighters[0]); if (e.type === 'hit') { hurtFlash[e.who] = 0.09; squash[e.who] = e.big ? 1 : 0.6; director.kick(e.big ? 0.3 : 0.08); } }
                 else handle(match.step([mode === 'fight' ? read.buttons : idle, rival(match, 1)]));
                 acc -= TICK;
                 if (director.cinematic) { acc = 0; break; }
@@ -472,8 +525,15 @@ function frame(now) {
             models[i].root.visible = !(f.safe > 0 && f.state === 'free' && Math.floor(time * 12) % 2);
             hurtFlash[i] -= dt;
             models[i].animate(viewOf(f, { hurtFlash: hurtFlash[i] * settings.flash, won: match.winner === i }), match.frozenByHit ? dt * 0.1 : dt, time);
+            // Struck bodies flatten and spring back; while the hit holds, they shiver
+            const s = settings.reducedMotion ? 0 : squash[i] = Math.max(0, squash[i] - (match.frozenByHit ? 0 : dt * 6));
+            models[i].root.scale.set(1 + s * 0.22, 1 - s * 0.26, 1 + s * 0.22);
+            if (s && match.frozenByHit) models[i].root.position.x += Math.sin(time * 90) * 0.06 * s;
         });
         director.update(dt, match.fighters, locked, physics, camera.aspect, match.winner);
+        punch = Math.max(0, punch - dt * 5);
+        const fov = 36 - (settings.reducedMotion ? 0 : punch * 3.5 * settings.shake);
+        if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
         match.fighters.forEach((f, i) => { if (director.blocks(f.pos)) models[i].root.visible = false; });
         arena.clearView(camera.position, match.fighters.map(f => f.pos));
         if (mode !== 'demo') hud.update(dt, match, camera, locked);

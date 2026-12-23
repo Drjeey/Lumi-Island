@@ -12,6 +12,7 @@ export const keyName = code => ({ Mouse0: 'Left click', Mouse1: 'Middle click', 
 export function createInput(canvas, settings) {
     const held = new Set(), tapped = new Set();
     let listening = null, dragX = null, turnBy = 0, padPrev = [];
+    const stick = { x: 0, y: 0 };  // the touch stick
     const bound = code => ACTIONS.some(([id]) => settings.keys[id].includes(code));
 
     function down(code, e) {
@@ -27,6 +28,7 @@ export function createInput(canvas, settings) {
     addEventListener('keyup', e => held.delete(e.code));
     canvas.addEventListener('pointerdown', e => {
         canvas.focus();
+        if (e.pointerType === 'touch') return;  // a finger on the scenery is not a mouse click
         if (e.button === 1) { dragX = e.clientX; e.preventDefault(); return; }
         down('Mouse' + e.button, e);
     });
@@ -35,11 +37,16 @@ export function createInput(canvas, settings) {
     addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('blur', () => { held.clear(); dragX = null; });
 
-    const on = id => settings.keys[id].some(c => held.has(c) || tapped.has(c));
+    const on = id => held.has('Touch:' + id) || tapped.has('Touch:' + id) || settings.keys[id].some(c => held.has(c) || tapped.has(c));
 
     return {
         listen(done) { listening = done; },
-        clear() { held.clear(); tapped.clear(); },
+        clear() { held.clear(); tapped.clear(); stick.x = stick.y = 0; },
+        // Touch controls press the same actions as keys
+        press(id) { if (!held.has('Touch:' + id)) { held.add('Touch:' + id); tapped.add('Touch:' + id); } },
+        release(id) { held.delete('Touch:' + id); },
+        stick(x, y) { stick.x = x; stick.y = y; },
+        turn(amount) { turnBy += amount; },
         // cameraYaw turns "up the screen" into a direction in the arena
         read(cameraYaw) {
             const pad = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean);
@@ -49,6 +56,7 @@ export function createInput(canvas, settings) {
             for (const k in out) if (typeof out[k] === 'boolean') out[k] = on(k) || padOn(k);
             let x = (on('right') ? 1 : 0) - (on('left') ? 1 : 0), y = (on('up') ? 1 : 0) - (on('down') ? 1 : 0);
             if (pad) { if (Math.abs(pad.axes[0]) > 0.2) x = pad.axes[0]; if (Math.abs(pad.axes[1]) > 0.2) y = -pad.axes[1]; }
+            if (stick.x || stick.y) { x = stick.x; y = stick.y; }
             const len = Math.hypot(x, y);
             if (len > 1) { x /= len; y /= len; }
             out.mx = Math.cos(cameraYaw) * x - Math.sin(cameraYaw) * y;

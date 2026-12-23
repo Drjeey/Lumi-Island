@@ -27,6 +27,12 @@ export function createRival(level, random = Math.random) {
         }
         if (now < guardUntil) { const hold = emptyInput(); hold.block = true; return hold; }
 
+        // Follow a hit that landed: a combo ender, or jump after a launcher. Better rivals do it more often
+        if (self.state === 'attack' && self.landed && self.t === self.move.windup + self.move.active) {
+            if (self.moveKey === 'light' && self.chain > 0 && random() < d.special) { const go = emptyInput(); go.heavy = true; return go; }
+            if (self.moveKey === 'launcher' && random() < d.special) { const go = emptyInput(); go.jump = true; next = now; return go; }
+        }
+
         // A button is only a press if it was up the tick before, so plans let go after two ticks
         if (now < next) {
             if (now > next - d.think + 2) for (const k of ['light', 'ranged', 'signature', 'special', 'ultimate', 'grab', 'jump', 'dodge']) plan[k] = false;

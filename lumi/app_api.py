@@ -57,3 +57,14 @@ class AppAPI(PracticalAPI, SettingsAPI):
 
     def battle_save(self, text):
         return _save(BATTLE_PATH, text)
+
+    # --- Play on phone: a QR code for the Battle Realm's web copy ---
+    def battle_phone(self):
+        from . import phone
+        try:
+            import segno
+        except ImportError:
+            return {'error': 'The QR code package is missing. Run: pip install -r requirements.txt'}
+        url = phone.address(_load(ROOM_PATH))
+        code = segno.make(url, error='m', micro=False)
+        return {'url': phone.SITE, 'qr': code.svg_data_uri(scale=6, border=4, dark='#1C1C1E', light='#FFFFFF')}

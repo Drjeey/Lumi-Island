@@ -22,13 +22,15 @@ function sprite(shape) {
     if (shape === 'shard') path([[32, 1], [44, 32], [32, 63], [20, 32]]);
     else if (shape === 'streak') path([[38, 0], [18, 34], [30, 34], [24, 64], [48, 26], [35, 26], [46, 0]]);
     else if (shape === 'star') path([...Array(10)].map((_, i) => { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 11 : 31; return [32 + Math.cos(a) * r, 32 + Math.sin(a) * r]; }));
+    else if (shape === 'ring') { x.clearRect(0, 0, 64, 64); x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.stroke(); }
+    else if (shape === 'burst') { x.clearRect(0, 0, 64, 64); path([...Array(16)].map((_, i) => { const a = i / 16 * Math.PI * 2, r = i % 2 ? 7 : i % 4 ? 20 : 31; return [32 + Math.cos(a) * r, 32 + Math.sin(a) * r]; })); }
     else if (shape === 'leaf') { x.beginPath(); x.ellipse(32, 32, 30, 14, -0.7, 0, 7); x.fill(); }
     else x.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
 }
 
 export function createFx(scene, settings) {
-    const soft = sprite('dot'), shapes = { dot: soft, shard: sprite('shard'), streak: sprite('streak'), star: sprite('star'), leaf: sprite('leaf') };
+    const soft = sprite('dot'), shapes = { dot: soft, shard: sprite('shard'), streak: sprite('streak'), star: sprite('star'), leaf: sprite('leaf'), ring: sprite('ring'), burst: sprite('burst') };
     const particles = [];
     for (let i = 0; i < 420; i++) {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -73,6 +75,29 @@ export function createFx(scene, settings) {
     function flash(at, color, power = 2.5) {
         const l = lights[lightAt = 1 - lightAt];
         l.color.setHex(color); l.position.set(at.x, at.y + 1, at.z); l.intensity = power * settings.flash;
+    }
+
+    // The arc a swing cuts through the air: a crescent that sweeps with the blow and fades
+    const slashGeo = new THREE.RingGeometry(0.6, 1, 28, 1, -1.25, 2.5);
+    const slashes = [];
+    function slash(at, face, color, size, tilt = 0, height = 0.9) {
+        const turn = new THREE.Group(), m = new THREE.Mesh(slashGeo, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+        m.rotation.x = -PI / 2;
+        turn.add(m);
+        turn.position.set(at.x, at.y + height, at.z);
+        turn.rotation.set(0, face - PI / 2, tilt, 'YXZ');
+        scene.add(turn);
+        slashes.push({ turn, m, size, life: 0.16, max: 0.16 });
+    }
+
+    // The moment of contact: a star flash, a ring snapping outward, and streaks thrown away from the attacker
+    function impact(at, color, strength, dir) {
+        spark(at, { color: 0xFFFFFF, shape: 'burst', life: 0.1, size: 1.3 * strength });
+        spark(at, { color, shape: 'ring', life: 0.2, size: 0.5 * strength, grow: 4 });
+        for (let i = 0; i < many(7 * strength); i++) {
+            const a = dir + (Math.random() - 0.5) * 1.5, v = (6 + Math.random() * 8) * Math.sqrt(strength);
+            spark(at, { color: i % 2 ? color : 0xFFFFFF, shape: 'dot', vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: (Math.random() - 0.3) * 6, gravity: 14, life: 0.18 + Math.random() * 0.18, size: 0.16 * strength });
+        }
     }
 
     // Lightning: a jagged bright line with a softer one beside it, gone in a blink
@@ -214,13 +239,41 @@ export function createFx(scene, settings) {
             b.line.material.opacity = Math.max(0, b.life / b.max);
             if (b.life <= 0) { scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); bolts.splice(i, 1); }
         }
+        for (let i = slashes.length - 1; i >= 0; i--) {
+            const s = slashes[i];
+            s.life -= dt;
+            if (s.life <= 0) { scene.remove(s.turn); s.m.material.dispose(); slashes.splice(i, 1); continue; }
+            const u = 1 - s.life / s.max;
+            s.m.rotation.z = (u - 0.5) * 1.6;
+            s.turn.scale.setScalar(s.size * (0.7 + 0.45 * u));
+            s.m.material.opacity = 0.85 * (1 - u * u);
+        }
         for (const l of lights) l.intensity *= Math.pow(0.012, dt);
     }
 
     // What each match event looks like
     function on(e, match) {
         const fighter = e.who !== undefined ? match.fighters[e.who] : null;
-        if (e.type === 'hit') { burst(e.at, e.element, e.big ? 34 : 14, e.big ? 8 : 5); flash(e.at, PALETTE[e.element].main, e.big ? 3 : 1.4); if (e.big) ring({ x: e.at.x, y: e.at.y - 0.8, z: e.at.z }, PALETTE[e.element].main, 0.4, 3, 0.35); }
+        if (e.type === 'hit') {
+            const main = PALETTE[e.element].main, strength = e.finisher ? 1.8 : e.big ? 1.45 : 0.8 + Math.min(0.5, e.combo * 0.08);
+            burst(e.at, e.element, e.big ? 26 : 10, e.big ? 8 : 5);
+            impact(e.at, main, strength, e.dir);
+            flash(e.at, main, e.big ? 3 : 1.4);
+            if (e.big) ring({ x: e.at.x, y: e.at.y - 0.8, z: e.at.z }, main, 0.4, e.finisher ? 4 : 3, 0.35);
+            if (e.finisher === 'Launcher') for (let i = 0; i < many(16); i++) spark({ x: e.at.x + (Math.random() - 0.5) * 1.2, y: e.at.y - 0.8, z: e.at.z + (Math.random() - 0.5) * 1.2 }, { color: i % 2 ? main : 0xFFFFFF, shape: 'dot', vy: 7 + Math.random() * 6, life: 0.3, size: 0.24 });
+        }
+        if (e.type === 'slam') {
+            const c = PALETTE[e.element];
+            ring(e.at, c.core, 0.4, e.range * 1.2, 0.35); ring(e.at, c.main, 0.2, e.range, 0.55); dust(e.at, 22); flash(e.at, c.main, 4);
+            for (let i = 0; i < many(20); i++) { const a = Math.random() * PI * 2, v = 2 + Math.random() * 4; spark({ x: e.at.x, y: e.at.y + 0.1, z: e.at.z }, { color: i % 2 ? 0xB89A90 : c.main, solid: i % 2 === 1, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 3 + Math.random() * 4, gravity: 18, life: 0.6, size: 0.3 }); }
+        }
+        if (e.type === 'release' && e.kind === 'melee') {
+            const c = PALETTE[e.element], f = match.fighters[e.who], key = e.key;
+            const tilt = key === 'launcher' ? 1.25 : key === 'light' ? (f.chain % 2 ? -0.35 : 0.35) : key === 'smash' ? -0.15 : 0.1;
+            const size = key === 'smash' ? 2.3 : key === 'heavy' ? 2 : key === 'launcher' ? 1.8 : 1.45;
+            slash(e.at, f.face, c.main, size, tilt);
+            if (key !== 'light') slash(e.at, f.face, c.core, size * 0.8, tilt);
+        }
         if (e.type === 'blocked') { burst(e.at, fighter.def.element, 6, 3, 0.25); }
         if (e.type === 'parry') { for (let i = 0; i < many(26); i++) { const a = i / 26 * PI * 2; spark(e.at, { color: 0xFFFFFF, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, life: 0.3, size: 0.4 }); } flash(e.at, 0xFFFFFF, 3); }
         if (e.type === 'guardbreak') { burst(e.at, 'ice', 30, 7); flash(e.at, 0xffffff, 3); }
@@ -267,6 +320,8 @@ export function createFx(scene, settings) {
 
     // Nothing left over from a demo or a match behind the selection screen
     function clear() {
+        for (const s of slashes) { scene.remove(s.turn); s.m.material.dispose(); }
+        slashes.length = 0;
         for (const map of [shotMeshes, patchMeshes, trapMeshes, zoneMeshes]) { for (const m of map.values()) scene.remove(m); map.clear(); }
     }
 
