@@ -2944,3 +2944,160 @@ The user chose layout B of three mockups.
 
 - Deployed the current build (combos, sound, new selection screen) to https://lumi-battle-arena.netlify.app (team `mrjayhub`, project id a1ae2c6b-35b9-4d1e-b8f0-b264c43a36f1). `lumi/phone.py` now points the QR code there.
 - The old lumi-battle-realm site is still up on the previous account with the older build.
+
+## Living room, phases 1 to 3: interaction framework and core furniture (2026-12-23)
+
+**Brief:** the user's "Lumi World: Living Room Experience" master prompt (nine phases). Built: phase 1 (audit, `design/room-interaction-audit.md`), phase 2 (framework) and phase 3 (core furniture). Committed 24 Dec 2026, not released.
+
+**What changed**
+- `design/prototype/js/nook-act.js`: one framework for every object. Tap or click it, pick from a small menu, Lumi walks there and does it, with a close camera view. Hover ring and name, "Look around" button, keys `,` `.` (cycle), `E` (nearest), `1` to `9`, `Escape`. Walking, touching Lumi, opening a tray or Escape cancels.
+- `nook-things.js`: bed (sit, bounce, lie, sleep, hide, bunny, pillow, peek under), wardrobe with opening doors, mirror with a real reflection and poses, outfit reactions, curtains that dim the room, fridge, aquarium (new), and actions for the table, bath, toys, window seat, tree, shelves, lamp, plant, bookshelf and rug. Lumi sometimes uses nearby things by herself.
+- `nook-desk.js` (new desk corner): computer with a small screen (type, draw, fish), notebook, headphones, speaker, desk lamp.
+- The floor lamp moved slightly (it covered Lumi at the aquarium) and the mirror moved to face the room. The old tap spots are replaced by the action menus.
+- Curtain, desk lamp, computer and the under-bed find are saved with the room.
+
+**Choices**
+- No Jolt yet: nothing here needs real physics. Planned for toys (phase 4).
+- The reflection is small, updated every other frame and only when Lumi is near.
+
+**Fixed while testing:** Escape on an action menu also opened the pause menu and could leave the room.
+
+**Tested**
+- Browser: every action run in a stepped sweep with no errors and no stuck position; real click on an object; real keys (`.`, `1`, `Escape`); walking away and opening another tray cancel an action; 25 rapid requests in a row; unprompted use; saved state after reload; 375px wide menu.
+- All 68 Node and 63 Python tests pass.
+- Real pywebview window 1040x740, Intel Iris Xe: about 54.6 fps at rest, at the mirror and at the desk, the same as the released room. Measured on a throwaway copy with the CSP removed.
+
+**Not done**
+- Not played by hand, sound never heard, touch not tried on a real device, full-screen speed unmeasured, installer not rebuilt. Night lighting and the close views of the fridge, drawing and headphones were not looked at.
+- At the desk and aquarium Lumi's face is only partly visible.
+- Phases 4 to 9: physics toys, richer behaviour and emotions, themes and placement, more secrets, separate sound levels, full QA.
+
+## Living room, phase 4: loose toys and the desk drawer (2026-12-23)
+
+Committed 24 Dec 2026, not released.
+
+**What changed**
+- New `design/prototype/js/nook-toys.js`: a beach ball, two floor cushions, a pile of books and a block tower. Press and drag to move them, let go while moving to throw.
+- Toys bounce off the wall, furniture, each other and Lumi. Walking into one pushes it, a ball thrown at her is batted back, and she cheers when the tower falls.
+- Tap a toy for its menu (kick, bowl at the tower, flop on a cushion, tidy up), so the keyboard reaches all of it. "Tidy up" is also on the toy chest.
+- A desk drawer that slides open, with a glass marble to find that then stays in the room.
+
+**Choices**
+- Own small physics instead of Jolt: Jolt would need the room's security policy loosened (`wasm-unsafe-eval`) and a large library, for a few soft toys. Toys are round footprints, so a cube corner can overlap slightly and piles do not restack by themselves.
+- Toys stay out of the front strip, which the room's panel covers.
+- Toy positions are not saved: the room starts tidy each visit. The found marble is saved.
+
+**Tested**
+- Browser: real drag throws the ball and knocks the tower over; real tap opens its menu; bowl, flop, bump, drawer, marble, tidy, pushing by walking, stacks staying put, toys coming to rest, marble kept after reload. No errors.
+- All Node (68) and Python tests pass.
+- Real window, Intel Iris Xe: frame rate varied from 38 to 60 fps between runs, for the released room too; all toys flying was no slower than rest within a run.
+
+**Not done**
+- Not played by hand, so throw strength and push feel are unjudged. Sound never heard. Touch not tried on a real device.
+
+## Living room, phase 5: moods and things she does herself (2026-12-23)
+
+Committed 24 Dec 2026, not released.
+
+**What changed**
+- New `design/prototype/js/nook-feel.js`, on top of the existing mind in `nook-mind.js`.
+- Moods show: the panel says how Lumi feels, and her posture and face follow (droop when sleepy, little hops when playful, head tilts when curious, turning her back when huffy). She watches toys that fly past.
+- What happens to her changes her mood (sleeping restores energy, dancing and toys cheer her, the aquarium calms her). She winds down at night and is brisk in the morning.
+- Contextual behaviour, each with a rest period: switches a lamp on at dusk, opens curtains in the morning, puts scattered books and blocks back, offers the ball, dances to the speaker, lies down when tired, looks for stars, says she is there after a long quiet, greets you, comments on light changes.
+- The player comes first: nothing starts while you are busy or in the first seconds after input, and a tap or key takes back whatever she started. Quiet during focus.
+
+**Fixed:** the older "peek" wander could open a corner's menu (kitchen, bath, play, Christmas tree) on its own. She now only walks over and looks. This is also in the released room.
+
+**Tested**
+- Browser: each new behaviour triggered directly; a key press stops her walk and a tap stops her action; 11 unattended minutes ran 14 kinds of behaviour with no menus opened and no errors; night view checked.
+- All Node (68) and Python (63) tests pass.
+- Real window, Intel Iris Xe: 53 to 57 fps, and she acted on her own during the run.
+
+**Not done**
+- Not watched by hand at normal pace, so how often she acts and how strong the postures look are unjudged. Sound never heard.
+- Moods are not saved between visits. No new body parts or facial art: moods use the existing faces.
+
+## Living room, phase 6: themes, decorations and weather (2026-12-23)
+
+Committed 24 Dec 2026, not released.
+
+**What changed**
+- New `design/prototype/js/nook-decor.js`, opened by a **Decorate** button in the room panel.
+- Colours: six themes change wall, lower wall, floor, rug and curtains together.
+- Things: cactus, teddy, beanbag, globe, desk fan, star light, star rug and wall clock. Put out, drag, turn, put away (mouse, or arrow keys, R and Delete). Each has its own small action; the clock shows the real time.
+- Layouts: three slots that keep the colours and the things put out.
+- Weather: clear, rain, snow or "Surprise me" (changes by day; snow only in December), seen in the window, with softer light and rain drips when Sound is on.
+- Saved in the room's existing save file under `nkd`.
+
+**Decision:** the built-in furniture cannot be moved. Its actions, walk spots and camera views are tied to where it stands. Only the added things move.
+
+**Fixed (from phase 4):** the pile of loose books and the bookshelf had the same id `books`, so the bookshelf's Read action was lost. The pile is now `pile`.
+
+**Tested**
+- Browser: a real mouse drag, arrow keys, R and Escape; every thing's action; layout save and load; choices kept after reload; toys and walking with everything out; opening another tray closes Decorate; 375px wide; no errors.
+- All Node (68) and Python (63) tests pass.
+- Real window, Intel Iris Xe: 54 fps both with nothing out and with all eight things out in the rain.
+
+**Not done**
+- Not played by hand. Rain sound never heard.
+- Lumi does not yet react to weather or decorations on their own.
+- Things can overlap furniture slightly at the edges, and cannot go in the front strip.
+
+## Living room, phase 7: secrets and combinations (2026-12-23)
+
+Committed 24 Dec 2026, not released.
+
+**What changed**
+- New `design/prototype/js/nook-secret.js`: nine secrets, listed with clues in a **Secrets** card. Found ones are saved (`nks`) and play again when set up again.
+- Secrets: the lost sock (under the bed), a shooting star, rain lullaby, living room disco, fish choir, teddy beside the beanbag, stars on the walls, a ball floating on the fan's breeze, and the marble knocking the tower.
+- Hints: a faint twinkle over an unsolved spot every so often; the bookshelf and notebook read out a clue. All nine found puts a golden star on the wall.
+- Lumi now goes to the window when it rains or snows and visits things you put out. Her own actions never solve a secret.
+
+**Tested**
+- Browser: all nine triggered and counted; none solved by 400 seconds of Lumi on her own; bookshelf clue; Escape and switching with Decorate; no errors.
+- All Node (68) and Python (63) tests pass.
+- Real window, Intel Iris Xe: results swung from 31 to 52 fps both with and without the new file, so no difference could be measured. Earlier phases measured 54; the frame rate should be checked again on a quiet machine in phase 9.
+
+**Not done**
+- Not played by hand, so whether the clues are fair is unjudged. Sound never heard.
+
+## Living room, phase 8: sound levels and polish (2026-12-23)
+
+Committed 24 Dec 2026, not released.
+
+**Found:** the app hides the game's top bar, so there was no visible way to turn sound on in the room.
+
+**What changed**
+- New `design/prototype/js/nook-sound.js`: a **Sound** button in the room panel. Sound and music on or off, and separate levels for effects, Lumi's voice, room sounds and music. Sound on/off and the three new levels are saved (`snd`).
+- Room sounds: rain and fan hum, birds by day, crickets at night, the wall clock ticking. Sound pauses when the window is hidden.
+- `core.js`: `tone()` now scales by a channel level (`MIX`, `mixAs`). This is shared by the whole game, and unchanged at full level.
+- New `design/prototype/js/nook-polish.js`: window light on the floor, soft shade under decorations, Lumi showing faintly through anything in front of her, and **Centre view** (button or key 0) once the view has been moved.
+
+**Tested**
+- Browser: sound on, a slider, levels kept after reload, rain and fan sounds running, Lumi behind the floor lamp, Centre view, no errors.
+- Node (73) and Python (63) tests pass. One Python run had a single error that did not recur on the next run; another session was editing the repo at the time.
+- Real window, Intel Iris Xe, two runs: 57 and 55 fps as opened; 54 and 51 with all decorations, rain, fan and sound on.
+
+**Not done**
+- Nothing has been listened to: levels and the character of each sound are unjudged.
+- No new micro-animations or material changes beyond the light and shade above.
+- Music on/off is not remembered between visits, as before.
+
+## Living room, phase 9: saves and QA of the whole (2026-12-23)
+
+Committed 24 Dec 2026, not released.
+
+**Checked**
+- All 75 actions on all 37 things, one at a time: no errors, no stuck states.
+- 850 random rapid actions (walking, trays, keys, tosses, lighting, leaving and re-entering): no errors, no two trays open, no lost panel.
+- Switching to three other worlds with each tray, menu, nap or music running (24 cases): all closed and came back cleanly.
+- Saves: none, not JSON, an old save, wrong types, an array, a string and nulls all load. Old values are kept and the new keys are added. The room save is about 3 KB against the 200 KB limit.
+
+**Fixed:** leaving the room while a secret's sparkles were playing left them in the scene for good. Object count now stays level over repeated cycles.
+
+**Tests:** Node 111 and Python 70 pass (some of these belong to other work in the repo).
+
+**Outstanding**
+- Frame rate could not be judged: the same build read anywhere from 11 to 60 fps in a real window today, and the released room 14 to 44. The new room does issue more draw calls (about 325 a frame against 80 to 190), so merging the small meshes is the thing to try if it feels slow.
+- Nothing has been played by hand and no sound has been listened to.
+- The real app's save-to-file step was not exercised end to end; only the room page and the app's Python tests.
