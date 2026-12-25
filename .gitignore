@@ -17,6 +17,9 @@ focus_log.json
 reminders.json*
 room.json*
 battle.json*
+aqua.json*
+dragons.json*
+winter.json*
 
 # HyperFrames caches
 video/.hyperframes/

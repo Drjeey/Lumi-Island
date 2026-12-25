@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aqua Adventures</title>
+<link rel="stylesheet" href="aqua.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="The lagoon"></canvas>
+
+<div id="hud" hidden>
+    <p class="pill" id="count"><i class="shell" aria-hidden="true"></i><span id="shells" aria-label="Shells found"></span></p>
+    <p id="errand" hidden></p>
+    <div id="way" hidden aria-hidden="true"><i></i><span></span></div>
+    <p class="pill" id="toast" aria-live="polite"></p>
+    <div id="bubble" aria-live="polite" hidden><b id="bubbleName"></b><p id="bubbleText"></p><span id="bubbleMore"></span></div>
+    <div id="craft" hidden><b id="craftName"></b><span id="craftMain"></span><span id="craftMore"></span><p id="craftKeys"></p></div>
+    <p id="finder" class="pill" hidden><i></i><i></i><i></i><i></i><i></i><span id="finderText"></span></p>
+    <div id="depth" hidden><span id="depthText"></span><div class="line"><i id="depthMark"></i></div></div>
+    <div id="place" aria-live="polite"><b id="placeName"></b><span id="placeText"></span></div>
+    <p id="note" aria-live="polite"></p>
+    <p class="pill" id="hint" hidden><kbd id="hintKey"></kbd> <span id="hintText"></span></p>
+</div>
+
+<section id="menu" class="screen">
+    <div class="title"><p>Lumi World</p><h1>Aqua<br>Adventures</h1></div>
+    <div class="stack">
+        <button type="button" class="primary" id="start" disabled>Jump in</button>
+        <label>Look <select id="skin"></select></label>
+        <div class="row"><button type="button" data-open="settings">Settings</button><button type="button" id="leave">Leave</button></div>
+        <p id="loading" role="status">Filling the lagoon…</p>
+    </div>
+</section>
+
+<section id="pause" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+    <h2 id="pauseTitle">Floating</h2>
+    <div class="row"><button type="button" class="primary" id="resume">Keep swimming</button><button type="button" id="openJournal">Journal</button><button type="button" id="beach">Back to the beach</button><button type="button" id="kingdom" hidden>Coral Kingdom</button><button type="button" id="caves" hidden>Crystal Caves</button><button type="button" id="city" hidden>Sunken Atlantis</button><button type="button" id="tropics" hidden>Tropical Paradise</button><button type="button" data-open="settings">Settings</button><button type="button" id="quit">Title screen</button></div>
+    <dl class="keys">
+        <div><dt>W A S D</dt><dd>Walk and swim</dd></div><div><dt>Mouse</dt><dd>Look around</dd></div><div><dt>Space</dt><dd>Jump, swim up</dd></div><div><dt>C</dt><dd>Dive, swim down</dd></div>
+        <div><dt>Shift</dt><dd>Faster</dd></div><div><dt>Q or right click</dt><dd>Burst of speed</dd></div><div><dt>E</dt><dd>Talk, read, turn, pick up, throw, ride, fish, climb aboard</dd></div><div><dt>J</dt><dd>Journal and map</dd></div><div><dt>F</dt><dd>Sea scooter</dd></div><div><dt>V</dt><dd>Look out from inside the submarine</dd></div><div><dt>Esc</dt><dd>Pause</dd></div>
+    </dl>
+    <p>Lumi can stay under water as long as it likes.</p>
+</section>
+
+<section id="journal" class="screen panel" role="dialog" aria-modal="true" aria-label="Journal" hidden>
+    <div class="top"><div id="tabs" role="tablist" aria-label="Journal pages"></div><button type="button" class="primary" id="closeJournal">Close</button></div>
+    <div id="page" role="tabpanel"></div>
+</section>
+
+<section id="settings" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <h2 id="settingsTitle">Settings</h2>
+    <div id="options"></div>
+    <button type="button" class="primary" id="closeSettings">Done</button>
+</section>
+
+<script src="../room/js/vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

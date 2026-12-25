@@ -1,5 +1,6 @@
 import ctypes
 import json
+import math
 import mimetypes
 import shutil
 import sys
@@ -26,11 +27,13 @@ from .focus import FocusManager
 from . import deadlines, notes, quiz
 from .config import (AUTO_START_NAME, ENTRY_SCRIPT, FROZEN, HIT_COLOR, ICON_PATH, REMINDERS_PATH, MIN_HEIGHT, STORAGE_PATH, TRANSPARENT_KEY,
                      LUMI_COLORS, SKINS, WINDOW_TITLE, WINDOW_WIDTH, Config, is_christmas, seasonal_skin)
+from .clipboard import ClipboardHistory
 from .hotkey import GlobalHotkey
 from .media import MediaWatcher
+from .notifications import NotificationCentre, WindowsNotifications, clean_clock
 from .pcwatch import PcWatcher
 from .reminders import Reminders
-from .system import MONITORINFO, SystemHelpers, Volume, list_monitors
+from .system import MONITORINFO, SystemHelpers, Volume, battery_saver_on, list_monitors
 
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
 # A private copy of user32: declaring argument types on the shared ctypes.windll.user32 would change
@@ -70,6 +73,10 @@ class IslandController:
         self._paint_queued = False
         self._pointer_tracking = threading.Event()  # set while a panel is open
         self._stats_watching = threading.Event()  # set while the dashboard is open
+        self._gaze_wanted = threading.Event()  # set while Lumi's eyes are free to follow the cursor
+        self._gaze_from = (0, 0)  # the middle of Lumi's face, in window pixels
+        self._tray = None
+        self.saver = False  # Windows' battery saver is on
         self._hidden_until = 0
         self._previous_foreground = None
         self._season_sent = None  # the skin and Christmas flag the page last heard about
@@ -82,7 +89,11 @@ class IslandController:
         self.hotkey = GlobalHotkey(self.open_command_bar)
         self.focus = FocusManager(self.push)
         self.pc = PcWatcher(self.config, self.push)
-        self.reminders = Reminders(REMINDERS_PATH, self.push)
+        self.notices = NotificationCentre(self.config, self.push, lambda: self.focus.kind == 'focus' and not self.focus.paused)
+        self.windows_notices = WindowsNotifications(self.config, self.notices)
+        self.clips = ClipboardHistory(self.config, self.push)
+        self._reminder_noted = None
+        self.reminders = Reminders(REMINDERS_PATH, self._push_reminder)
         self.weather = weather.Weather(self.config, lambda: self.push('prefs', self.prefs()))
         self.activity = ActivityBus(self.push)  # what Lumi is doing, as events for the page
         self.agents = AgentManager(self)  # Claude Code and Codex sessions, run here or followed
@@ -92,6 +103,8 @@ class IslandController:
         self._quick = None
         self._selection_hotkey = GlobalHotkey(self._selected_text_tool)
         self._dictation_hotkey = GlobalHotkey(self._start_dictation_tool, self._stop_dictation_tool)
+        self.voice_hotkey = GlobalHotkey(self._voice_key_down, self._voice_key_up)
+        self._voice_down = None  # when the voice shortcut was pressed, while it is held
         self.focus.milestone_allowed = self._milestone_allowed
         self.focus.on_completed = self._focus_completed
         self._chat = None
@@ -105,6 +118,7 @@ class IslandController:
             if self._chat is None:
                 from .chat import ChatController
                 self._chat = ChatController(self)
+                self._chat.holding = lambda: self._voice_down is not None
             return self._chat
 
     def live(self):
@@ -132,6 +146,29 @@ class IslandController:
             if self._chat: self._chat.close()
             self._chat = self._live = None
 
+    # --- the voice shortcut: press it and speak, or hold it for as long as you speak ---
+    HOLD_SECONDS = 0.45
+
+    def _voice_key_down(self):
+        if self.activity.current():  # Lumi is listening, thinking or talking: the shortcut interrupts it
+            self.cancel_run()
+            return
+        self._voice_down = time.monotonic()
+        self._hidden_until = 0
+        self.api.start_listening()
+
+    def _voice_key_up(self):
+        pressed, self._voice_down = self._voice_down, None
+        if pressed is not None and time.monotonic() - pressed >= self.HOLD_SECONDS and self._chat:
+            self._chat.finish_recording()
+
+    def _push_reminder(self, state, data):
+        # The card shows it; the history remembers it once, however often the card has to be shown again
+        if data['id'] != self._reminder_noted:
+            self._reminder_noted = data['id']
+            self.notices.post('Reminder', data['text'], data['when'], urgent=True, shown=True)
+        self.push(state, data)
+
     # --- talking to the page ---
     def push(self, state, data=None):
         if self.window:
@@ -140,7 +177,7 @@ class IslandController:
 
     PREF_KEYS = ('motion', 'lumi_visible', 'lumi_idle', 'scroll_volume', 'hotkey', 'lumi_color', 'celebrations',
                  'skin', 'seasonal_skins', 'sounds', 'sound_volume', 'island_priority',
-                 'outfits', 'snacks', 'checkin')
+                 'outfits', 'snacks', 'checkin', 'dash_tools', 'voice_hotkey')
     # Who your Lumi is: changing one sends the page its new prefs
     BOND_KEYS = ('pet_name', 'personality', 'accessory')
 
@@ -213,6 +250,14 @@ class IslandController:
                 self.hotkey.register(self.config['hotkey'])  # keep the old one working
                 return error
             self.hotkey_error = None
+        if key == 'voice_hotkey':
+            problem = self.voice_hotkey.register(value) if value else self.voice_hotkey.unregister()
+            if problem:
+                if self.config.get('voice_hotkey'): self.voice_hotkey.register(self.config['voice_hotkey'])
+                return problem
+        if key in ('quiet_from', 'quiet_to'):
+            value = clean_clock(value)
+            if value is None: return 'Use a time such as 22:00.'
         if key == 'anchor' and value not in ('top_center', 'free'): return 'Unknown position.'
         if key == 'motion' and value not in ('system', 'full', 'subtle', 'off', 'reduced'): return 'Unknown motion setting.'
         if key == 'lumi_color' and value not in LUMI_COLORS: return 'Unknown colour.'
@@ -242,6 +287,10 @@ class IslandController:
         self.config[key] = value
         self.config.save()
         if key == 'auto_start': self._apply_auto_start()
+        if key == 'tray_icon': self._on_window_thread(self._sync_tray)
+        if key == 'clipboard_history': self.clips.refresh()
+        if key == 'notify_windows': self.windows_notices.refresh()
+        if key.startswith('quiet_') or key == 'notify_windows': self.notices.changed()
         if key in ('anchor', 'monitor'): self._snap()
         if key in AI_KEYS or key in ('pet_name', 'personality'): self.reset_chat()  # the chat is told who it is
         if key == 'agent_watch' and not value: self.agents.forget_watched()
@@ -339,7 +388,8 @@ class IslandController:
         tools = self.quick_tools()
         tools._target = user32.GetForegroundWindow()
         try:
-            tools._dictation.start()
+            from . import microphone
+            tools._dictation.start(microphone.device(self.config))
         except ValueError as error:
             self.push('quick_dictation', {'phase': 'error', 'error': str(error)[:200]})
             return
@@ -423,8 +473,58 @@ class IslandController:
     def hide_for(self, minutes):
         self._hidden_until = time.time() + minutes * 60
 
+    def bring_back(self):
+        """Ends "Hide 1 hour" (the icon by the clock, or a shortcut)."""
+        self._hidden_until = 0
+        if self._hwnd:
+            user32.ShowWindow(self._hwnd, 4)  # SW_SHOWNOACTIVATE
+
+    def hidden(self):
+        return time.time() < self._hidden_until
+
+    # --- the icon by the clock ---
+    def _on_window_thread(self, work):
+        try:
+            from System import Action
+            self.window.native.BeginInvoke(Action(work))
+        except Exception as e:
+            print(f"Window Thread Error: {e}")
+
+    def _sync_tray(self):
+        wanted = bool(self.config.get('tray_icon', True))
+        if wanted == (self._tray is not None):
+            return
+        if not wanted:
+            self._tray.close()
+            self._tray = None
+            return
+        try:
+            from .tray import Tray
+            self._tray = Tray(ICON_PATH, [
+                (lambda: 'Show the island' if self.hidden() else 'Hide for 1 hour',
+                 lambda: self.bring_back() if self.hidden() else self.hide_for(60)),
+                ('Search and commands', self.open_command_bar),
+                None,
+                (lambda: 'Stop the timer' if self.focus.active else 'Focus for 25 minutes',
+                 lambda: self.focus.stop() if self.focus.active else self.focus.start(25)),
+                (lambda: 'End quiet time' if self.notices.quiet_reason() == 'asked' else 'Quiet for 1 hour',
+                 lambda: self.notices.set_quiet(0 if self.notices.quiet_reason() == 'asked' else 60)),
+                None,
+                ('Lumi Tools', self.open_tools),
+                ('Settings', self.open_settings),
+                ('Quit', self.quit),
+            ], self._tray_clicked)
+        except Exception as e:
+            print(f"Tray Error: {e}")
+
+    def _tray_clicked(self):
+        self.bring_back()
+        self.api.open_dashboard()
+
     def quit(self):
+        if self._tray: self._on_window_thread(self._tray.close)
         self.hotkey.unregister()
+        self.voice_hotkey.unregister()
         self._selection_hotkey.unregister();self._dictation_hotkey.unregister()
         if self.app_window: self.app_window.destroy()
         self.permissions.stop()
@@ -437,8 +537,9 @@ class IslandController:
         else: self._pointer_tracking.clear()
 
     def set_stats_watching(self, on):
-        if on: self._stats_watching.set()
-        else: self._stats_watching.clear()
+        for watching in (self._stats_watching, SystemHelpers.watched):
+            if on: watching.set()
+            else: watching.clear()
 
     def _watch_pointer(self):
         # The page can't always tell when the mouse slides off the island onto see-through pixels,
@@ -457,23 +558,37 @@ class IslandController:
                 last = inside
             time.sleep(0.15)
 
+    def watch_gaze(self, on, x=0, y=0):
+        """The page says when Lumi's eyes are free to follow the cursor, and where they are (in window pixels)."""
+        self._gaze_from = (float(x), float(y))
+        if on: self._gaze_wanted.set()
+        else: self._gaze_wanted.clear()
+
     def _watch_gaze(self):
-        # The window is click-through, so the page only sees the mouse over its own shapes.
-        # Tell it where the cursor is (in window pixels) so Lumi's eyes can follow it anywhere.
-        last = None
+        # The window is click-through, so the page only sees the mouse over its own shapes: this lets Lumi's eyes
+        # follow it anywhere. Where the eyes should be is worked out here, and the page hears only when that visibly
+        # changes; each message costs a redraw, and most cursor movement far away moves the eyes by nothing
+        last_cursor, last_look, still = None, None, 0
         while True:
-            time.sleep(0.08)
+            if not self._gaze_wanted.is_set():
+                last_look = None  # the page puts the eyes back by itself
+                self._gaze_wanted.wait()
+            time.sleep(0.12 if still < 20 else 0.3)  # slower once the cursor has been still for a few seconds
             if not self._hwnd or not self._window_visible():
+                time.sleep(0.5)
                 continue
             pt = wintypes.POINT()
             if not user32.GetCursorPos(ctypes.byref(pt)):
                 continue
-            user32.ScreenToClient(self._hwnd, ctypes.byref(pt))
-            cur = (pt.x, pt.y)
-            if last is not None and abs(cur[0] - last[0]) < 3 and abs(cur[1] - last[1]) < 3:
+            if (pt.x, pt.y) == last_cursor and last_look is not None:
+                still += 1
                 continue
-            last = cur
-            self.push('gaze', {'x': pt.x, 'y': pt.y})
+            last_cursor, still = (pt.x, pt.y), 0
+            user32.ScreenToClient(self._hwnd, ctypes.byref(pt))
+            look = eyes_toward(pt.x - self._gaze_from[0], pt.y - self._gaze_from[1], self._scale or 1)
+            if look != last_look and self._gaze_wanted.is_set():
+                last_look = look
+                self.push('gaze', {'x': look[0], 'y': look[1]})
 
     def _window_visible(self):
         return bool(user32.IsWindowVisible(self._hwnd))
@@ -533,7 +648,12 @@ class IslandController:
             if busy != hidden:
                 user32.ShowWindow(self._hwnd, SW_HIDE if busy else SW_SHOWNOACTIVATE)
                 hidden = busy
+                self.notices.set_out_of_sight(hidden)
                 self.push('visibility', {'hidden': hidden})  # Lumi stays quiet while out of sight
+            self.notices.tick()
+            if tick % 10 == 0 and battery_saver_on() != self.saver:
+                self.saver = not self.saver
+                self.push('power', {'saver': self.saver})
             tick += 1
             if tick % 5 == 0 and not hidden:
                 self._snap()
@@ -651,6 +771,9 @@ class IslandController:
         for watcher in (self._watch_visibility, self._watch_pointer, self._watch_stats, self._watch_gaze):
             threading.Thread(target=watcher, daemon=True).start()
         self.pc.start()
+        self.windows_notices.start()
+        self.clips.start()
+        self._on_window_thread(self._sync_tray)
         self.reminders.start()
         self.weather.start()
         recap = threading.Timer(25, self.offer_weekly_summary)  # once the island has settled
@@ -754,6 +877,8 @@ class IslandController:
         self.agents.start()
         self.permissions.start()
         self.hotkey_error = self.hotkey.register(self.config.get('hotkey', 'Win+Alt+Space'))
+        if self.config.get('voice_hotkey') and (problem := self.voice_hotkey.register(self.config['voice_hotkey'])):
+            print(f'Voice shortcut: {problem}')
         if self.config.get('tool_shortcuts'):
             try:self.configure_tool_shortcuts(True)
             except ValueError as error:print(f'Tool shortcut: {error}')
@@ -804,6 +929,16 @@ def _fit_to_screen(width, height):
 
 
 AWAY_AFTER = 600  # seconds
+EYE_REACH = 3     # CSS pixels Lumi's eyes can move from the middle
+
+
+def eyes_toward(dx, dy, scale=1):
+    """Where Lumi's eyes sit (CSS pixels, in half-pixel steps) to look at a point dx, dy window pixels away."""
+    distance = math.hypot(dx, dy)
+    if not distance:
+        return 0.0, 0.0
+    reach = min(EYE_REACH, distance / scale / 50)
+    return tuple(round(reach * v / distance * 2) / 2 for v in (dx, dy))
 
 
 class LASTINPUTINFO(ctypes.Structure):

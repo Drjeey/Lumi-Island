@@ -41,11 +41,15 @@ setx GEMINI_API_KEY "your-key-here"
 ## Using it
 
 - **Glance** at the island: while something is live it shows the focus or break countdown, what's playing, Lumi listening, thinking or speaking, or a short confirmation.
-- **Click** the island (or focus it and press Enter) to open the dashboard: memory, battery, network, a quick note and Focus. While music plays, clicking opens the player; while a timer runs, it opens the focus panel.
+- **Click** the island (or focus it and press Enter) to open the dashboard: your day, and up to four tools you choose. **More** opens the toolbox with all twenty. While music plays, clicking opens the player; while a timer runs, it opens the focus panel.
 - **Focus:** pick 15, 25, 45 or 60 minutes (or a 5-minute break). When a session ends Lumi offers a break, and today's total is shown in the panel.
 - **Click Lumi** to chat by typing. Ask questions, or ask Lumi to do things: "focus for 45 minutes", "add milk to my note", "pause the music", "open Calculator", "how's my battery?".
 - **Press Win+Alt+Space** anywhere to open the command bar: search and open apps, ask Lumi a question, `focus 45`, `break`, `note buy milk`, `chat`, `play`, `next`, `settings`, or search the web.
 - **Agents:** open **Agents** from the dashboard to give Claude Code or Codex a task in a folder (or type `claude <task>` / `codex <task>` in the command bar). Each step shows as a node: thinking, reading, editing, running a command, then done. Sessions you run yourself show up too, and Lumi puts on its reading glasses while any of them works.
+- **Notifications:** reminders and finished agents are kept under **Alerts** in the toolbox, with snooze, dismiss and quiet for an hour. Turn on Windows notifications there and other apps show up too (off by default; read on this PC only).
+- **Controls, Copies, Stopwatch and Remind me** are in the toolbox: volume, microphone and brightness; the last 25 pieces of text you copied (off by default, never saved); laps; and quick reminders.
+- **Talk with a key:** set a shortcut in Settings, then press it and speak, or hold it while you speak.
+- **Icon by the clock:** brings the island back when it's hidden.
 - **Right-click** the island for Settings, Hide for 1 hour, and Quit.
 - **Scroll** on the island to change the volume; the level shows in the island.
 - **Hover** over Lumi and click the mic at its lower right to talk (or type `talk` in the command bar). Lumi answers in a natural online voice; choose another, or the offline Windows voice, in Settings. The first click explains where your voice is sent; click again to start. In Settings you can switch to **Live (preview)** voice, a flowing conversation you can interrupt (headphones recommended).
@@ -111,6 +115,9 @@ Lumi is free and made by one developer. If it helps you, please send any amount 
 | `lumi/api.py` | What the island and Settings pages can ask Python to do, including the command bar |
 | `lumi/config.py` | Paths, defaults and `config.json` |
 | `lumi/system.py` | Memory, battery, network, volume and displays |
+| `lumi/notifications.py` | Notification history, quiet time, and Windows' own notifications (opt-in) |
+| `lumi/clipboard.py` | Recent copies (opt-in, in memory only) |
+| `lumi/microphone.py`, `lumi/tray.py` | Which microphone to use and why it isn't working; the icon by the clock |
 | `lumi/media.py` | What's playing, from Windows' media controls |
 | `lumi/apps.py` | Installed apps and their icons, for the command bar |
 | `lumi/hotkey.py` | The global shortcut |
@@ -139,6 +146,12 @@ Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Is
 | `motion` | `system` (follow Windows), `full` or `reduced` |
 | `lumi_visible` | `false` to show just the island |
 | `hotkey` | The command bar shortcut, default `Win+Alt+Space` |
+| `voice_hotkey`, `mic_device` | The shortcut for talking to Lumi (empty: none) and the microphone (empty: Windows' default) |
+| `dash_tools` | Up to four tools kept on the dashboard |
+| `tray_icon` | `false` to hide the icon by the clock |
+| `notify_windows`, `notify_muted` | Show Windows notifications (off by default), and the apps you muted |
+| `quiet_in_focus`, `quiet_hours`, `quiet_from`, `quiet_to` | When notifications are held back |
+| `clipboard_history` | `true` to keep recent copies in memory (off by default) |
 | `gemini_model` | Chat model, default `gemini-2.5-flash` |
 | `voice_mode` | `standard` (listen, then reply) or `live` (Gemini Live, preview) |
 | `live_model` | Gemini Live model used in live mode |

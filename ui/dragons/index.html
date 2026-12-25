@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragon Realms</title>
+<link rel="stylesheet" href="dragons.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="The Ember Glade"></canvas>
+
+<div id="hud" hidden>
+    <div id="bond" class="card" hidden><b>Kindle</b><span id="stage"></span><div class="bar"><i id="trust"></i></div><span id="young"></span></div>
+    <p id="goal" class="card"></p>
+    <button type="button" id="pauseBtn" aria-label="Pause">II</button>
+    <button type="button" id="journalBtn"><kbd>J</kbd> Journal</button>
+    <p id="note" aria-live="polite"></p>
+    <div id="actions">
+        <button type="button" id="use" class="primary" hidden><kbd>E</kbd> <span id="useText"></span></button>
+        <button type="button" id="ride" hidden><kbd>R</kbd> <span id="rideText"></span></button>
+        <button type="button" id="beat" hidden><kbd>Space</kbd> <span id="beatText">Take off</span></button>
+        <button type="button" id="dive" hidden><kbd>Shift</kbd> Dive</button>
+        <button type="button" id="breathe" hidden><kbd>G</kbd> Flame</button>
+        <button type="button" id="gust" hidden><kbd>H</kbd> Gust</button>
+        <button type="button" id="call" hidden><kbd>F</kbd> <span id="callText">Come with me</span></button>
+    </div>
+    <button type="button" id="skip" hidden>Skip</button>
+</div>
+
+<section id="menu" class="screen">
+    <div class="title"><p>Lumi World</p><h1>Dragon<br>Realms</h1><p class="sub">The Ember Glade</p></div>
+    <div class="stack">
+        <button type="button" class="primary" id="start" disabled>Step through</button>
+        <label>Look <select id="skin"></select></label>
+        <label class="check"><input type="checkbox" id="sound"> Sound</label>
+        <label class="check"><input type="checkbox" id="calmMotion"> Reduce motion</label>
+        <button type="button" id="leave">Leave</button>
+        <p id="loading" role="status">Waking the glade…</p>
+    </div>
+</section>
+
+<section id="pause" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+    <h2 id="pauseTitle">Resting</h2>
+    <div class="row"><button type="button" class="primary" id="resume">Keep exploring</button><button type="button" id="title">Title screen</button><button type="button" id="quit">Leave</button></div>
+    <label id="babyRow" hidden>Hatchling's name <select id="babyName"></select></label>
+    <dl>
+        <div><dt>W A S D</dt><dd>Walk</dd></div><div><dt>Shift</dt><dd>Run</dd></div><div><dt>Space</dt><dd>Hop</dd></div><div><dt>Drag</dt><dd>Look around</dd></div><div><dt>Wheel</dt><dd>Nearer and further</dd></div><div><dt>E</dt><dd>Pet, pick, carry, offer, throw, warm</dd></div><div><dt>F</dt><dd>Come with me, wait here</dd></div><div><dt>R</dt><dd>Ride, land, hop down</dd></div><div><dt>Flying</dt><dd>A D steer, W S speed, Space flaps, Shift dives</dd></div><div><dt>G</dt><dd>Flame, once the Elder wakes</dd></div><div><dt>H</dt><dd>Wing gust, once Kindle trusts you</dd></div><div><dt>J</dt><dd>Journal</dd></div><div><dt>Esc</dt><dd>Pause</dd></div>
+    </dl>
+</section>
+
+<section id="journal" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="journalTitle" hidden>
+    <h2 id="journalTitle">Journal</h2>
+    <button type="button" class="primary" id="closeJournal">Close</button>
+    <h3>Kindle's abilities</h3><ul id="powersList"></ul>
+    <h3>Discoveries</h3><ul id="foundList"></ul>
+</section>
+
+<script src="../room/js/vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

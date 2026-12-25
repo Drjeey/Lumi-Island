@@ -285,7 +285,7 @@ class PracticalAPI:
         old.rename(new);self._file=new;return new.name
 
     @result
-    def start_dictation(self):self._dictation.start();return 'Recording. Stop when finished (60 seconds maximum).'
+    def start_dictation(self):from .microphone import device;self._dictation.start(device(self._ctrl.config));return 'Recording. Stop when finished (60 seconds maximum).'
 
     @result
     def stop_dictation(self):return self._dictation.transcribe()

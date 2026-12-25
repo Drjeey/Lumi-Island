@@ -1,4 +1,5 @@
 import json
+import os
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -160,7 +161,10 @@ class FocusManager:
         entries = self._read()[-999:]  # keep the log small
         entries.append({'date': date.today().isoformat(), 'time': datetime.now().strftime('%H:%M'),
                         'minutes': minutes, 'completed': completed})
-        try: FOCUS_LOG_PATH.write_text(json.dumps(entries, indent=1), encoding='utf-8')
+        try:  # written beside it and swapped in, so a power cut can't leave half a log
+            tmp = FOCUS_LOG_PATH.with_name(FOCUS_LOG_PATH.name + '.tmp')
+            tmp.write_text(json.dumps(entries, indent=1), encoding='utf-8')
+            os.replace(tmp, FOCUS_LOG_PATH)
         except Exception as e: print(f"Focus Log Error: {e}")
 
     def totals(self):

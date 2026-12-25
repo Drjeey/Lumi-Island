@@ -18,6 +18,41 @@ The roadmap from the product audit, and a record of each phase as it's done. Ref
 
 ---
 
+## Core app overhaul (25 Dec 2026, Claude Code, uncommitted)
+
+The user asked for a full audit and improvement of everything outside the worlds.
+
+**Problems found and fixed**
+- Lumi's eyes were sent to the page about 12 times a second, even when nothing could change. Python now works out the eye position and sends only visible changes.
+- Invisible animations (the "z"s and thought dots) ran all the time. They run only when shown. Breathing pauses after about 12 quiet seconds, then a breath now and again.
+- Reactions were frozen once Lumi had rested for two minutes. A reaction now wakes Lumi.
+- The network was checked every 10 seconds for ever. Now every 2 minutes unless the figures are open.
+- The dashboard offered four fixed tools. A hidden island was hard to get back. Microphone errors were one vague message. Command search matched only the first word. Tools and Settings shared an icon. The focus log could be damaged by a crash while saving.
+
+**New**
+- Toolbox: 20 tools in four rows, up to four pinned to the dashboard, arrow keys, search.
+- Controls: volume, microphone, brightness (screens that support it), memory, battery, network.
+- Notifications: preview on the island, history grouped by app, snooze, dismiss, mute an app, quiet for an hour, quiet hours, held during focus with a count afterwards. Windows notifications are opt-in.
+- Recent copies (opt-in), stopwatch with laps, quick reminders, tray icon.
+- Voice: talk shortcut (press or hold), microphone choice, mute in live conversations, specific errors with a way to fix them.
+- Two guides (toolbox, notifications). Calmer motion on battery saver.
+
+**Speed** (one core, all processes, mains power, clicks passed through, one sample each)
+
+| | Before | After |
+|---|---|---|
+| Just after use | 21.7% | 15.0% |
+| Settled, 36 s | 16.8% | 10.0% |
+| Cursor moving | 36.0% | 27.1% |
+| Eye messages in 14 s | 162 | 63 |
+| Memory at rest | 231 MB | 243 MB |
+
+Startup varied too much between runs to claim a change.
+
+**Tested in the real app** with a throwaway profile: every toolbox tool except Talk; pinning, arrow keys, Esc, notices, quiet, focus, reminders across a restart, stopwatch, hide and restore, free position, reopening, first launch, settings, and voice states driven by test messages. A crash found this way (a Windows audio object released twice) is fixed; repeated stress runs then passed. 27 new Python tests; Node 149/149.
+
+**Not tested:** a real spoken conversation, the talk shortcut by hand, a second monitor, other display scales, sleep and wake, hours of running, the installer build.
+
 ## Practical tools (8 Dec 2026, implemented; live-device acceptance pending)
 
 The user approved all ten useful functions. They share a normal **Tools** window opened from the island menu/command bar; Lumi's character artwork is unchanged. Architecture and acceptance details: [PRACTICAL-TOOLS.md](design/PRACTICAL-TOOLS.md).
@@ -2934,16 +2969,132 @@ The user chose layout B of three mockups.
 - Nobody has listened to the sounds or felt the combos by hand. Smash, slam and the air chain were tested in the rules, not watched.
 - The site on Netlify is still the older build.
 
-## Battle Realm: new selection screen (23 Dec 2026, not released, not committed)
+## Aqua Adventures, phases 1 and 2: plan and swimming prototype (22 Dec 2026, not released, not committed)
 
-- Fighters are a column on the left, the chosen one stands in the open middle, and name, stats and "See a move" are on the right. Fight is the one large button; Settings, Play on phone and Leave moved to the top right.
-- The screen takes the chosen fighter's colour, shows your win count, and the turn and zoom buttons use drawn icons. The "Lumi World" line above the title is gone.
-- Checked in the browser pane at 1280x760, 960x600, 420x800 and 740x340, including picking a fighter, starting Training and returning, with no console errors. Not yet seen in the Lumi app window or on a real phone.
+Plan, architecture and the verdict on each idea in the brief: `design/aqua-adventures.md`.
 
-## Phone play moved to a new Netlify account (23 Dec 2026)
+**Changes**
+- New world `ui/aqua/`, opened from a new "Aqua Adventures" card in Worlds. Its save is `aqua.json`, apart from the room and Battle Realm.
+- Movement: walk, wade, swim, dive, hover, surface, burst, leap out of the water, plunge off the jetty. Strokes, kicks, rolls and small swim fins are posed on the same Lumi model, so all looks work.
+- Water: waves shared by physics and drawing, refraction, sky and sun reflection, shore foam, rings, light on the sand, colour lost with depth, light shafts, a round window to the sky from below.
+- Physics: Jolt, with its own buoyancy call. Ball, crates, barrel, coconuts and rafts float, stones sink; Lumi can carry and throw them and stand on a raft.
+- A small lagoon to swim in: beach, jetty, corals, seagrass, kelp, a rock arch, a grotto, three schools of fish that gather round a calm Lumi and scatter from a fast one, and 12 shells to find.
+- Flight in over the sea, hints that go away once learned, pause, settings, four graphics levels plus Auto (which remembers where this PC settled).
+- `ui/app-home.js`: the Battle Realm opening code now serves both places. `ui/battle/js/lumi-model.js`: only returns its body parts as well.
 
-- Deployed the current build (combos, sound, new selection screen) to https://lumi-battle-arena.netlify.app (team `mrjayhub`, project id a1ae2c6b-35b9-4d1e-b8f0-b264c43a36f1). `lumi/phone.py` now points the QR code there.
-- The old lumi-battle-realm site is still up on the previous account with the older build.
+**Testing**
+- 59 Python tests (4 new), 13 aqua, 13 battle and 6 character Node tests pass.
+- Real Lumi window with stand-in data: open from Worlds, save, leave, reopen; Battle Realm and Cove still open.
+- Browser pane, with sent key presses: walk, swim, dive, burst, leap, a shell, pick up and throw, pause, settings, change of look, narrow window. No console errors.
+- Speed in the real window (1002x655 at 150%, Intel Iris Xe): Low 60 fps, Medium 45 to 54, High 21 to 22. Auto settles on Medium: 50 to 58 fps. The first open takes about 8 s, the next about 3 s.
+
+**Not done**
+- Nobody has played it by hand: how it feels is unjudged. Mouse look, gamepad and all sound are untested.
+- 60 fps only on Low on this PC. The first seconds after a first visit run slower until Auto settles.
+- Reflections show the sky and sun, not palms or the jetty. It is not a fluid simulation.
+- Effekseer is not used: its effects must be made in its editor. Splashes and bubbles are built in.
+- No quests, characters, boats, other regions, journal, fishing or photo mode: phases 3 to 8. Installer build untried.
+
+## Aqua Adventures, phase 3: Coral Kingdom (23 Dec 2026, not released, not committed)
+
+**Changes**
+- A second place past the lagoon, reached by swimming (no loading): a stone gate, a village of six shell houses round the Heart coral, a flower garden, a bent tunnel, and a hidden round room with a chest. Two currents carry Lumi there and back. Eight more shells; the counter shows the place you are in.
+- Life: three turtles (the two larger can be ridden with E), jellyfish, two mantas, a whale that passes every 95 s, six shy neighbours who wave at a calm Lumi, four more fish schools, flowers that open for a slow visitor.
+- Coral restoration: a spin (Q) over each of five pale patches brings its colour back. All five light the Heart. The chest gives a glowing pearl that follows Lumi. Both are saved.
+- Arrival title, "Coral Kingdom" in the pause menu once visited, its own music scale, a crackling reef, whale and turtle sounds.
+- New files: `js/life.js` (behaviour, no browser), `js/kingdom.js` (drawing). The layout is in `js/world.js`.
+
+**Fixed**
+- Water haze on rock, sand and plants was measured from the middle of the map, not from the camera (Three.js r128 gives `cameraPosition` only to some materials). Shaders now use our own `uEye`. The lagoon looks clearer too.
+- Auto graphics fell to Low because of short hitches at the start. It now ignores the first seconds, steps down only when most frames are slow, and tries one step up after steady play.
+- Drawing is nearest first with the sky last, distant plants thin out, and shadows update less often. In the village on Medium this went from about 28 to 60 fps.
+- `aqua.json*` is now ignored by git.
+
+**Testing**
+- 59 Python, 24 aqua (11 new), 13 battle and 6 character tests pass. The new ones swim the gate, tunnel and hidden room with real physics and check shells, currents, turtle rounds, riding, waking and the whale's path.
+- Browser pane, with helper calls and one sent W key: waking all five patches, riding and letting go, the chest, arrival, pause shortcut, and a save from before this phase.
+- Real window (1002x655 at 150%, Intel Iris Xe, on battery), across several short runs: Medium mostly 50 to 60 fps with dips to 42, Low 50 to 60, High 26 to 55. Auto stayed on Medium.
+
+**Not done**
+- Not played by hand, sound never heard, gamepad untried, installer build untried. Leaving and reopening from Worlds was not repeated after this phase.
+- The neighbours wave but do not talk; no quests, journal or puzzles (phase 4).
+- Light patterns on the sand also show inside the tunnel and the hidden room.
+
+## Aqua Adventures, phase 4: discovery (23 Dec 2026, not released, not committed)
+
+**Changes**
+- Ten people to talk to with E: Pinch the crab on the beach, Old Marlow the turtle by the Heart, Fern the seahorse in the garden, Oona the octopus by an old door, and the six shell-house neighbours. Speech bubbles sit over their heads; a gold sign marks who has something new. They turn, wave, talk, jump for joy and flinch when Lumi rushes.
+- Six errands: deliver a letter, wake the pale coral, show six shells, find three hiding seahorses (they follow Lumi home), open the humming door, bring back four treasures. Things done before being asked still count. Nothing can be failed.
+- Treasure: three people give written map clues; spin over a ring of pebbles to dig. The fourth is in the vault. All four go on stands round the Heart.
+- Puzzle: four stones light up and sound in an order; spin beside each in that order to open the vault. Works without sound. A mistake only starts it again.
+- Reward: Oona's whistle (R under water) calls the nearest big turtle.
+- Journal (J, or from the pause menu): errands and friends, 12 creatures added by swimming close, treasures, map clues, shells, six badges, and a map that clears as eight places are found.
+- On screen: the current errand under the shell counter, a yellow marker towards it when pointing would not spoil a search, and short news top right.
+- New files: `js/story.js` (people, errands, finds, rules; data only), `js/people.js` (drawing), `js/journal.js`. The save has two new fields, `log` and `follow`; old saves still load.
+- One pale coral patch moved, so a spin at the singing stones does nothing else. A spin now counts all the way through, not only where it began.
+
+**Testing**
+- 59 Python, 32 aqua (8 new), 13 battle and 6 character tests pass. New ones: every errand finished in order, things done early, the door puzzle, swimming into and out of the vault with real physics, the whistle, save cleaning, and every sound starting without an error (with a stand-in audio system, not heard).
+- Browser pane, mostly with helper calls that move Lumi: five of the six errands to the end, the puzzle, three digs, the seahorses, all four journal pages, a narrow window; J and E with sent key presses. Errand "Six shells for Pinch" was only finished in the Node test.
+- Real window (1002x655 at 150%, Intel Iris Xe), two short runs: Low 60 fps; Medium mostly 49 to 60, with one reading of 38 at the vault that was 60 the second time; High 25 to 49. Auto stayed on its Medium level. Leaving and reopening from Worlds kept the progress.
+
+**Not done**
+- Not played by hand: whether the clues are clear and the puzzle is fair is unjudged. Sound never heard, gamepad untried (Y talks, Back opens the journal, LB whistles), installer build untried.
+- No moving platforms, water levels or light-beam puzzles; one puzzle only. The neighbours have small talk but no errands of their own.
+- Light patterns on the sand also show inside the tunnel, the hidden room and the vault.
+
+## Aqua Adventures, phase 5: boat, submarine and tools (23 Dec 2026, not released, not committed)
+
+**Changes**
+- Little boat at the jetty (E to board): speeds up, steers, leans, rides the waves, leaves a wake, ties itself up at a berth. In the shallows the sand turns it aside.
+- Lighthouse island, reached only by boat. Pip the puffin keeps it, and asks for the lamp pearl; bringing it back lights the lighthouse.
+- Bubble, Oona's small submarine: find three parts to mend it. It moves in all directions, with a headlight, a depth readout, an outside view and a window view with wheel and dials (V). It carries what it picks up. Safe to 33 m, or 58 m with the strong hull (three lumps of sea iron).
+- The Long Dark, a trench too deep to swim: glowing plants, a new school (Midnight glowfish), the sea iron and the lamp pearl.
+- Tools, both from Pinch: a finder that blinks faster near buried coins, and a sea scooter (F) that is about half as fast again. Neither is needed for ordinary swimming.
+- Boat and Bubble go back to their places by themselves when Lumi is far away. Climbing out is refused, with a note, where Lumi could not swim home.
+- Journal: things to use, a larger map with the island, the trench, B for the boat and S for the submarine. Four more errands, two places, one creature, one badge.
+- New files: `js/craft.js` (how the boat and submarine move; no browser), `js/harbour.js` (drawing them, the island and the trench). No new save fields; old saves still load.
+
+**Found and fixed while testing**
+- The boat could drive straight over the island.
+- The fifth coin lay in water too shallow to dive, and digging only worked under water, so its errand could not be finished. It now lies in 3 m of water, and a spin at the surface digs too when the water is shallow.
+- One coin sat close enough to a coral patch for one spin to do both. The submarine readout could not be read against the pale dashboard.
+
+**Testing**
+- 59 Python, 40 aqua (8 new), 13 battle and 6 character tests pass. New ones use real physics: sailing, turning, beaching, jetty to lighthouse, no swimming to the island or trench, the scooter, Bubble's depth limits and routes, and digging every coin.
+- Browser pane, mostly with helper calls that move Lumi: boarding, docking, the trench, the window view, the lamp errand, every coin, both vehicles returning, all journal pages, a narrow window. E, V and F with sent key presses.
+- Real window (Intel Iris Xe), Medium: sailing 48 to 57 fps, island 57 to 60, trench 54 to 60, window view 53, village 46 to 50 with one first reading of 32. Low and High were not measured. Leaving and reopening kept the progress.
+
+**Not done**
+- Not played by hand: how the boat and Bubble feel to steer is unjudged. The errands were finished in order only in the Node test. Sound never heard, gamepad untried, installer build untried.
+- One boat, one submarine and one hull upgrade. The Long Dark is a single trench; the full Abyss is phase 6.
+
+## Dragon Realms, phases 1 and 2: plan and one living dragon (2026-12-23)
+
+**Brief:** the user's "Lumi World: Dragon Realms" master prompt. It asks for phased, polished delivery, so only its Phase 1 (discovery, plan) and Phase 2 (first dragon) are built. Plan: `design/dragon-realms.md`. Nothing committed.
+
+**What changed**
+- New world `ui/dragons/`, opened from a "Dragon Realms" card on Worlds. The older Dragon World (Roost) is unchanged.
+- The Ember Glade: old tree, pond and waterfall, ruins, berry bushes, far floating islands, fireflies.
+- Kindle, a young Emberwing: skinned body and neck, jointed head with blinking lids, jaw and ears, wings, legs that step on the ground. Looks around, sniffs, scratches, stretches, sits, chases a butterfly, sleeps, reacts to Lumi.
+- Meeting: it hides; running at it startles it, walking up quietly wins it over. Then pet, offer sunberries, play fetch, ask it to follow or wait.
+- Trust in three stages (Newly discovered, Familiar, Trusting). Repeating one thing counts for less each time. At Familiar it follows and can be petted; at Trusting it brings the seed right back and shows a small flame.
+- Your Lumi and skins (reused from the Battle Realm), sound made in code (off until ticked), Reduce motion, automatic sharpness. Saved in `dragons.json` (`dragons_load` / `dragons_save`).
+- `ui/app.css`: Battle Realm card now spans 2 columns so the new card fits.
+
+**Choices**
+- Walking does not use Jolt (height function and round obstacles); Jolt is planned for flight.
+- Effekseer not used: its effects must be authored in the Effekseer editor. Effects are built-in sprites.
+
+**Tested**
+- `node --test tests/dragons.test.mjs` (9) and `python -m unittest tests.test_dragons_app` (4); all 68 Node and 63 Python tests pass.
+- Browser: meeting, poses (look, greet, sleep, celebrate), Worlds grid at 1040x740, open from the card, start, leave, save call, with stand-in app calls. No console errors.
+- Real pywebview window, 640x440, Intel Iris Xe: about 54 fps (sharpness stepped down to 1), W key walks, meeting saves. `ui/art/worlds/dragons.jpg` was captured from it.
+
+**Not done**
+- Not played by hand, sound never heard, touch and gamepad untried (no gamepad support here), full-screen speed unmeasured, installer not rebuilt, progress after closing and reopening the app not checked.
+- No eggs, hatching, riding, flight, quests, other species or regions yet (phases 3 onward).
+- Limbs still read as separate rounded parts close up.
 
 ## Living room, phases 1 to 3: interaction framework and core furniture (2026-12-23)
 
@@ -2971,6 +3122,24 @@ The user chose layout B of three mockups.
 - Not played by hand, sound never heard, touch not tried on a real device, full-screen speed unmeasured, installer not rebuilt. Night lighting and the close views of the fridge, drawing and headphones were not looked at.
 - At the desk and aquarium Lumi's face is only partly visible.
 - Phases 4 to 9: physics toys, richer behaviour and emotions, themes and placement, more secrets, separate sound levels, full QA.
+
+## Dragon Realms: Kindle's new design (2026-12-23)
+
+Asked for a much more realistic dragon, taking inspiration from Elden Ring. The design is original; nothing is copied from the game.
+
+**What changed** (behaviour is the same)
+- Body, neck, tail and legs are now one seamless skinned surface (`js/sculpt.js`), so shoulders and haunches grow out of the body.
+- Scales, belly plates and ember light in the cracks are drawn by the shader (`js/hide.js`).
+- Sculpted skull and jaw with sockets, teeth, tongue, ridged horns and frills; slit amber eyes under heavy brows.
+- Longer neck and legs, jagged spine ridge, bladed tail, torn veined wings with knuckled, clawed bones.
+- Colours darkened to weathered red-brown. New card picture.
+
+**Tested**
+- `tests/dragons.test.mjs` (9) and `tests.test_dragons_app` (4) pass. No console errors.
+- Looked at standing, greeting, sleeping and close up in the browser.
+- Real window, 640x440, Iris Xe: 57 fps, then 50 settled at sharpness 1 (was about 54). About 0.5 s extra to build the model at load.
+
+**Not done:** walking, running and petting not looked at with the new body; not played by hand; full-screen speed unmeasured; the glade is still in the soft cartoon style.
 
 ## Living room, phase 4: loose toys and the desk drawer (2026-12-23)
 
@@ -3043,6 +3212,19 @@ Committed 24 Dec 2026, not released.
 - Lumi does not yet react to weather or decorations on their own.
 - Things can overlap furniture slightly at the edges, and cannot go in the front strip.
 
+## Dragon Realms: the glade at dusk (2026-12-23)
+
+**What changed** (`ui/dragons/js/scenery.js` only; layout and play the same)
+- Heavy dusk sky with a gold horizon, closer haze, warm low sun and cool rim light.
+- Dry golden grass, dark foliage, weathered stone, dark water, fewer and paler flowers.
+- Added broken towers in the far haze, bare dead trees beyond the play area, drifting embers. New card picture.
+
+**Tested**
+- `tests/dragons.test.mjs` passes; looked at in the browser, no console errors.
+- Speed, 640x440 window: 35-55 fps over three runs, sharpness 0.75. The old bright glade also ran at 28-39 in the same spell, so the PC was slower than earlier and the two look comparable. Re-measure on a quiet PC.
+
+**Not done:** full-screen speed unmeasured; not played by hand. The bright glade is not kept in the project.
+
 ## Living room, phase 7: secrets and combinations (2026-12-23)
 
 Committed 24 Dec 2026, not released.
@@ -3060,6 +3242,39 @@ Committed 24 Dec 2026, not released.
 
 **Not done**
 - Not played by hand, so whether the clues are fair is unjudged. Sound never heard.
+
+## Battle Realm: new selection screen (23 Dec 2026, not released, not committed)
+
+- Fighters are a column on the left, the chosen one stands in the open middle, and name, stats and "See a move" are on the right. Fight is the one large button; Settings, Play on phone and Leave moved to the top right.
+- The screen takes the chosen fighter's colour, shows your win count, and the turn and zoom buttons use drawn icons. The "Lumi World" line above the title is gone.
+- Checked in the browser pane at 1280x760, 960x600, 420x800 and 740x340, including picking a fighter, starting Training and returning, with no console errors. Not yet seen in the Lumi app window or on a real phone.
+
+## Phone play moved to a new Netlify account (23 Dec 2026)
+
+- Deployed the current build (combos, sound, new selection screen) to https://lumi-battle-arena.netlify.app (team `mrjayhub`, project id a1ae2c6b-35b9-4d1e-b8f0-b264c43a36f1). `lumi/phone.py` now points the QR code there.
+- The old lumi-battle-realm site is still up on the previous account with the older build.
+
+## Aqua Adventures, phase 6: Sunken Atlantis (2026-12-23, not released, not committed)
+
+The first of the "other regions". The other five are not started.
+
+**Changes**
+- A drowned city east of the Coral Kingdom, reached by an old road and a gate: a plaza with a giant stone Lumi, a palace with a dome, a library with a hidden reading room, an open temple and a broken water bridge. It has its own water colour, light, slow music and fish.
+- Three people: Bram (stone guardian), Orin (nautilus librarian), Sela (sea angel in the palace), with three errands.
+- Things to do: turn four watchers until all look at the palace (turning one also turns the next), read five stone pages, spin beside three tide wheels to start them and light the lamps, find the star behind the library shelf and bring it to the great globe. Reward: the Tide ribbon, for longer bursts under water.
+- Six shells, five places on the map, two journal creatures (Mirror sprat, Ribbon dragon), a badge, two streams, and a pause-menu button to the city once you have been there.
+- New files: `ui/aqua/js/city.js` (the city as data) and `ui/aqua/js/atlantis.js` (its drawing). No new save fields; old saves load.
+- The evening whale now rises over the city's roofs.
+
+**Testing**
+- 45 Aqua tests (5 new, and the errand test now covers the city), 19 battle and character tests and 63 Python tests pass.
+- Browser pane: all three errands played from start to finish with the debug tools, then reloaded with progress kept; journal, map, pause button and submarine looked at; no console errors.
+- Real window, Medium graphics, temporary save: 44 to 60 fps in the city, 60 in the village. Auto had only reached 36 fps in its first seconds, before it had settled. Closing and reopening kept the progress. The user's own save files were unchanged.
+
+**Not done**
+- Not played by hand at normal pace. Sound never heard.
+- Old saves were not opened one by one; a test covers the cleaning of old and broken entries.
+- Tropical Paradise, Crystal Caves, Abyss, Skywater, Forgotten Ocean.
 
 ## Living room, phase 8: sound levels and polish (2026-12-23)
 
@@ -3083,6 +3298,198 @@ Committed 24 Dec 2026, not released.
 - No new micro-animations or material changes beyond the light and shade above.
 - Music on/off is not remembered between visits, as before.
 
+## Aqua Adventures, phase 6, second region: Crystal Caves (2026-12-23)
+
+Nothing committed.
+
+**What was built**
+- **The place:** a hollow hill in the west of the lagoon with real caves in it: an entrance hall, a winding way, a lake with air above it and a small dry beach, a hall of mirrors, a hidden amber nook, a river that carries Lumi out to sea, and a treasure room. Also a waterfall and a hole in the roof to fall in through.
+- **Light puzzles:** turn old mirrors to send a beam on. Two mirrors melt a wall of crystal; five wake the great crystal and open the treasure room. Each has one answer, and turning the furthest mirror the light touches always solves it.
+- **People and errands:** Wick (an axolotl who draws maps) and Vesper (a bat who hangs over the beach), three errands. Gifts: a glow stone that lights dark water, and a prism that colours Lumi's bubbles.
+- **Finds:** five rare crystals, six shells, two creatures (glass tetra, garden snail of the deep), six places, two badges, all in the journal. The hill is on the map, and a Crystal Caves button appears in the pause menu after the first visit.
+- **Light and sound:** its own violet water, no daylight inside, and the six nearest crystals colour the rock and the lake. Its own music, drips and waterfall.
+- New files: `ui/aqua/js/caves.js` (data), `ui/aqua/js/crystals.js` (drawing).
+
+**Changed for the whole world**
+- The camera rises above Lumi when a wall is close behind, and hides Lumi if there is no room at all.
+
+**Testing**
+- 50 Aqua tests (5 new; the errand, shell and people tests now cover the caves), 19 battle and character tests and 69 Python tests pass.
+- Browser pane: the three errands, both puzzles, the gems and the treasure played from start to finish with the debug tools; journal, map and the Crystal Caves button checked; the new camera also tried at 36 places round the kingdom's houses and in the palace.
+- Real window, Medium graphics, temporary save: 49 to 60 fps in the caves, 57 in the village, 55 in Atlantis. Auto reached 51 in its first seconds. Closing and reopening kept the progress. The user's own save files were unchanged.
+
+**Not done**
+- Not played by hand at normal pace. Sound never heard.
+- Close to a wall in the Coral Kingdom the new camera looks down on sunlit sand, which is very bright.
+- Tropical Paradise, Abyss, Skywater, Forgotten Ocean.
+
+## Winterlight Realms, phases 1 and 2: Evergreen Village (2026-12-23)
+
+Nothing committed. The user's Christmas brief has 8 phases and asks for one polished part before the rest. This is phase 1 (audit and plan), phase 2 (the village), and the parts of phases 3 and 4 the village needed.
+
+**What was built**
+- **The place:** `ui/winter/`, a separate page with its own save (`winter.json`), opened from Worlds. A square with a great tree, houses, market stalls, frozen fountain, campfire, bell, pond, cabin, pines and mountains. Time runs from sunset to night, aurora and morning, or can be fixed.
+- **Story:** two quests. Follow the fox's tracks to a buried ornament, show Tove, find five baubles, hang the ornament, and the tree and village light up in a short film. Four villagers with their own lines at each step. Films can be skipped.
+- **Things to do:** decorate the tree (40 places, 6 ornaments, 3 light patterns), light lamps, ring the bell, warm up at the fire, drink cocoa, sit on benches, build a snowman, glide on the pond, throw snowballs, pet the fox, find hidden things. A journal keeps track.
+- **Settings:** four quality levels and Auto, separate volumes, camera sensitivity, snowfall, brightness, time of day, reduced motion. Touch stick for phones.
+- **Materials:** object by object in `design/winterlight-materials.md`, including what was not built.
+- **Shared files changed:** `ui/app.html`, `ui/app.css`, `ui/app-home.js` (card and page), `lumi/app_api.py` (load and save), `.gitignore`. Other worlds' own files were not touched.
+
+**Fixed while testing**
+- The fox stopped just too far from the buried ornament for anyone following it to dig.
+- The journal counted "6 of 5" baubles, and opened scrolled to the bottom.
+- Pines behind the camera were still being drawn. (The first fix did not work; see the speed pass below.)
+
+**Tested**
+- New tests: 9 Node (`tests/winter.test.mjs`: the story from start to finish, following the fox, snowballs at the tin cups, collisions, damaged saves) and 6 Python (`tests/test_winter_app.py`). All 81 Node tests and all Python tests pass. In one earlier run three Aqua tests failed; `tests/aqua.test.mjs` had been changed minutes before by other work, and they pass since.
+- Browser: both quests and every activity above except the fox walk and tin cups (both covered by Node tests), using debug helpers to move about. Keys W, F, J and Esc. Opened from the Worlds card, left again, and the save reached a stand-in for Python. Menu, journal and decorating at phone size, before the last journal and camera changes. No errors from this page.
+- Real window, Intel Iris Xe, 660 x 480. Speeds varied a lot between runs:
+
+| | Slowest to fastest reading |
+|---|---|
+| Medium, square at night | 31 to 60 fps |
+| Medium, on the pond | 27 to 48 fps |
+| High, square | 39 to 44 fps |
+| Low, square | 51 to 57 fps |
+| Ultra, square | 16 fps (one reading) |
+| Auto, various places | 31 to 60 fps |
+
+**Not done**
+- Not played by hand at normal pace. Sound never heard. Touch not tried on a real phone.
+- 60 fps is not held at Medium on this PC, and the pond is the slowest place. Auto's gentler step-down was changed after the last measurement.
+- Saving through the real app has not been watched; the Python side is covered by tests.
+- Missing from the brief: a map, changing the keys, sleigh, storms, light shafts, the other seven regions, the wider story and the finale. The forest path says it is still snowed in.
+
+## Winterlight Realms: speed pass (2026-12-23)
+
+Nothing committed.
+
+**Found**
+- The pine needles, not only the pond mirror, were the main cost: over half of the main picture, plus much of the reflection and the shadows.
+- Pines behind the camera were still drawn. Three.js r128 turns culling off for instanced meshes, so slicing the woods had done nothing.
+- On battery the first start took about 12 seconds, 8 of them building shaders one by one with the page frozen.
+
+**What changed** (all in `ui/winter/js/`)
+- `tree.js`, `materials.js`: needles use a matt material lit at each card's corners. Colours matched to the old look at four times of day.
+- `tree.js`: culling switched on for the pines.
+- `main.js`: below Ultra, shadows are redrawn every second frame and the mirror on the frames between.
+- New `warm.js`: all shaders are requested at once and built side by side, while the page stays awake. Browsers that cannot do this start as before.
+
+**Measured** (Intel Iris Xe, 660 x 480, Medium, night, PC on battery with other apps open, so lower than the first table)
+
+| | Before | After |
+|---|---|---|
+| Graphics time per frame, square | about 47 ms | 28 ms |
+| Graphics time per frame, pond | about 54 ms | 37 ms |
+| Real window, square | 18 to 20 fps | 22 to 27 fps |
+| Real window, pond | 16 to 17 fps | 18 to 21 fps |
+| First start | 12 to 13 s | 7.5 s |
+
+**Tested:** all 81 Node and 69 Python tests pass. Every quality setting drawn in the browser with no errors, compared by eye with the old pictures.
+
+**Not done**
+- Not measured on mains power, where the PC is about twice as fast. 60 fps there is likely in the square but not confirmed.
+- About 4 seconds of the start still freeze the page, mostly drawing the textures and the ground map.
+- Shadows are still the largest single cost. Simpler shadow shapes for the pines would be the next step.
+
+## Winterlight Realms, phase 4: the sleigh (2026-12-23)
+
+Nothing committed.
+
+**What it is**
+- Ansgar's red sleigh waits by the village gate. Press E to climb on. W pulls, S brakes and backs up, A and D steer, Space slides, R goes to the top of the hill, E gets off. On a touch screen: the left stick, plus buttons.
+- A banked track of about 205 m runs from a new hill in the north-east, round the outside of the village, to the gate. It drops 11.6 m and has two small ramps. Lumi can also walk it.
+- **Lantern run:** seven pairs of lanterns between two arches. The clock starts by itself at the top arch. Best time and most lanterns are saved and shown in the journal. Nothing is lost by missing one.
+- Soft by design: it slows down among the houses, people wave when bumped, it is set upright if it tips, and it is turned back gently at the edge.
+
+**How it is built** (all in `ui/winter/js/`)
+- `run.js`: the line of the track, its height, banks, ramps and gates. No drawing, no physics.
+- `sleigh.js`: the Jolt body. The ground, trunks, posts, walls and people are real obstacles. The physics is only fetched when Lumi comes within 5.5 m of the sleigh.
+- `track.js`: the sleigh, lantern posts (they lean when brushed) and arches.
+- `sim.js`: getting on and off, the run, the clock. `main.js`: keys, buttons, chase camera, Lumi's riding pose, snow spray. `audio.js`: runners, bells, bump, lantern notes.
+- `world.js`: the hill is cut into `heightAt`, some outer pines moved off the track, and the walking limit includes it. `index.html` now allows WebAssembly, as Battle Realm and Aqua do.
+
+**Tested**
+- New `tests/winter-sleigh.test.mjs`, 10 tests with the real physics: getting on and off, pulling, braking, reversing, steering, sliding, the town speed limit, climbing the hill, all seven lanterns, best time kept, about 90 seconds of random driving, getting out of a snow bank, bumping people, memory. All pass, with the 9 village tests and all Python tests.
+- In the browser: looked at from several sides, by day, dusk and night, and at phone size. No console errors.
+- In a real window with simulated key presses: rode the whole run.
+
+**Measured** (Intel Iris Xe, 660 x 480, Medium, night, on battery, one run each)
+
+| | Before the sleigh | With it |
+|---|---|---|
+| Square | 26 to 27 fps | 26 fps |
+| Pond | 21 to 24 fps | 21 to 22 fps |
+| First start | 8.1 s | 7.7 s |
+| Riding down | | 29 fps |
+| E to riding | | 0.7 s, longest pause 0.14 s |
+
+**Not done**
+- The user says the sleigh feels good (23 Dec 2026), so speed, grip and lantern spacing stay as they are. Sounds not confirmed. No real phone.
+- Four Aqua tests failed in the last full run (`tests/aqua.test.mjs`). The sleigh does not touch Aqua, and its files had been changed by other work minutes earlier.
+- From the brief: racing against others, sleigh designs to choose, and the flying sleigh (planned with Aurora Skylands).
+
+## Dragon Realms, phase 3: eggs, hatching and fuller bonding (2026-12-23)
+
+**What changed** (nothing committed)
+- Once Kindle is Familiar, an egg appears in the ruin. Carry it to the stone nest by the pond.
+- It warms from your mittens, from Kindle (who goes to it and breathes a small flame) and slowly by itself. It never cools. It cracks at 35% and 70% and hatches at 100%.
+- The hatchling is a young Emberwing: it follows you, naps and plays, can be stroked and fed, and grows with care. Name chosen in the pause menu (Pip, Cinder, Sorrel, Nib, Ash).
+- Two new bond stages: Bonded (Kindle runs to greet you, stronger egg flame) and Best companion (it curls up beside you when you stand still).
+- The camera now stays out of the ruin pillars.
+- New: `js/nest.js`. Saved: `egg`, `warmth`, `baby`, `care`.
+
+**Tested**
+- `tests/dragons.test.mjs` 16 pass; `tests.test_dragons_app` passes.
+- In the browser: took the egg, laid and warmed it, hatched it (warmth set high by hand), stroked the hatchling, saw Kindle curl up, pause menu with the name. No console errors.
+- Real window, 640x440, both dragons: 35-49 fps at sharpness 0.75 (two runs).
+
+**Not done**
+- Not played by hand at real speed (from nest to hatch with no help is about 4 minutes); sound not heard; feeding the hatchling and Kindle's run to greet you checked by tests only; hatchling is a small copy of the adult rig; only one egg.
+- Speed with two dragons should be measured on a quiet PC.
+
+## Aqua Adventures, phase 6, third region: Tropical Paradise (2026-12-23)
+
+**What changed** (nothing committed)
+- Islands north of the first beach: a village with a dock, a hill with a waterfall and pool, a sandbar, a lagoon, two small islands, and a hidden lagoon inside a ring of rocks (the way in is under water).
+- Three people: Juno the otter, Bo the capybara, Kelo the gecko. Four errands: roll three stones out of the brook so the waterfall runs, bring back six lanterns, meet six fish, find three islands.
+- Fishing with a ribbon and no hook, at four places, nine fish. Nothing is hurt and nothing is lost by pulling late.
+- Gifts: a bell, a painted sail (faster boat) and a flower garland (petals when you leap).
+- New animals: Sunstripe angelfish, dolphins, hermit crabs, gulls. Own light, water colour, music and sounds. Seven map places, six shells, two badges, a third boat landing, and a pause menu button to go there.
+- New files: `js/tropics.js` (data and fishing rules), `js/islands.js` (drawing).
+- Fixed while looking: over-bright shallow water, reef corals on dry rock, the float hidden behind Lumi while fishing, a palm in front of the camera, crowded map names.
+
+**Tested**
+- 57 Aqua, 19 battle and character, and 70 Python tests pass.
+- In the browser, with debug jumps between places: the stones, lanterns and islands errands from start to finish, fishing at all four places (4 of 9 fish), the boat, journal and map. No console errors.
+- Real window, 1060x720, Medium: dock, waterfall and hidden lagoon 58 to 60 fps, underwater 54, lagoon 47 to 51, hilltop 40 to 43. The save came back after reopening.
+- Older places, same day, new version against the version before the islands (one run each): first beach 47 to 50 against 49 to 56, coral village 40 to 44 against 43 to 48.
+
+**Not done**
+- Not played by hand. Sound not heard.
+- The six-fish errand and its bell are checked by tests only. The swim under the ring's door is checked by a test, not looked at.
+- The older places may have lost a few fps. The runs overlap, so it needs alternating runs on a quiet PC. The hilltop is the slowest new spot.
+
+## Dragon Realms, phase 4: riding and flight (2026-12-23)
+
+**What changed** (nothing committed)
+- At Trusting, press R beside Kindle to climb on. Ride on foot, Space to take off.
+- In the air: A and D steer, W and S set speed, Space flaps to climb, Shift dives, R lands. A dive's speed lifts you when you pull out. Buttons for Flap, Dive and Land for mouse and touch.
+- Never-fail: it pulls up near the ground, the edge of the sky turns you home, and landing always finds open ground.
+- Eight sky embers to fly through; they come back once all are collected.
+- `js/flight.js` is the flight model; `js/sky.js` is Jolt (the Battle Realm's bundled copy): a ground mesh, trees, rocks, pillars and towers, and Kindle as a sliding round body. The page's CSP now allows WebAssembly.
+- The ground reaches further, and shadows follow you up.
+
+**Tested**
+- `tests/dragons.test.mjs` 22 pass, including flight with real Jolt.
+- Browser: climbed on, took off, turned, collected an ember, landed, narrow layout. No console errors.
+- Real window, 640x440: Jolt loads; flew and landed. 29 fps in the first seconds, 44 fps after, at sharpness 0.75.
+
+**Not done**
+- Flight feel not tried by a person; sound not heard; touch not tried on a touch screen; no gamepad.
+- Speed while flying is the lowest so far; measure on a quiet PC and full screen.
+- The floating islands are out of reach (scenery only). Kindle does not grow to carry you; Lumi looks large on its back.
+
 ## Living room, phase 9: saves and QA of the whole (2026-12-23)
 
 Committed 24 Dec 2026, not released.
@@ -3101,6 +3508,167 @@ Committed 24 Dec 2026, not released.
 - Frame rate could not be judged: the same build read anywhere from 11 to 60 fps in a real window today, and the released room 14 to 44. The new room does issue more draw calls (about 325 a frame against 80 to 190), so merging the small meshes is the thing to try if it feels slow.
 - Nothing has been played by hand and no sound has been listened to.
 - The real app's save-to-file step was not exercised end to end; only the room page and the app's Python tests.
+
+## Dragon Realms, phase 5: Emberfall, the first kingdom (2026-12-23)
+
+**What changed** (nothing committed)
+- A volcanic land reached by flying through the orange ring past the old tree; a green ring leads home.
+- Basalt, lava pools (you cannot walk into them), obsidian spires, a smoking mountain, steam vents that lift you in flight, ember newts.
+- Ashka, the keeper, asks you to relight three braziers: two on foot with Kindle close, one from the air. That wakes the Elder, a much larger dragon.
+- Reward: Kindle breathes flame whenever you press G.
+- New `js/emberfall.js`; the land sits far to the east in the same world (`js/world.js`), so one rule set and one Jolt system serve both. Saved: `kindled`, `keeper`, `elder`.
+
+**Tested**
+- `tests/dragons.test.mjs` 25 pass (travel both ways, landing, braziers, Elder, flame, hatchling stays home).
+- Browser: flew through the ring, landed, lit a brazier, saw Ashka and the awake Elder. No console errors after fixing a crash on first arrival (the keeper had no animation stance).
+- Real window, 640x440: 24 fps in the first seconds over Emberfall, 39 after. The slowest reading so far; cause not investigated.
+
+**Not done**
+- Not played through by a person; sound not heard; talking to Ashka, the return ring and the flame button checked by tests or not at all in the browser.
+- One small quest, no journal or map. You always start in the glade. The Elder reuses Kindle's model, larger and darker.
+
+## Dragon Realms, phase 6: abilities (2026-12-23)
+
+**What changed** (nothing committed)
+- Wing gust (H), learned at "Trusting": clears three leaf drifts in the glade, each hiding an old stone with a line of story.
+- Flame (G), the Elder's gift: now also lights three lanterns in the glade.
+- An optional wisp dance in a ring of small stones: answer blue with a gust, orange with a flame (blue only before the flame). No timer, no failing, walking off ends it.
+- A journal (J): abilities and discoveries, worked out from the save.
+- Hints show in the goal line when something is within reach. Buttons wrap on narrow screens.
+- New `js/powers.js`, `js/powers-view.js`, `js/journal.js`. Saved: `leaves`, `lanterns`, `dances`, `visited`.
+
+**Tested**
+- `tests/dragons.test.mjs` 29 pass; `tests/test_dragons_app.py` passes.
+- Browser: gust cleared a drift, flame lit a lantern, dance started, journal opened, 390px width. No console errors.
+
+**Not done**
+- Not played by a person; sound not heard. The dance was finished in tests only. Speed not re-measured.
+- No combat. Abilities are used by Kindle only, not the hatchling.
+- Someone who reached Emberfall before this change shows it as undiscovered in the journal until they pass a ring again.
+
+## Aqua Adventures: visual evolution of the whole world (2026-12-23)
+
+Same places, controls, errands and saves; new surfaces, light, animals and behaviour. Nothing committed. Before and after pictures: `design/aqua-evolution/`.
+
+**Audit found:** flat single-colour surfaces, wide ribbon kelp, one fish body in eleven colours, a coarse caustic net, a blank underside to the water, and animals that did not notice each other.
+
+**Changed**
+- Surfaces (`js/surface.js`): sand ripples, sediment and pebbles; layered, cracked, algae-grown rock; coral polyps and brain mazes; worn marble; turtle, manta, whale and jellyfish skin. All worked out in the shader from one small texture made at start.
+- Plants and litter (`js/flora.js`): fourteen coral forms, leafy kelp lit through, grass, anemones, starfish, urchins, shells, stones and fossils.
+- Light (`js/sea.js`): fine moving caustics, a bright rippled underside, broken coloured shafts, stronger colour loss with depth, distant mountains in haze, dithering against bands.
+- Fish (`js/fishes.js`): each of the eleven schools and nine ribbon fish has its own outline, fins, scales, pattern and way of swimming.
+- Ecosystem (`js/reeflife.js`, `js/creatures.js`): clownfish that hide in anemones, butterflyfish, parrotfish and lionfish at the coral, rays that lie in the sand, crabs, shrimps, eels and fry. Schools open up for mantas and the whale; one fish at a time strays and returns.
+- Particles (`js/fx.js`): sand stirred by low swimming, drifting motes pushed by the swimmer, plankton that blinks only in the dark.
+
+**Tested**
+- 61 Aqua (4 new), 19 battle and character and 70 Python tests pass.
+- Pictures compared at the same places, on High and Low; all twenty journal portraits and nine ribbon fish looked at.
+- Real window, 1060x720, Medium, frames per second, old then new: village 46, 36; first beach 48, 42 to 46; under the isles 52, 44 to 45; lagoon 48, 47 to 49; hilltop 40, 36 to 43. Auto, just after opening: 44 to 49, 34. Opening takes about 12 seconds, was about 8.
+
+**Not done**
+- It costs speed: about a fifth in the village and about 4 seconds at opening. Other work was running on this PC; measure again on a quiet one.
+- Not played by hand; no sound was added for the new animals or listened to.
+- The new small animals are not in the journal. The palace, houses and people keep their simpler look. The eels' eyes sit slightly high.
+
+## Aqua Adventures: speed check (2026-12-23)
+
+Three versions in the same real window at Medium (836x546 drawn): A before Tropical Paradise, B with it, C with the new look.
+
+| Place | A | B | C |
+|---|---|---|---|
+| Coral village: draws / thousand triangles per frame | 149 / 462 | 148 / 460 | 162 / 545 |
+| First beach: same | 199 / 357 | 200 / 359 | 219 / 407 |
+| Reef: same | 138 / 341 | 138 / 341 | 141 / 383 |
+| Speed on battery, village / beach / reef | 26 / 31 / 35 fps | 28 / 29 / 29 fps | 22 / 24 / 26 fps, with battery saver on |
+
+- Tropical Paradise adds no drawing work to the older places.
+- The new look draws 12 to 18% more triangles there, with costlier surfaces.
+- **Not settled:** one run per version, on battery (21% falling to 19%). C ran after battery saver came on, so its fps cannot be compared with A and B. Repeat on mains power, alternating the versions.
+
+## Dragon Realms, phase 7: the Sanctuary (2026-12-23)
+
+**What changed** (nothing committed)
+- A new home, reached on foot through a stone arch near where you first step out, once you have met Kindle. Kindle and the hatchling come with you.
+- A dragon hall with a wing monument, a warm roost, a pool, a feeding trough, and Bramble, a caretaker.
+- Six circles to furnish from seven pieces; most unlock from discoveries already made.
+- A mirror stone changes Kindle's scales: Ember and Ash at first, then Moss, Gold, Frost and Dusk.
+- A resting Kindle strolls between favourite places. The journal counts the furnished circles.
+- Speed: the dragon's teeth, spines, horns and claws are joined per bone (431 to 236 draw calls in the Sanctuary); on a PC that steps sharpness down to the lowest, shadows redraw every other frame.
+- New `js/sanctuary.js`, `js/sanctuary-view.js`. Saved: `decor`, `scales`, `homed`.
+
+**Tested**
+- `tests/dragons.test.mjs` 35 pass; `tests/test_dragons_app.py` passes.
+- Browser: arch, scenery, furnished circles, a scale change. No console errors.
+- Real window, 640x440: Sanctuary 38 to 53 fps (22 to 26 before the speed work), Emberfall 51 to 54 (24 to 39 before). Readings on this PC vary a lot.
+
+**Not done**
+- Not played by a person; sound not heard. No riding or flight in the Sanctuary.
+- One species, so the residents are Kindle and the hatchling. No separate habitats per species, training ground, or saddle and horn designs yet.
+- Scales are cycled at the mirror with E; there is no menu with a preview of each.
+
+## Dragon Realms, phase 8 (first part): Frostfang and a Frostscale (2026-12-23)
+
+**What changed** (nothing committed)
+- A second kingdom: fly through the blue ring west of the glade. Snow, a frozen lake, ice spires, pines, mountains, an aurora and falling snow.
+- Neve watches over Rime, a Frostscale asleep in ice. Three ice seals melt to Kindle's flame (so the Elder comes first).
+- Rime: a long neck, a crown of ice, narrow clear wings, no ember light. The dragon rig now takes these from `species.js`.
+- Once awake you can say hello to Rime (E). When you next go home it moves to a cold pool in the Sanctuary.
+- New `js/frost-view.js`. Saved: `frosted`, `seals`, `rime`, `rimeHome`, `greetings`.
+
+**Tested**
+- `tests/dragons.test.mjs` 38 pass; `tests/test_dragons_app.py` passes.
+- Browser: flew through the blue ring, the seals and sleeping Rime, awake Rime there and in the Sanctuary. Seals were set directly, not melted by hand. No console errors.
+- Real window, 640x440: Frostfang 53 to 55 fps.
+
+**Not done**
+- Not played by a person; sound not heard. The cold pool fix was not looked at again in the browser.
+- Rime is a friend to greet, not a second companion: no trust stages, following or riding.
+- Phase 8 still has Stormreach, Wildlands, Crystalheart, Shadowveil, Celestial, eight species, creatures, dungeons and legendary encounters.
+
+## Dragon Realms, phase 8 (second part): the Verdant Wildlands (2026-12-23)
+
+**What changed** (nothing committed)
+- A third kingdom: fly through the gold ring east of the glade. Great trees, a clear pool, glowing caps and drifting motes.
+- Bracken watches over Fern, asleep under the roots. A wing gust opens three great buds (Kindle's trust, no Elder needed).
+- Fern, a Verdant: short neck, heavy shoulders, antlers, a ruff of leaves. Say hello with E. It moves to the Sanctuary when you next go home.
+- New `js/wild-view.js` and `js/friends-view.js` (draws Rime and Fern; taken out of `frost-view.js`). Abilities in `powers.js` are now a table of what each one changes.
+- Saved: `wilded`, `blooms`, `fern`, `fernHome`, `fernGreetings`.
+
+**Tested**
+- `tests/dragons.test.mjs` 40 pass; `tests/test_dragons_app.py` passes.
+- Browser: flew through the gold ring, gusted one bud, saw Fern asleep, awake and at home. No console errors. Waking and moving home were set directly there; the tests cover them.
+- Real window, 640x440: Wildlands 51 to 60 fps.
+
+**Not done**
+- Not played by a person; sound not heard.
+- Fern is a friend to greet, like Rime: no trust stages, following or riding.
+- Still to come: Stormreach, Crystalheart, Shadowveil, Celestial, seven species, creatures, dungeons, legendary encounters.
+
+## Dragon Realms: visual evolution (2026-12-23)
+
+An enhancement pass over every land and dragon, layout and rules unchanged. Details and before/after pictures in
+`design/dragon-evolution/`. New: `js/surface.js`, `js/flora.js`, `js/atmosphere.js`, `js/history.js`. Fixed: flame and
+carried seed now come from Kindle's mouth. 40 dragon tests and the app test pass; speed in the real window matches the
+old version within its run-to-run swing. Not played by hand. Nothing committed.
+
+## Dragon Realms, phase 8 (third part): Stormreach and a Stormcrest (2026-12-24)
+
+**What changed** (nothing committed)
+- A fourth new land: fly through the violet ring south of the glade. Bare rock above cloud, rain, distant lightning, floating stones.
+- Gale tends three beacon rings on tall stacks of rock. Flying through each lights it; all three wake Volt. No flame or gust needed.
+- Volt, a Stormcrest: slim, long swept wings, forked lightning horns, spark breath. Say hello with E. It moves to the Sanctuary when you next go home.
+- New `js/storm-view.js`, wired into the visual pass (surfaces, ridges, light pools, rim light). Rain and lightning stop with reduced motion.
+- Saved: `stormed`, `beacons`, `volt`, `voltHome`, `voltGreetings`.
+
+**Tested**
+- `tests/dragons.test.mjs` 42 pass; `tests/test_dragons_app.py` passed after the rules went in.
+- Browser: flew through the violet ring and all three beacons; saw Volt awake there and, set directly, at home. No console errors.
+- Real window, 640x440: Stormreach 47 to 49 fps, with the resolution stepped down to 1.
+
+**Not done**
+- Not played by a person; sound not heard. The thinner beacon beam was not looked at again in flight.
+- Volt is a friend to greet: no trust stages, following or riding.
+- Still to come: Crystalheart, Shadowveil, Celestial, six species, creatures, dungeons, legendary encounters.
 
 ## Battle Realm VFX, stage 1: Ember and impact frames (2026-12-24)
 

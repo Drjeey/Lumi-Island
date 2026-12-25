@@ -9,6 +9,9 @@ from .practical_api import PracticalAPI
 
 ROOM_PATH = DATA_DIR / 'room.json'
 BATTLE_PATH = DATA_DIR / 'battle.json'
+AQUA_PATH = DATA_DIR / 'aqua.json'
+DRAGONS_PATH = DATA_DIR / 'dragons.json'
+WINTER_PATH = DATA_DIR / 'winter.json'
 
 
 def _load(path):
@@ -57,6 +60,27 @@ class AppAPI(PracticalAPI, SettingsAPI):
 
     def battle_save(self, text):
         return _save(BATTLE_PATH, text)
+
+    # --- Aqua Adventures settings, and the shells Lumi has found ---
+    def aqua_load(self):
+        return _load(AQUA_PATH)
+
+    def aqua_save(self, text):
+        return _save(AQUA_PATH, text)
+
+    # --- Dragon Realms settings, and how far Kindle trusts Lumi ---
+    def dragons_load(self):
+        return _load(DRAGONS_PATH)
+
+    def dragons_save(self, text):
+        return _save(DRAGONS_PATH, text)
+
+    # --- Winterlight Realms settings, the tree Lumi has decorated, and how far the story is ---
+    def winter_load(self):
+        return _load(WINTER_PATH)
+
+    def winter_save(self, text):
+        return _save(WINTER_PATH, text)
 
     # --- Play on phone: a QR code for the Battle Realm's web copy ---
     def battle_phone(self):

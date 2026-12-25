@@ -91,6 +91,17 @@ DEFAULT_CONFIG = {
     "agent_mode": "read",              # "edit": the agent may change files in its folder; "read": it may only look (the safe start)
     "agent_edit_folders": [],          # folders you've said yes to an agent editing; the first edit run anywhere else asks first
     "agent_cwd": "",                   # the folder the agent worked in last
+    "dash_tools": ["focus", "note", "agents", "controls"],  # the round buttons on the dashboard (ui/island-tools.js), up to 5
+    "tray_icon": True,                 # Lumi's icon by the clock
+    "notify_windows": False,           # pass on other apps' Windows notifications (notifications.py); off until you turn it on
+    "notify_muted": [],                # apps whose notifications Lumi doesn't pass on
+    "quiet_in_focus": True,            # hold notifications during a focus session
+    "quiet_hours": False,              # hold them between these two times of day
+    "quiet_from": "22:00",
+    "quiet_to": "07:00",
+    "clipboard_history": False,        # recent copies (clipboard.py); in memory only, off until you turn it on
+    "mic_device": "",                  # the microphone's name; "" for Windows' default
+    "voice_hotkey": "",                # talk to Lumi from anywhere; hold it to talk, or press it once. "" for none
     "voice_notice_seen": False,        # the destinations the voice notice last described; it shows again when they change
     "live_notice_seen": False,
     "onboarding_done": False,
@@ -112,6 +123,8 @@ EDITABLE = {
     'agent_watch': bool, 'island_priority': str,
     'pet_name': str, 'personality': str, 'accessory': str,
     'react_to_pc': bool, 'outfits': bool, 'weather_city': str, 'snacks': bool, 'checkin': bool,
+    'tray_icon': bool, 'notify_windows': bool, 'quiet_in_focus': bool, 'quiet_hours': bool, 'quiet_from': str, 'quiet_to': str,
+    'clipboard_history': bool, 'mic_device': str, 'voice_hotkey': str,
 }
 
 # Lumi's colour presets (soft, light tints so the dark eyes stay readable)

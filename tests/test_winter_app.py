@@ -1,0 +1,65 @@
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from lumi import app_api
+
+ROOT = Path(__file__).resolve().parent.parent
+UI = ROOT / 'ui'
+WINTER = UI / 'winter'
+
+
+class WinterlightRealms(unittest.TestCase):
+    def test_progress_is_kept_apart_from_other_saves(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(app_api, 'WINTER_PATH', Path(tmp) / 'winter.json'):
+            api = app_api.AppAPI.__new__(app_api.AppAPI)
+            self.assertEqual(api.winter_load(), '')
+            self.assertTrue(api.winter_save('{"pattern": 1}'))
+            self.assertFalse(api.winter_save('nonsense'))
+            self.assertEqual(api.winter_load(), '{"pattern": 1}')
+        paths = {app_api.ROOM_PATH, app_api.BATTLE_PATH, app_api.AQUA_PATH, app_api.DRAGONS_PATH, app_api.WINTER_PATH}
+        self.assertEqual(len(paths), 5)
+
+    def test_it_cannot_go_online(self):
+        self.assertIn("connect-src 'none'", (WINTER / 'index.html').read_text(encoding='utf-8'))
+        for file in WINTER.rglob('*'):
+            if file.suffix in ('.html', '.css', '.js'):
+                self.assertNotRegex(file.read_text(encoding='utf-8'), r"(src|href)=.https?:|import .*https?:|url\(.?https?:", file.name)
+
+    def test_the_sleigh_physics_may_run_and_is_only_fetched_for_a_ride(self):
+        self.assertIn("script-src 'self' 'wasm-unsafe-eval'", (WINTER / 'index.html').read_text(encoding='utf-8'))
+        for script in (WINTER / 'js').glob('*.js'):
+            self.assertNotRegex(script.read_text(encoding='utf-8'), r"from '\./sleigh\.js'", script.name)
+        self.assertIn("import('./sleigh.js')", (WINTER / 'js' / 'main.js').read_text(encoding='utf-8'))
+
+    def test_every_file_it_names_is_there(self):
+        page = (WINTER / 'index.html').read_text(encoding='utf-8')
+        names = [WINTER / n for n in re.findall(r'(?:src|href)="([^"#:]+)"', page)]
+        for script in (WINTER / 'js').glob('*.js'):
+            names += [script.parent / n for n in re.findall(r"from '(\.[^']+)'", script.read_text(encoding='utf-8'))]
+        self.assertGreater(len(names), 8)
+        for name in names:
+            self.assertTrue(name.resolve().is_file(), name)
+
+    def test_home_offers_it(self):
+        home = (UI / 'app.html').read_text(encoding='utf-8')
+        self.assertIn('data-world="winter"', home)
+        self.assertIn("winter: { key: 'lumiWinter'", (UI / 'app-home.js').read_text(encoding='utf-8'))
+        self.assertTrue((UI / 'art' / 'worlds' / 'winter.jpg').is_file())
+
+    def test_the_player_never_needs_words_from_another_brand(self):
+        for file in (WINTER / 'js').glob('*.js'):
+            self.assertNotRegex(file.read_text(encoding='utf-8'), r'(?i)coucou|mochi', file.name)
+
+    def test_every_element_the_script_asks_for_exists(self):
+        page = (WINTER / 'index.html').read_text(encoding='utf-8')
+        ids = set(re.findall(r'id="([^"]+)"', page))
+        script = (WINTER / 'js' / 'main.js').read_text(encoding='utf-8')
+        for name in set(re.findall(r"\$\('([^']+)'\)", script)):
+            self.assertIn(name, ids)
+
+
+if __name__ == '__main__':
+    unittest.main()

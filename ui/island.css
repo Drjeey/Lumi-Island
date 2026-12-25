@@ -80,6 +80,25 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #island.idle.act-media { width: 232px; border-color: rgba(185, 140, 255, 0.7); }
 #island.idle.act-agent { width: 290px; border-color: rgba(76, 141, 255, 0.7); }
 #island.idle.act-due { width: 240px; }
+#island.idle.act-stopwatch { width: 196px; }
+#island.idle.act-notice { width: 330px; height: 46px; border-radius: 23px; }
+#stopwatch-compact { color: var(--blue); }
+#stopwatch-compact .label { flex: 1; color: var(--text); }
+#sw-compact { font-family: var(--font-display); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#notice-ui { gap: 10px; padding: 0 9px 0 8px; }
+.nt-badge { width: 30px; height: 30px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(76, 141, 255, 0.22); color: #8DB6FF; font-size: 14px; font-weight: 700; }
+.nt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.nt-text b { font-size: 11px; font-weight: 600; color: var(--text-2); }
+#nt-title { font-size: 13px; font-weight: 600; }
+#island .nt-close { display: flex; margin: 0; }
+/* Something unread: a small dot on the quiet island */
+#unread-dot { position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--blue); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+#island.idle.unread #unread-dot { opacity: 1; }
+#status-ui.muted { color: var(--amber); }
+#island.can-mute .status-mute { display: flex; }
+.status-mute svg.icon { fill: none !important; width: 13px !important; height: 13px !important; }
+#island.can-mute #status-stop { margin-left: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #due-title { flex: 1; min-width: 0; }
 #due-days { flex: none; color: var(--blue); }
 #due-days.soon { color: var(--amber); }
@@ -125,10 +144,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #media-ui .art svg.icon { width: 13px; height: 13px; }
 #media-ui .title { flex: 1; font-weight: 600; }
 .eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
-.eq i { width: 3px; height: 4px; border-radius: 1px; background: var(--violet); animation: eq 0.9s ease-in-out infinite; }
+.eq i { width: 3px; height: 14px; border-radius: 1px; background: var(--violet); transform-origin: bottom; transform: scaleY(0.29); animation: eq 0.9s ease-in-out infinite; }
 .eq i:nth-child(2) { animation-delay: -0.3s; } .eq i:nth-child(3) { animation-delay: -0.6s; } .eq i:nth-child(4) { animation-delay: -0.15s; }
-.eq.paused i { animation: none; height: 3px; opacity: 0.6; }
-@keyframes eq { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+.eq.paused i { animation: none; transform: scaleY(0.22); opacity: 0.6; }
+@keyframes eq { 0%, 100% { transform: scaleY(0.29); } 50% { transform: none; } }
 
 /* --- EXPANDED PANELS --- */
 #island.dashboard { width: 548px; height: 104px; border-radius: 40px; }
@@ -145,7 +164,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Only the active state's content is shown */
 .content { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; opacity: 0; visibility: hidden; position: absolute; inset: 0; transition: opacity 0.18s ease, visibility 0s 0.18s; }
 #island.act-status #status-ui, #island.act-toast #toast-ui, #island.act-volume #volume-ui, #island.act-focus #focus-ui, #island.act-media #media-ui,
-#island.act-agent #agent-ui, #island.act-due #due-ui,
+#island.act-agent #agent-ui, #island.act-due #due-ui, #island.act-notice #notice-ui, #island.act-stopwatch #stopwatch-compact,
+#island.tools #tools-ui, #island.controls #controls-ui, #island.clips #clips-ui, #island.remind #remind-ui, #island.stopwatch #stopwatch-ui, #island.alerts #alerts-ui,
 #island.dashboard #dashboard-ui, #island.music #music-ui, #island.notes #notes-ui, #island.menu #menu-ui, #island.command #command-ui,
 #island.focus #focuspanel-ui, #island.chat #chat-ui, #island.agents #agents-ui, #island.permission #permission-ui, #island.action #action-ui {
     opacity: 1; visibility: visible; transition: opacity 0.2s ease 0.14s, visibility 0s; /* fade in once the shape has mostly settled */
@@ -153,18 +173,87 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* --- DASHBOARD: what's happening, then round actions; the PC's figures are one tap away --- */
 .dash-main { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0 22px 0 28px; box-sizing: border-box; }
-.dash-main[hidden], #dash-stats[hidden] { display: none; }
+.dash-tools { display: flex; gap: 12px; }
 .dash-now { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dash-big { font-family: var(--font-display); font-size: 34px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--amber); white-space: nowrap; }
 .dash-sub { font-size: 12px; color: var(--text-2); }
 .orb { width: 58px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); border-radius: 18px; padding: 0; }
 .orb i { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tile-hover); color: var(--text); }
 .orb i svg.icon { width: 21px; height: 21px; }
-.orb.focus i { background: var(--amber); color: var(--island); }
-.orb.agents i { background: rgba(76, 141, 255, 0.22); color: var(--blue); }
-.orb.pc i { background: rgba(52, 199, 123, 0.2); color: var(--green); }
-.orb.back { width: 34px; justify-content: center; align-self: center; }
-.orb.back i { width: 34px; height: 34px; }
+.orb { position: relative; }
+.orb.tool-focus i { background: var(--amber); color: var(--island); }
+.orb.tool-agents i, .orb.tool-chat i, .orb.tool-talk i { background: rgba(76, 141, 255, 0.22); color: var(--blue); }
+.orb.tool-controls i { background: rgba(52, 199, 123, 0.2); color: var(--green); }
+.orb.tool-music i { background: rgba(185, 140, 255, 0.2); color: var(--violet); }
+.orb.more i { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16); color: var(--text-2); }
+.count { position: absolute; right: 2px; top: -2px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--blue-strong); color: #fff; font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; }
+.count[hidden] { display: none; }
+
+/* --- THE TOOLBOX AND ITS PANELS (island-tools.js); heights are set there --- */
+#island.tools { width: 520px; border-radius: 28px; }
+#island.controls { width: 380px; border-radius: 28px; }
+#island.clips, #island.alerts { width: 420px; border-radius: 26px; }
+#island.remind { width: 400px; border-radius: 26px; }
+#island.stopwatch { width: 340px; border-radius: 28px; }
+.panel { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px 14px; box-sizing: border-box; cursor: default; }
+/* As wide as the open panel from the start, so nothing re-wraps while the island grows */
+#tools-ui { width: 518px; } #controls-ui { width: 378px; } #clips-ui, #alerts-ui { width: 418px; } #remind-ui { width: 398px; } #stopwatch-ui { width: 338px; }
+.panel { margin: 0 auto; }
+.panel [hidden] { display: none !important; }
+.panel .chat-head { flex: none; padding: 0 2px; }
+.panel .chat-head > svg.icon { width: 17px; height: 17px; color: var(--text-2); }
+.panel .ag-chip { flex: none; }
+.tb-grid { display: grid; grid-template-columns: 44px repeat(5, 1fr); gap: 8px; align-items: center; }
+.tb-row { font-size: 11px; color: var(--text-2); padding-left: 4px; }
+.tb-tool { position: relative; height: 62px; border-radius: 16px; background: var(--surface); box-shadow: var(--lift); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: var(--text); }
+.tb-tool svg.icon { width: 19px; height: 19px; color: var(--text-2); }
+.tb-tool:hover { background: var(--surface-hover); }
+.tb-tool.on { box-shadow: inset 0 0 0 1.5px var(--blue); }
+.tb-tool.on svg.icon { color: var(--blue); }
+.tb-tool .count { right: 8px; top: 6px; }
+.ct-row { display: flex; align-items: center; gap: 10px; height: 30px; }
+.ct-icon { width: 30px; height: 30px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); }
+button.ct-icon { background: var(--tile-hover); }
+.ct-icon svg.icon { width: 17px; height: 17px; }
+.ct-icon[aria-pressed="true"], .ct-mic[aria-pressed="true"] { color: var(--amber); }
+.panel input[type="range"] { flex: 1; min-width: 0; height: 22px; accent-color: var(--blue); cursor: pointer; }
+.ct-mic { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--lift); font-size: 13px; }
+.ct-mic svg.icon { width: 16px; height: 16px; }
+.ct-mic:hover { background: var(--surface-hover); }
+#dash-stats { padding: 0; }
+#dash-stats .tile { height: 62px; flex: 1 1 0; }
+.rows { list-style: none; margin: 0; padding: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3A3A42 transparent; display: flex; flex-direction: column; gap: 6px; }
+.rows li { flex: none; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px 0 12px; box-sizing: border-box; border-radius: 12px; background: var(--surface); box-shadow: var(--lift); font-size: 13px; }
+.rows small { flex: none; font-size: 11px; color: var(--text-2); }
+.row-main { flex: 1; min-width: 0; text-align: left; height: 34px; line-height: 34px; }
+button.row-main:hover { color: #fff; }
+.row-x { width: 24px; height: 24px; flex: none; border-radius: 50%; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
+.row-x:hover { background: var(--tile-hover); color: var(--text); }
+.row-x svg.icon { width: 13px; height: 13px; }
+#cl-text { margin: 0 2px 10px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.fp-primary.blue { flex: none; background: var(--blue-strong); color: #fff; }
+.rm-text { height: 34px; flex: none; box-sizing: border-box; padding: 0 12px; border: 0; border-radius: 12px; background: var(--tile); color: var(--text); font: 13px var(--font); user-select: text; }
+.rm-text::placeholder { color: var(--text-2); }
+.rm-note { font-size: 11px; color: var(--amber); }
+.rm-note:empty { display: none; }
+#remind-ui .fp-chips { flex: none; }
+.sw-row { display: flex; align-items: center; gap: 8px; }
+#sw-time { flex: 1; color: var(--text); }
+#sw-lap:disabled { opacity: 0.45; }
+#sw-laps { font-variant-numeric: tabular-nums; }
+.al-why { flex: none; font-size: 11px; color: var(--text-2); }
+.rows .alert, .rows .al-note { flex-direction: column; align-items: stretch; gap: 4px; padding: 9px 12px; }
+.rows .alert.urgent { box-shadow: var(--lift), inset 2px 0 0 var(--amber); }
+.al-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-2); }
+.al-top b { font-weight: 600; }
+.al-text { text-align: left; font-size: 13px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.alert.open .al-text { -webkit-line-clamp: none; }
+#island .alert .al-text:active { transform: none; }
+.al-acts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.al-acts button { font-size: 12px; color: #8DB6FF; }
+.al-acts button:hover { color: var(--text); }
+.rows .al-note { background: none; box-shadow: none; font-size: 12px; line-height: 1.5; color: var(--text-2); align-items: flex-start; gap: 8px; }
+.al-note button { padding: 6px 14px; border-radius: 14px; background: var(--blue-strong); color: #fff; font-size: 12px; font-weight: 600; }
 .orb:hover i { filter: brightness(1.2); }
 
 /* --- PC FIGURES --- */
@@ -549,7 +638,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* Sleepy "z"s, and sparkles for milestones */
 #lumi-zzz { position: absolute; right: -6px; top: -14px; font: 700 11px var(--font); color: var(--text-2); pointer-events: none; opacity: 0; }
-#lumi-zzz span { position: absolute; animation: float-z 3.2s ease-in infinite; opacity: 0; }
+#lumi-zzz span { position: absolute; opacity: 0; }
+.mood-sleepy #lumi-zzz span { animation: float-z 3.2s ease-in infinite; }  /* only while they show: unseen ones cost as much */
 #lumi-zzz span:nth-child(2) { animation-delay: 1.6s; font-size: 9px; }
 @keyframes float-z { 0% { transform: translate(0, 8px); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translate(10px, -10px); opacity: 0; } }
 #lumi-sparkles { position: absolute; inset: 0; pointer-events: none; }
@@ -802,7 +892,8 @@ html.motion-reduced #card:not(.visible) { transition-duration: 0.25s !important;
 #lumi-body.squish { transform: scale(1.14, 0.8) !important; transition: transform 0.25s var(--spring); animation: none !important; }
 /* Thinking (also while a lookup runs): little thought dots drifting up beside Lumi */
 #lumi-thought { position: absolute; right: -14px; top: -10px; width: 18px; height: 18px; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
-#lumi-thought i { position: absolute; left: 2px; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--text-2); animation: think-dot 1.5s ease-out infinite; }
+#lumi-thought i { position: absolute; left: 2px; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--text-2); opacity: 0; }
+:is(.mood-thinking, .mood-checking, .mood-coding) #lumi-thought i { animation: think-dot 1.5s ease-out infinite; }
 #lumi-thought i:nth-child(2) { animation-delay: 0.5s; }
 #lumi-thought i:nth-child(3) { animation-delay: 1s; }
 .mood-thinking #lumi-thought, .mood-checking #lumi-thought, .mood-coding #lumi-thought { opacity: 1; }
@@ -901,7 +992,8 @@ html.motion-reduced #card:not(.visible) { transition-duration: 0.25s !important;
 @keyframes boop { 0% { transform: scale(1, 1); } 35% { transform: scale(1.08, 0.88); } 100% { transform: scale(1, 1); } }
 #lumi-body.boop { animation: boop 0.26s var(--spring) 1 !important; }
 /* After two minutes without the mouse nearby, Lumi holds still */
-.resting #lumi-body, .resting .eq i, .resting #lumi-eyes, .resting #lumi-thought i, .resting .agent-dots i { animation-play-state: paused; }
+.still :is(.mood-idle, .mood-focus, .mood-break):not([data-emotion="sleeping"]):not([data-emotion="dreaming"]) #lumi-body { animation: none; }
+.resting #lumi-zzz span, .resting #lumi-body, .resting .eq i, .resting #lumi-eyes, .resting #lumi-thought i, .resting .agent-dots i { animation-play-state: paused; }
 /* Out of sight (a full-screen app, or Hide 1 hour): nothing animates */
 .window-hidden *, .window-hidden *::before, .window-hidden *::after { animation-play-state: paused !important; }
 

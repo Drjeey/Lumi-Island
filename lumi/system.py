@@ -49,15 +49,21 @@ class SystemHelpers:
             return mem.dwMemoryLoad
         except Exception: return 0
 
+    watched = threading.Event()  # set while the PC's figures are on screen
+
     @staticmethod
     def start_samplers():
         # High memory is normal on Windows; only flag it when it stays above 90% for a full minute.
         # Connectivity is a plain reachable/unreachable check, not a ping number.
+        # It goes out to the network, so it runs every 10 s only while the figures are on screen, otherwise every 2 minutes.
         def sample():
+            checked = -float('inf')
             while True:
                 SystemHelpers._ram_history = (SystemHelpers._ram_history + [SystemHelpers.read_memory_load()])[-6:]
-                SystemHelpers._online = SystemHelpers.reachable()
-                time.sleep(10)
+                if SystemHelpers.watched.is_set() or time.monotonic() - checked > 120:
+                    SystemHelpers._online, checked = SystemHelpers.reachable(), time.monotonic()
+                if SystemHelpers.watched.is_set(): time.sleep(10)
+                else: SystemHelpers.watched.wait(10)
         threading.Thread(target=sample, daemon=True).start()
 
     @staticmethod
@@ -93,30 +99,68 @@ class Volume:
         ctypes.windll.ole32.CoInitialize(None)
         endpoint = None
         while True:
-            steps, reply = Volume._requests.get()
+            (action, value), reply = Volume._requests.get()
+            steps = value if action == 'step' else 0
             try:
+                if action == 'mic':
+                    reply.put(Volume._microphone(value))
+                    continue
                 if endpoint is None:
                     from pycaw.pycaw import AudioUtilities
                     endpoint = AudioUtilities.GetSpeakers().EndpointVolume
-                level = min(1.0, max(0.0, endpoint.GetMasterVolumeLevelScalar() + 0.02 * steps))
-                endpoint.SetMasterVolumeLevelScalar(level, None)
-                if steps > 0 and endpoint.GetMute():
-                    endpoint.SetMute(0, None)
+                level = endpoint.GetMasterVolumeLevelScalar()
+                if action == 'mute':
+                    endpoint.SetMute(int(value), None)
+                elif action == 'set' or steps:
+                    level = min(1.0, max(0.0, value / 100 if action == 'set' else level + 0.02 * steps))
+                    endpoint.SetMasterVolumeLevelScalar(level, None)
+                    if (action == 'set' or steps > 0) and level > 0 and endpoint.GetMute():
+                        endpoint.SetMute(0, None)
                 reply.put({'level': round(level * 100), 'muted': bool(endpoint.GetMute())})
             except Exception as e:
                 print(f"Volume Error: {e}")
                 endpoint = None  # e.g. the default speakers changed; reopen next time
-                SystemHelpers.send_key(0xAF if steps > 0 else 0xAE)
+                if steps: SystemHelpers.send_key(0xAF if steps > 0 else 0xAE)
                 reply.put(None)
+
+    @staticmethod
+    def _microphone(muted):
+        """Windows' default microphone: mutes or unmutes it (None: only looks). Returns {'muted'}, or None without one."""
+        from comtypes import CLSCTX_ALL
+        from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+        device = AudioUtilities.GetMicrophone()
+        if device is None:
+            return None
+        # QueryInterface, never ctypes.cast: a cast pointer shares one reference, which both then release (this crashed the app)
+        control = device.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None).QueryInterface(IAudioEndpointVolume)
+        if muted is not None:
+            control.SetMute(int(muted), None)
+        return {'muted': bool(control.GetMute())}
 
     @staticmethod
     def change(steps):
         """Moves the volume by 2% per step; returns the new level (0-100) and mute state, or None."""
+        return Volume._ask('step', steps)
+
+    @staticmethod
+    def set_level(percent):
+        return Volume._ask('set', max(0, min(100, int(percent))))
+
+    @staticmethod
+    def set_mute(muted):
+        return Volume._ask('mute', bool(muted))
+
+    @staticmethod
+    def microphone(muted=None):
+        return Volume._ask('mic', None if muted is None else bool(muted))
+
+    @staticmethod
+    def _ask(action, value):
         if Volume._requests is None:
             Volume._requests = queue.Queue()
             threading.Thread(target=Volume._worker, daemon=True).start()
         reply = queue.Queue()
-        Volume._requests.put((steps, reply))
+        Volume._requests.put(((action, value), reply))
         try:
             return reply.get(timeout=2)
         except queue.Empty:
@@ -126,6 +170,53 @@ class Volume:
     def warm_up():
         # Opens the audio device in the background so the first scroll is instant
         Volume.change(0)
+
+
+class Brightness:
+    """The built-in screen's brightness, through Windows' WMI. Most external monitors don't offer this: None then."""
+    _supported = None
+
+    @staticmethod
+    def _rows(name):
+        import win32com.client
+        return list(win32com.client.GetObject('winmgmts:\\\\.\\root\\WMI').InstancesOf(name))
+
+    @staticmethod
+    def _run(work):
+        if Brightness._supported is False:
+            return None
+        import pythoncom
+        pythoncom.CoInitialize()
+        try:
+            result = work()
+            Brightness._supported = True
+            return result
+        except Exception:
+            if Brightness._supported is None:
+                Brightness._supported = False  # no such screen on this PC: don't ask again
+            return None
+        finally:
+            pythoncom.CoUninitialize()
+
+    @staticmethod
+    def get():
+        return Brightness._run(lambda: int(Brightness._rows('WmiMonitorBrightness')[0].CurrentBrightness))
+
+    @staticmethod
+    def set(percent):
+        percent = max(5, min(100, int(percent)))  # never a black screen
+
+        def work():
+            for screen in Brightness._rows('WmiMonitorBrightnessMethods'):
+                screen.WmiSetBrightness(0, percent)
+            return percent
+        return Brightness._run(work)
+
+
+def battery_saver_on():
+    status = POWER()
+    ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(status))
+    return status.R1 == 1  # SystemStatusFlag
 
 
 def list_monitors():

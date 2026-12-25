@@ -74,7 +74,7 @@ class Dictation:
     def __init__(self):
         self.stop_event=threading.Event();self.ready=threading.Event();self.thread=None;self.audio=None;self.error=None
 
-    def start(self):
+    def start(self,device=None):
         if self.thread and self.thread.is_alive():raise ValueError('Dictation is already recording.')
         self.stop_event.clear();self.ready.clear();self.audio=None;self.error=None
         def record():
@@ -82,7 +82,7 @@ class Dictation:
                 import sounddevice as sd
                 import speech_recognition as sr
                 frames=[];rate=16000
-                with sd.RawInputStream(samplerate=rate,channels=1,dtype='int16',blocksize=1600) as stream:
+                with sd.RawInputStream(samplerate=rate,channels=1,dtype='int16',blocksize=1600,device=device) as stream:
                     self.ready.set()
                     for _ in range(600):
                         if self.stop_event.is_set():break
@@ -98,7 +98,9 @@ class Dictation:
         if not self.thread:raise ValueError('Start recording first.')
         self.stop();self.thread.join(3)
         if self.thread.is_alive():raise ValueError('Microphone is still stopping. Try again.')
-        if self.error:raise ValueError('Microphone unavailable: '+self.error)
+        if self.error:
+            from .microphone import problem
+            raise ValueError(problem())
         if not self.audio or not self.audio.frame_data:raise ValueError('No audio was recorded.')
         import speech_recognition as sr
         recognizer=sr.Recognizer();recognizer.operation_timeout=20

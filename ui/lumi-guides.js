@@ -32,11 +32,27 @@ window.LUMI_GUIDES = [
         ]
     },
     {
-        id: 'dashboard', title: 'Your PC at a glance', blurb: 'Today, quick buttons, and your PC figures',
+        id: 'dashboard', title: 'Your PC at a glance', blurb: 'Today, and your own shortcuts',
         steps: [
             { panel: 'dashboard', spot: '#dash-now', text: 'Click the island to see this: how long you have focused today, or the time left.' },
-            { panel: 'dashboard', spot: '#btn-focus', text: 'These round buttons open a focus session, your note and the coding agents.' },
-            { panel: 'dashboard', spot: '#btn-pc', text: 'This one shows memory, battery and whether you are online.' }
+            { panel: 'dashboard', spot: '#dash-tools', text: 'These round buttons are your shortcuts. You choose which ones sit here.' },
+            { panel: 'dashboard', spot: '#btn-more', text: 'And this opens the toolbox, with everything else.' }
+        ]
+    },
+    {
+        id: 'tools', title: 'The toolbox', blurb: 'Every tool in one place, and choosing your shortcuts',
+        steps: [
+            { panel: 'tools', spot: '#tb-grid', text: 'Everything I can do, in four rows: your time, things to keep, asking me, and your PC.' },
+            { panel: 'tools', spot: '#tb-choose', text: 'Press this, then pick up to four tools to keep on the dashboard.' },
+            { panel: 'controls', spot: '#ct-volume', text: 'Controls has your volume, microphone and screen brightness, with memory, battery and network below.' },
+            { panel: 'clips', text: 'Copies keeps the last pieces of text you copied. It is off until you turn it on, and nothing is saved to disk.' }
+        ]
+    },
+    {
+        id: 'alerts', title: 'Notifications', blurb: 'What came in, quiet time and snoozing',
+        steps: [
+            { panel: 'alerts', text: 'Reminders and finished agents are kept here. Turn on Windows notifications and other apps show up too.' },
+            { panel: 'alerts', spot: '#al-quiet', text: 'Quiet holds everything back for an hour, except reminders. I also hold them while you focus, and tell you afterwards.' }
         ]
     },
     {

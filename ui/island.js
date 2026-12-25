@@ -6,7 +6,7 @@ const dom = {
     batVal: $('bat-val'), batLabel: $('bat-label'), netIcon: $('net-icon'), netVal: $('net-val'),
     statusUi: $('status-ui'), statusIcon: $('status-icon'), statusText: $('status-text'),
     toastText: $('toast-text'), volumeIcon: $('volume-icon'), volumeBar: $('volume-bar'), volumeVal: $('volume-val'),
-    focusTime: $('focus-timer'), focusLabel: $('focus-label'), focusBar: $('focus-progress-bar'), btnFocus: $('btn-focus'), btnFocusLabel: $('btn-focus-label'),
+    focusTime: $('focus-timer'), focusLabel: $('focus-label'), focusBar: $('focus-progress-bar'), 
     mediaArt: $('media-art'), mediaTitle: $('media-title'), mediaEq: $('media-eq'),
     musicUi: $('music-ui'), albumArt: $('album-art'), trackTitle: $('track-title'), trackSub: $('track-sub'),
     btnPlay: $('btn-play'), playIcon: $('play-icon'),
@@ -24,9 +24,13 @@ const api = () => window.pywebview && window.pywebview.api;
 const nameFixedText = createNamer(document.body);  // made now, before anything is added to the page
 function call(name, ...args) { const a = api(); return a && a[name] ? a[name](...args) : Promise.resolve(null); }
 
-const EXPANDED = ['dashboard', 'notes', 'music', 'menu', 'command', 'focus', 'chat', 'agents', 'permission', 'action'];
+const EXPANDED = ['dashboard', 'notes', 'music', 'menu', 'command', 'focus', 'chat', 'agents', 'permission', 'action',
+    'tools', 'controls', 'clips', 'remind', 'stopwatch', 'alerts'];
 // These panels hold text you select with the mouse, so only their headers drag the window
-const TEXT_PANELS = ['notes', 'command', 'chat', 'agents', 'permission', 'action'];
+const TOOL_PANELS = ['tools', 'controls', 'clips', 'remind', 'stopwatch', 'alerts'];  // island-tools.js
+const TEXT_PANELS = ['notes', 'command', 'chat', 'agents', 'permission', 'action', ...TOOL_PANELS];
+// Panels whose height is set here from what's in them; the others have theirs in island.css
+const SIZED_PANELS = ['command', 'chat', 'agents', ...TOOL_PANELS];
 // Where Lumi sits under each island size (the command bar's and chat's heights vary, see lumiTop)
 const LUMI_TOP = { idle: 60, dashboard: 130, music: 176, notes: 206, menu: 90, focus: 166 };
 
@@ -142,9 +146,14 @@ function soundFor(name) {
     lastSound = performance.now();
     sounds.play(name, (prefs.sound_volume ?? 60) / 100);
 }
+// Everything else is Lumi answering something, and must be seen moving even after a long quiet spell
+const AT_REST = new Set(['idle', 'relaxed', 'sleepy', 'sleeping', 'dreaming', 'yawn', 'curious', 'mischievous', 'confident', 'stretch', 'playful', 'roll',
+    'focus', 'break', 'music', 'dance', 'coding']);
+let pageReady = false;  // the last line of this file sets it: nothing below may be used before then
+function wakeFor() { if (pageReady) wake(); }
 let characterRig = null, characterBehavior = null, gentleUntil = 0;  // gentle: after a rough day's check-in
 const lumiState = createLumiState({
-    apply: s => { dom.lumi.className = STATE_CLASS[s] || 'mood-idle'; if(characterRig) characterRig.show(s); queueMicrotask(() => { syncPeek(); trackHitAreas(); }); },
+    apply: s => { if (!AT_REST.has(s)) wakeFor(s); dom.lumi.className = STATE_CLASS[s] || 'mood-idle'; if(characterRig) characterRig.show(s); queueMicrotask(() => { syncPeek(); trackHitAreas(); syncGaze(); }); },
     onReaction: name => soundFor(name),
     // A stuck "thinking" (nothing heard back for 45 s) never leaves Lumi hanging, and offers a way to try again
     onWatchdog: () => {
@@ -198,6 +207,7 @@ function setPeek(on) {
     document.body.classList.toggle('lumi-peeking', on);
     placeLumi();
     trackHitAreas(500);
+    setTimeout(syncGaze, 600);
 }
 // --- WHAT'S HAPPENING ON THE PC (pcwatch.py, only when turned on in Settings) ---
 const pc = { password: false, downloading: false };
@@ -264,6 +274,21 @@ function cancelRun() {
     }
     return true;
 }
+// Live voice: mute keeps the conversation open and sends nothing from your microphone
+let liveVoice = false;
+function showMuted(muted) {
+    $('status-mute').setAttribute('aria-pressed', muted);
+    $('status-mute').querySelector('use').setAttribute('href', muted ? '#i-micoff' : '#i-mic');
+    $('status-mute').title = muted ? 'Unmute' : 'Mute';
+}
+$('status-mute').addEventListener('click', e => {
+    e.stopPropagation();
+    call('mute_live', !dom.statusUi.classList.contains('muted')).then(muted => {
+        if (!statusActive || !liveVoice) return;
+        if (muted) setStatus('muted', 'i-micoff', 'Muted'); else setStatus('listening', 'i-mic', 'Listening');
+        showMuted(!!muted);
+    });
+});
 $('status-stop').addEventListener('click', e => { e.stopPropagation(); cancelRun(); });
 
 // Small reactions to what happens on the PC (music starting, a break beginning); only while Lumi isn't busy,
@@ -439,10 +464,11 @@ function celebrateMilestone() { if (prefs.celebrations) lumiState.react('celebra
 // --- SMALL SIGNS OF LIFE ---
 // How much Lumi moves: 'full', 'subtle' or 'off', from the Motion setting and Windows' reduced-motion setting
 let intensity = 'full';
+let saver = false;
 const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 function resolveIntensity() {
     const m = prefs.motion;
-    if (m === 'system') return reducedMotionQuery.matches ? 'off' : 'full';
+    if (m === 'system') return reducedMotionQuery.matches ? 'off' : saver ? 'subtle' : 'full';  // calmer on Windows' battery saver
     if (m === 'reduced') return 'off'; // older setting name
     return ['full', 'subtle', 'off'].includes(m) ? m : 'full';
 }
@@ -459,6 +485,20 @@ function lookBriefly(x, y, ms) {
     dom.eyes.style.transform = `translate(${x}px, ${y}px)`;
     eyesBusyUntil = performance.now() + ms;
     setTimeout(() => { if (performance.now() >= eyesBusyUntil) dom.eyes.style.transform = ''; }, ms);
+}
+// Python follows the cursor (this window is click-through) and works out where the eyes go, but only while they're free:
+// not when Lumi is busy, resting, hidden or still. It needs to know where the eyes are, in window pixels
+let gazeSent = '';
+function syncGaze() {
+    if (!pageReady) return;
+    const on = intensity !== 'off' && prefs.lumi_visible && !windowHidden && !document.body.classList.contains('resting') && dom.lumi.classList.contains('mood-idle')
+        && !['sleeping', 'dreaming'].includes(dom.lumi.dataset.emotion);
+    const r = dom.lumi.getBoundingClientRect(), scale = window.devicePixelRatio || 1;
+    const args = on ? [true, Math.round((r.left + r.width / 2) * scale), Math.round((r.top + r.height / 2) * scale)] : [false];
+    if (args.join() === gazeSent || !api()) return;
+    gazeSent = args.join();
+    if (!on) dom.eyes.style.transform = '';
+    call('watch_gaze', ...args);
 }
 function glanceAtIsland() { lookBriefly(0, -3, 400); }
 // Every 20-40 s of quiet (no pointer nearby), Lumi glances to one side; full intensity only
@@ -516,13 +556,25 @@ document.addEventListener('mousemove', (e) => {
 
 // Hold still after two minutes without the mouse nearby, to save power
 let restTimer = null, lastYawn = -Infinity;
+// Breathing never needs to run without a pause: after three breaths with nothing going on Lumi holds still, and then
+// takes one breath now and again. Each frame of it costs the whole see-through window a redraw
+let lastAttention = 0, breathTimer = null;
+const BREATHS_MS = 12000, BREATH_GAP_MS = 14000;
+dom.lumiBody.addEventListener('animationiteration', e => {
+    if (e.target !== dom.lumiBody || !e.animationName.startsWith('breathe') || performance.now() - lastAttention < BREATHS_MS) return;
+    document.body.classList.add('still');
+    clearTimeout(breathTimer);
+    breathTimer = setTimeout(() => document.body.classList.remove('still'), BREATH_GAP_MS);
+});
 function wake() {
-    document.body.classList.remove('resting');
+    lastAttention = performance.now();
+    document.body.classList.remove('resting', 'still');
     clearTimeout(restTimer);
+    if (gazeSent !== '' && gazeSent.startsWith('false')) syncGaze();
     restTimer = setTimeout(() => {
         const yawn = intensity === 'full' && performance.now() - lastYawn > 20 * 60000 && !lumiState.snapshot().activity;
         if (yawn) { lastYawn = performance.now(); lumiState.react('yawn'); }
-        setTimeout(() => document.body.classList.add('resting'), yawn ? 1700 : 0);
+        setTimeout(() => { document.body.classList.add('resting'); syncGaze(); }, yawn ? 1700 : 0);
     }, 120000);
 }
 wake();
@@ -546,6 +598,8 @@ function applyPrefs(p) {
     placeLumi();  // a flower or crown changes how far Lumi peeks out
     syncProps();
     syncPeek();
+    syncGaze();
+    if (window.renderDashTools) renderDashTools();
     if (state === 'idle') renderCompact();  // e.g. the focus-or-agent choice changed
     trackHitAreas(400);
 }
@@ -590,7 +644,9 @@ function setSkin(name) {
 // --- STATE ENGINE ---
 function lumiTop(st) {
     if (peeking && st === 'idle') return peekTop();
-    if (st === 'command' || st === 'chat' || st === 'agents' || st === 'permission') return dom.island.offsetTop + parseFloat(dom.island.style.height || 300) + 16;
+    if (st === 'action') return dom.island.offsetTop + (dom.island.classList.contains('tall') ? 330 : 200) + 16;
+    if (st === 'permission') return dom.island.offsetTop + 238 + 16;
+    if (SIZED_PANELS.includes(st)) return dom.island.offsetTop + parseFloat(dom.island.style.height || 300) + 16;
     return LUMI_TOP[st] ?? 60;
 }
 function placeLumi() {
@@ -603,7 +659,7 @@ function placeLumi() {
 function setIslandState(st) {
     const leaving = state;
     state = st;
-    if (st !== 'command' && st !== 'chat' && st !== 'agents') dom.island.style.height = '';
+    if (!SIZED_PANELS.includes(st)) dom.island.style.height = '';
     placeLumi();
     if (st === 'idle') renderCompact();
     else dom.island.className = st + (TEXT_PANELS.includes(st) ? '' : ' pywebview-drag-region');
@@ -611,7 +667,7 @@ function setIslandState(st) {
     const compact = st === 'idle';
     dom.island.setAttribute('role', compact ? 'button' : 'group');
     if (!statusActive && !compact) dom.island.setAttribute('aria-label', 'Lumi Island, ' + st);
-    if ((st === 'dashboard') !== (leaving === 'dashboard')) call('watch_stats', st === 'dashboard');
+    if ((st === 'controls') !== (leaving === 'controls')) call('watch_stats', st === 'controls');
     const expanded = EXPANDED.includes(st);
     if (expanded !== trackingPointer) { trackingPointer = expanded; call('track_pointer', expanded); }
     if (expanded !== EXPANDED.includes(leaving)) glanceAtIsland(); // a panel opened or closed
@@ -643,18 +699,22 @@ function renderCompact() {
     const agent = shownAgent();
     const timerFirst = focusRunning && prefs.island_priority !== 'agent' && agent && agent.status === 'running';
     if (statusActive) act = 'status';
+    else if (notice) act = 'notice';
     else if (toast) act = toast.kind;
     else if (timerFirst) act = 'focus';
     else if (agent) act = 'agent';
     else if (focusRunning) act = 'focus';
+    else if (stopwatchRunning()) act = 'stopwatch';
     else if (media.active) act = 'media';
     else if (nextDeadline()) act = 'due';  // only when nothing live needs the space
     const badge = act === 'focus' && !!agent && agent.status === 'running';
     dom.focusAgent.hidden = !badge;
     if (badge) dom.focusAgent.setAttribute('aria-label', `${agent.agent_name} is working: ${agent.current}. Open the Agents panel`);
     dom.island.className = 'idle' + (act ? ' act-' + act : '') + (act === 'focus' && focusKind === 'break' ? ' break' : '') + (badge ? ' with-agent' : '')
-        + (act === 'status' && currentRun ? ' can-stop' : '') + (act === 'agent' && agent.status !== 'running' ? ' agent-' + (agent.status === 'done' ? 'done' : 'failed') : '')
-        + ' pywebview-drag-region';
+        + (act === 'status' && currentRun ? ' can-stop' : '') + (act === 'status' && liveVoice ? ' can-mute' : '') + (act === 'agent' && agent.status !== 'running' ? ' agent-' + (agent.status === 'done' ? 'done' : 'failed') : '')
+        + (!act && notices.unread ? ' unread' : '') + ' pywebview-drag-region';
+    if (act === 'stopwatch') tickStopwatch();
+    if (!act || act === 'media' || act === 'due') queueMicrotask(showWaitingNotice);
     if (act === 'agent') renderAgentPill(agent);
     if (act === 'due') {
         const next = nextDeadline();
@@ -670,6 +730,9 @@ function compactLabel(act) {
     if (act === 'media') return `Now playing: ${media.title || 'music'}${media.artist ? ' by ' + media.artist : ''}. Press Enter for the player`;
     if (act === 'focus') return `${focusKind === 'break' ? 'Break' : 'Focus'}, ${dom.focusTime.textContent} left${dom.focusAgent.hidden ? '' : ', and an agent is working'}. Press Enter for the timer`;
     if (act === 'toast') return dom.toastText.textContent;
+    if (act === 'notice') return `${notice.app}: ${notice.title}. Press Enter to see your notifications`;
+    if (act === 'stopwatch') return 'Stopwatch running. Press Enter to open it';
+    if (!act && notices.unread) return `Lumi Island, ${notices.unread} unread ${notices.unread === 1 ? 'notification' : 'notifications'}. Press Enter to open the dashboard`;
     if (act === 'agent') {
         const s = shownAgent();
         return `${s.status === 'running' ? s.agent_name + ': ' + s.current : dom.agentCurrent.textContent}. Press Enter to see its steps`;
@@ -721,7 +784,6 @@ function renderStats(data) {
     dom.ramLabel.textContent = data.ram_high ? 'Memory high' : 'Memory';
     dom.batRing.style.setProperty('--pct', (onAC ? 100 : data.bat) + '%');
     dom.batVal.textContent = onAC ? 'AC' : data.bat + '%';
-    $('btn-pc-label').textContent = onAC ? 'PC' : data.bat + '%';
     dom.batLabel.textContent = onAC ? 'Plugged in' : (data.charging ? 'Charging' : 'Battery');
     dom.netVal.textContent = data.online === null ? 'Checking' : (data.online ? 'Online' : 'Offline');
     dom.netIcon.classList.toggle('online', data.online === true);
@@ -733,16 +795,14 @@ window.updateState = function(msg) {
     switch (msg.state) {
         // Python reports the cursor anywhere on screen (this window is click-through, so mousemove only fires over its shapes)
         case 'gaze': {
-            if (windowHidden || document.hidden || document.body.classList.contains('resting')) return;
             if (performance.now() < eyesBusyUntil || !dom.lumi.classList.contains('mood-idle')) return;
-            const r = window.devicePixelRatio || 1;
-            lookToward(data.x / r, data.y / r);
+            dom.eyes.style.transform = `translate(${data.x}px, ${data.y}px)`;
             return;
         }
         // Python reports whether the pointer is over the island or Lumi while a panel is open
         case 'pointer': overIsland = data.inside; overLumi = false; updatePointer(); return;
         case 'prefs': applyPrefs(data); showSnack(waitingSnack); return;
-        case 'stats': if (state === 'dashboard') renderStats(data); return;
+        case 'stats': if (state === 'controls') renderStats(data); return;
         case 'media': {
             const was = media;
             media = data;
@@ -764,7 +824,7 @@ window.updateState = function(msg) {
         case 'speech': onSpeech(data); return;
         case 'speech_stop': stopSpeech(); return;
         case 'shake': lumiState.react('dizzy'); return;  // you shook the island
-        case 'visibility': windowHidden = !!data.hidden; document.body.classList.toggle('window-hidden', windowHidden); return;  // hidden for a full-screen app or Hide 1 hour
+        case 'visibility': windowHidden = !!data.hidden; document.body.classList.toggle('window-hidden', windowHidden); syncGaze(); if (!windowHidden) tickStopwatch(); return;  // hidden for a full-screen app or Hide 1 hour
         case 'preview': preview(data.name, data.label); return;
         // You've been away from the PC for 10 minutes (or just came back)
         case 'presence': {
@@ -782,6 +842,12 @@ window.updateState = function(msg) {
         case 'bond_up': showBondUp(data); return;
         case 'snack': showSnack(data.snack); return;
         case 'reminder': showReminder(data); return;
+        case 'notice': showNotice(data); return;
+        case 'notice_summary': showNotice({ id: 0, app: 'While you were busy', title: `${data.count} ${data.count === 1 ? 'notification' : 'notifications'} came in`, body: '' }); return;
+        case 'notices': setNotices(data); return;
+        case 'clips_changed': if (state === 'clips') renderClips(data); return;
+        case 'open_tool': openTool(data.name); return;
+        case 'power': saver = !!data.saver; applyPrefs({}); return;
         case 'pc': onPc(data); return;
         // The focus timer ticks without taking over whatever panel is open
         case 'focus_tick': {
@@ -838,6 +904,9 @@ window.updateState = function(msg) {
     if (statusShown && state !== 'chat') st = 'idle';
     else if (st === 'idle' && EXPANDED.includes(state) && data.status) st = state;
     statusActive = statusShown && st === 'idle';
+    liveVoice = statusActive && !!data.live;
+    if (liveVoice) showMuted(!!data.muted);
+    if (statusActive && notice) endNotice();
     if (st === 'focus' && 'durations' in data) { focusInfo = data; focusMinutes = data.last_minutes || 25; }
     if (prevState === 'notes' && st !== 'notes') flushNote();  // leaving the note never drops what you just typed
     setIslandState(st);
@@ -845,7 +914,8 @@ window.updateState = function(msg) {
 
     // Statuses from Python become Lumi's activity (or a reaction); the controller decides how that looks
     if (data.status === 'listening') {
-        setStatus('listening', 'i-mic', 'Listening');
+        if (data.muted) setStatus('muted', 'i-micoff', 'Muted');
+        else setStatus('listening', 'i-mic', 'Listening');
         lumiState.setActivity('listening');
         hideBubble();
     } else if (data.status === 'thinking') {
@@ -861,6 +931,8 @@ window.updateState = function(msg) {
         if (currentRun) runErrorShown = true;
         // Something only Settings can fix gets a card with the button; anything else a short bubble
         if (data.action === 'settings') showSettingsCard(data.text, 'ai');
+        else if (data.action === 'mic') showCard({ html: escapeHtml(data.text), primary: 'Choose microphone', secondary: 'Windows settings',
+            onPrimary: () => call('open_settings', 'ai'), onSecondary: () => call('open_mic_settings') });
         else showBubble(data.text, 6000, true);
     } else if (data.status === 'notice') {
         lumiState.react('notice');
@@ -872,9 +944,7 @@ window.updateState = function(msg) {
 
     if (st === 'dashboard' && 'ram' in data) {
         if (data.today) focusInfo.today = data.today;
-        renderStats(data);
         renderDashNow();
-        showPcStats(false);
     }
     if (st === 'music' && 'active' in data) { media = data; renderMedia(); }
     // Unsaved text (after a failed save) wins over the file when the note opens again
@@ -901,12 +971,13 @@ function fitStatus() {
     const cs = getComputedStyle(dom.statusText);
     measureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const label = Math.ceil(measureCtx.measureText(dom.statusText.textContent).width);
-    const stop = currentRun ? 30 : 0;  // the stop button and the gap before it
+    const stop = (currentRun ? 30 : 0) + (liveVoice ? 30 : 0);  // the stop and mute buttons, each with the gap before it
     dom.island.style.setProperty('--status-w', Math.min(280, Math.max(140, 14 + 16 + 8 + label + stop + 14 + 4)) + 'px');
 }
 
 function syncFocusButton() {
-    dom.btnFocusLabel.textContent = focusRunning ? (focusKind === 'break' ? 'Break' : dom.focusTime.textContent) : 'Focus';
+    const label = document.querySelector('#dash-tools .tool-focus span');
+    if (label) label.textContent = focusRunning ? (focusKind === 'break' ? 'Break' : dom.focusTime.textContent) : 'Focus';
 }
 
 // --- FOCUS PANEL ---
@@ -951,13 +1022,6 @@ function renderDashNow() {
     $('dash-big').textContent = focusRunning ? dom.focusTime.textContent : today;
     $('dash-sub').textContent = focusRunning ? (focusPaused ? 'paused' : focusKind === 'break' ? 'left of your break' : 'left of your focus') : 'min focused today';
 }
-function showPcStats(on) {
-    $('dash-main').hidden = on;
-    $('dash-stats').hidden = !on;
-    trackHitAreas(400);
-}
-$('btn-pc').addEventListener('click', e => { e.stopPropagation(); showPcStats(true); });
-$('btn-pc-back').addEventListener('click', e => { e.stopPropagation(); showPcStats(false); });
 
 // When a session ends, offer the natural next step
 function offerNext(data) {
@@ -1258,6 +1322,7 @@ function onAgents(d) {
         const longEnough = s.source === 'island' || (s.elapsed || 0) >= 20;
         if (longEnough && before[s.id] === 'running' && s.status !== 'running' && s.status !== 'stopped' && state !== 'agents') {
             const who = s.title ? `${s.agent_name}: “${s.title.length > 26 ? s.title.slice(0, 25) + '…' : s.title}”` : s.agent_name;
+            call('agent_finished', s.agent_name, s.title || '', s.status === 'done', !windowHidden);  // kept in the notifications
             showBubble(s.status === 'done' ? `${who} is done. Have a look?` : `${who} hit a problem. The Agents panel says why.`, 7000, s.status !== 'done');
         }
         if (before[s.id] === 'running' && s.status !== 'running') {
@@ -1630,9 +1695,9 @@ function updatePointer() {
 }
 // Stay open while typing or moving through the panel with the keyboard (not after a mere click)
 function focusKeepsOpen() {
-    const a = document.activeElement;
-    if (a === dom.notesArea || ((a === dom.chatInput || a === dom.agInput) && a.value)) return true;
-    return a !== dom.island && a !== dom.chatInput && a !== dom.agInput && dom.island.contains(a) && a.matches(':focus-visible');
+    const a = document.activeElement, field = [dom.chatInput, dom.agInput, $('rm-text')].includes(a);
+    if (a === dom.notesArea || (field && a.value)) return true;
+    return a !== dom.island && !field && dom.island.contains(a) && a.matches(':focus-visible');
 }
 // What keeps the open panel up: 'pin' until you close it, 'read' (an opened answer, or text you've selected in it)
 // for 15 s after the pointer leaves, or nothing
@@ -1695,7 +1760,9 @@ window.addEventListener('blur', () => {
 // anything else the dashboard. Clicks that ended a drag are ignored.
 function openFromCompact() {
     if (state !== 'idle') return;
-    if (dom.island.classList.contains('act-agent')) call('open_agents');
+    if (dom.island.classList.contains('act-notice')) { endNotice(); openTool('alerts'); }
+    else if (dom.island.classList.contains('act-stopwatch')) openTool('stopwatch');
+    else if (dom.island.classList.contains('act-agent')) call('open_agents');
     else if (dom.island.classList.contains('act-media')) call('open_music');
     else if (dom.island.classList.contains('act-focus')) call('open_focus');
     else call('open_dashboard');
@@ -1714,9 +1781,6 @@ dom.island.addEventListener('keydown', e => {
 });
 
 dom.mic.addEventListener('click', e => { e.stopPropagation(); call('start_listening'); });
-$('btn-notes').addEventListener('click', () => call('open_notes'));
-dom.btnFocus.addEventListener('click', () => call('open_focus'));
-$('btn-agents').addEventListener('click', () => call('open_agents'));
 dom.focusAgent.addEventListener('click', e => { e.stopPropagation(); call('open_agents'); });
 document.querySelectorAll('[data-media]').forEach(b => b.addEventListener('click', () => call('media', b.dataset.media)));
 $('menu-settings').addEventListener('click', () => { call('open_settings'); collapseSoon(); });
@@ -1908,7 +1972,7 @@ dom.cmdInput.addEventListener('keydown', e => {
 // tourStep is 0 or more while a guide is showing; the panels stay open for it, and other offers wait.
 const GUIDES = Object.fromEntries((window.LUMI_GUIDES || []).map(g => [g.id, g]));
 const GUIDE_OPEN = { dashboard: 'open_dashboard', notes: 'open_notes', music: 'open_music', focus: 'open_focus', chat: 'open_chat',
-                     agents: 'open_agents', menu: 'open_menu', command: 'open_command_bar' };
+                     agents: 'open_agents', menu: 'open_menu', command: 'open_command_bar' };  // island-tools.js opens its own panels
 let guideReturnFocus = null;
 let tourStep = -1, guide = null, guideMoving = false, guidesInfo = { seen: [] }, onboardingPending = false;
 // Plain text in, safe HTML out: [[Enter]] becomes a key cap and {hotkey} your shortcut
@@ -1951,7 +2015,7 @@ function showGuideStep() {
     // Open the panel this step is about, then explain it once it has grown
     hideCard();
     guideMoving = true;
-    if (want === 'idle') window.updateState({ state: 'idle' }); else call(GUIDE_OPEN[want]);
+    if (want === 'idle') window.updateState({ state: 'idle' }); else if (TOOL_PANELS.includes(want)) openTool(want); else call(GUIDE_OPEN[want]);
     setTimeout(() => { guideMoving = false; show(); }, 450);
 }
 function endTour(finished) {
@@ -2075,7 +2139,9 @@ window.addEventListener('resize', () => { lastHitAreas = ''; trackHitAreas(); })
 function init() {
     call('init').then(info => {
         if (!info) return;
+        saver = !!info.saver;
         applyPrefs(info.prefs);
+        setNotices(info.notices);
         if (info.media) { media = info.media; renderMedia(); }
         setDeadlines(info.deadlines);
         showSnack(info.snack);
@@ -2094,6 +2160,7 @@ function init() {
     lastHitAreas = '';
     trackHitAreas();
 }
+pageReady = true;
 if (api() && api().init) init();
 else window.addEventListener('pywebviewready', init);
 trackHitAreas();

@@ -59,6 +59,13 @@ function load() {
         $('row-lumi-idle').classList.toggle('disabled', !values.lumi_visible);
         $('hotkey').value = values.hotkey;
         $('voice_mode').value = values.voice_mode;
+        $('voice_hotkey').value = values.voice_hotkey || '';
+        $('quiet_from').value = values.quiet_from;
+        $('quiet_to').value = values.quiet_to;
+        syncQuietRow();
+        loadMicrophones();
+        api().muted_apps().then(showMutedApps);
+        api().notice_problem().then(text => { $('msg-notify').textContent = text; });
         $('voice_choice').innerHTML = Object.entries(res.voices).map(([id, name]) => `<option value="${id}">${name} (natural)</option>`).join('')
             + '<option value="windows">Windows voice (works offline)</option>';
         $('voice_choice').value = values.voice_engine === 'windows' ? 'windows' : values.voice_name;
@@ -78,7 +85,8 @@ function load() {
     });
 }
 
-const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'snacks', 'checkin', 'agent_watch', 'seasonal_skins', 'sounds', 'react_to_pc', 'outfits'];
+const TOGGLES = ['auto_start', 'hide_in_fullscreen', 'scroll_volume', 'lumi_visible', 'celebrations', 'weekly_summary', 'snacks', 'checkin', 'agent_watch', 'seasonal_skins', 'sounds', 'react_to_pc', 'outfits',
+    'tray_icon', 'notify_windows', 'quiet_in_focus', 'quiet_hours', 'clipboard_history'];
 $('usage-refresh').addEventListener('click', async () => {
     const button = $('usage-refresh');
     button.disabled = true;
@@ -437,6 +445,37 @@ $('voice_choice').addEventListener('change', async () => {
     if (res.ok) Object.assign(values, { voice_engine: natural ? 'natural' : 'windows' }, natural ? { voice_name: choice } : {});
 });
 $('test-voice').addEventListener('click', () => api().test_voice());
+$('form-voice-hotkey').addEventListener('submit', e => { e.preventDefault(); save('voice_hotkey', $('voice_hotkey').value.trim(), $('msg-voice-hotkey')); });
+// Quiet hours, muted apps and the microphone
+function syncQuietRow() {
+    $('row-quiet').classList.toggle('disabled', !$('quiet_hours').checked);
+    $('quiet_from').disabled = $('quiet_to').disabled = !$('quiet_hours').checked;
+}
+$('quiet_hours').addEventListener('change', syncQuietRow);
+for (const key of ['quiet_from', 'quiet_to']) $(key).addEventListener('change', () => { if ($(key).value) save(key, $(key).value); });
+$('notify_windows').addEventListener('change', () => setTimeout(() => api().notice_problem().then(text => { $('msg-notify').textContent = text; }), 2500));
+function showMutedApps(apps) {
+    $('row-muted').hidden = !apps.length;
+    $('muted-apps').replaceChildren(...apps.map(app => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.textContent = app;
+        b.setAttribute('aria-label', `Unmute ${app}`);
+        b.addEventListener('click', () => api().unmute_app(app).then(showMutedApps));
+        return b;
+    }));
+}
+function loadMicrophones() {
+    api().microphones().then(({ names, blocked }) => {
+        const chosen = values.mic_device || '';
+        const list = [['', 'Windows default'], ...names.map(n => [n, n])];
+        if (chosen && !names.includes(chosen)) list.push([chosen, `${chosen} (not connected)`]);
+        $('mic_device').replaceChildren(...list.map(([value, label]) => new Option(label, value)));
+        $('mic_device').value = chosen;
+        $('row-mic-blocked').hidden = !blocked;
+    });
+}
+$('mic_device').addEventListener('change', () => { values.mic_device = $('mic_device').value; save('mic_device', values.mic_device); });
+$('mic-windows').addEventListener('click', () => api().open_windows_settings('microphone'));
 $('voice_mode').addEventListener('change', () => { save('voice_mode', $('voice_mode').value, $('msg-voice')).then(syncVoiceRow); syncVoiceRow(); });
 $('form-live-model').addEventListener('submit', e => { e.preventDefault(); save('live_model', $('live_model').value.trim(), $('msg-voice')); });
 // Guides: one row each, built from lumi-guides.js; a tick for the ones you've finished

@@ -61,6 +61,9 @@
 <button type="button" class="world" data-world="books"><img src="art/worlds/books.jpg" alt=""><span class="world-tag">Story</span><span class="world-text"><b>Book World</b><small>Fall into a storybook</small></span></button>
 <button type="button" class="world" data-world="nook"><img src="art/worlds/nook.jpg" alt=""><span class="world-tag">Home</span><span class="world-text"><b>Lumi's Nook</b><small>Someone is waiting for you</small></span></button>
 <button type="button" class="world battle" data-world="battle"><span class="world-tag">New</span><span class="world-text"><b>Battle Realm</b><small>Fire and ice in the Ember Colosseum</small></span></button>
+<button type="button" class="world aqua" data-world="aqua"><img src="art/worlds/aqua.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Aqua Adventures</b><small>Swim and dive in a warm lagoon</small></span></button>
+<button type="button" class="world dragons" data-world="dragons"><img src="art/worlds/dragons.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Dragon Realms</b><small>Befriend a young dragon</small></span></button>
+<button type="button" class="world winter" data-world="winter"><img src="art/worlds/winter.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Winterlight Realms</b><small>Bring the light back to a snowy Christmas village</small></span></button>
 </div>
 </div>
 <div class="phone-play" id="phone-play" role="dialog" aria-modal="true" aria-labelledby="phone-title" hidden>
@@ -265,6 +268,21 @@
                     <select id="monitor" aria-label="Display"></select></div>
             </div>
 
+            <h2>Notifications</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Show Windows notifications on the island</b><span>Lumi reads the notifications Windows gives you, on this PC only. They are never saved or sent. Windows still shows its own banners; turn those off in Windows if you only want one. Off until you turn it on.</span></div>
+                    <label class="switch"><input type="checkbox" id="notify_windows"><span></span></label></div>
+                <p class="message error" id="msg-notify" role="status"></p>
+                <div class="row"><div class="label"><b>Hold them while you focus</b><span>Lumi says how many came in when the session ends. Your reminders always show.</span></div>
+                    <label class="switch"><input type="checkbox" id="quiet_in_focus"><span></span></label></div>
+                <div class="row"><div class="label"><b>Quiet hours</b><span>Hold them between two times each day</span></div>
+                    <label class="switch"><input type="checkbox" id="quiet_hours"><span></span></label></div>
+                <div class="row" id="row-quiet"><div class="label"><b>From and until</b></div>
+                    <div class="inline"><input type="time" id="quiet_from" aria-label="Quiet from"><input type="time" id="quiet_to" aria-label="Quiet until"></div></div>
+                <div class="row" id="row-muted" hidden><div class="label"><b>Muted apps</b><span>Click one to hear from it again</span></div>
+                    <div class="inline" id="muted-apps"></div></div>
+            </div>
+
             <h2>Behaviour</h2>
             <div class="card usage-card">
                 <b>Agent usage</b>
@@ -279,6 +297,10 @@
                     <label class="switch"><input type="checkbox" id="hide_in_fullscreen"><span></span></label></div>
                 <div class="row"><div class="label"><b>Scroll on the island to change volume</b><span>Shows the level inside the island</span></div>
                     <label class="switch"><input type="checkbox" id="scroll_volume"><span></span></label></div>
+                <div class="row"><div class="label"><b>Icon by the clock</b><span>Brings the island back when it is hidden, with a few quick actions</span></div>
+                    <label class="switch"><input type="checkbox" id="tray_icon"><span></span></label></div>
+                <div class="row"><div class="label"><b>Recent copies</b><span>Keeps the last 25 pieces of text you copy, in memory only, until Lumi closes. Copies that password managers mark as private are skipped. Off until you turn it on.</span></div>
+                    <label class="switch"><input type="checkbox" id="clipboard_history"><span></span></label></div>
                 <div class="row"><div class="label"><b>Show Claude Code and Codex sessions</b><span>When you run one yourself, the island shows its steps. Lumi reads the logs they keep on this PC, including chat titles; nothing is sent anywhere. Off until you turn it on.</span></div>
                     <label class="switch"><input type="checkbox" id="agent_watch"><span></span></label></div>
                 <div class="row"><div class="label"><b>Allow or Deny Claude Code requests here</b><span>Claude Code can ask from the island while Lumi is open. Off until you turn it on. If Lumi closes, Claude Code keeps its usual prompt.</span></div>
@@ -312,6 +334,9 @@
                 <div class="row"><div class="label"><b>Command bar</b><span>Opens a search box in the island from anywhere</span></div>
                     <form class="inline" id="form-hotkey"><input type="text" id="hotkey" aria-label="Command bar shortcut" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
                 <p class="message" id="msg-hotkey" role="status"></p>
+                <div class="row"><div class="label"><b>Talk to Lumi</b><span>Press it and speak, or hold it for as long as you speak. Press it again to interrupt. Try Ctrl+Alt+V. Leave empty for none.</span></div>
+                    <form class="inline" id="form-voice-hotkey"><input type="text" id="voice_hotkey" aria-label="Talk to Lumi shortcut" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <p class="message" id="msg-voice-hotkey" role="status"></p>
             </div>
         </section>
 
@@ -346,6 +371,10 @@
                 <div class="row"><div class="label"><b>Lumi's voice</b><span id="voice-help">Natural voices send Lumi's replies to Microsoft to be spoken. Offline, Lumi uses the Windows voice.</span></div>
                     <select id="voice_choice" aria-label="Lumi's voice"></select>
                     <button type="button" class="btn" id="test-voice">Hear it</button></div>
+                <div class="row"><div class="label"><b>Microphone</b><span>Used for talking to Lumi and for dictation</span></div>
+                    <select id="mic_device" aria-label="Microphone"></select></div>
+                <div class="row" id="row-mic-blocked" hidden><div class="label"><b>Windows is blocking the microphone</b><span>Turn on microphone access, and access for desktop apps</span></div>
+                    <button type="button" class="btn" id="mic-windows">Open Windows settings</button></div>
                 <div class="row"><div class="label"><b>Voice mode</b><span>Standard listens, then replies. Live (preview) is a flowing conversation you can interrupt; it needs Gemini.</span></div>
                     <select id="voice_mode" aria-label="Voice mode">
                         <option value="standard">Standard</option>

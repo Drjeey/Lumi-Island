@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winterlight Realms</title>
+<link rel="stylesheet" href="winter.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Evergreen Village"></canvas>
+
+<div id="hud" hidden>
+    <p id="goal"></p>
+    <div id="corner"><button type="button" id="journalBtn"><kbd>J</kbd> Journal</button><button type="button" id="pauseBtn" aria-label="Pause">II</button></div>
+    <p id="note" aria-live="polite"></p>
+    <p id="rideText" hidden></p>
+    <div id="actions"><button type="button" id="use" class="primary" hidden><kbd>E</kbd> <span id="useText"></span></button><button type="button" id="topBtn" hidden><kbd>R</kbd> Top of the hill</button><button type="button" id="slideBtn" hidden><kbd>Space</kbd> Slide</button><button type="button" id="toss"><kbd>F</kbd> Snowball</button></div>
+</div>
+<button type="button" id="skip" hidden>Skip</button>
+
+<section id="say" role="dialog" aria-live="polite" aria-labelledby="sayWho" hidden>
+    <h2 id="sayWho"></h2><p id="sayRole"></p><p id="sayText"></p><button type="button" class="primary" id="sayNext"><kbd>E</kbd> <span>Next</span></button>
+</section>
+
+<section id="tray" aria-label="Decorate the tree" hidden>
+    <p id="trayHelp">Turn the tree with A and D, look up and down with W and S. E hangs the ornament on the glowing spot.</p>
+    <div id="kinds" role="radiogroup" aria-label="Ornament"></div>
+    <div class="row"><button type="button" id="hang" class="primary"><kbd>E</kbd> Hang it</button><button type="button" id="take">Take it down</button><button type="button" id="pattern">Lights: steady</button><button type="button" id="trayDone">Done</button></div>
+</section>
+
+<section id="menu" class="screen">
+    <div class="title"><h1>Winterlight<br>Realms</h1><p>Evergreen Village has lost its light.</p></div>
+    <div class="stack">
+        <button type="button" class="primary" id="start" disabled>Walk in</button>
+        <label>Look <select id="skin"></select></label>
+        <label class="check"><input type="checkbox" id="sound"> Sound</label>
+        <button type="button" id="options">Settings</button>
+        <button type="button" id="leave">Leave</button>
+        <p id="loading" role="status">Waiting for the snow to settle…</p>
+    </div>
+</section>
+
+<section id="journal" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="journalTitle" hidden>
+    <div class="page"><h2 id="journalTitle">Lumi's journal</h2><div id="pages"></div><button type="button" class="primary" id="journalDone">Close</button></div>
+</section>
+
+<section id="pause" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+    <div class="page">
+        <h2 id="pauseTitle">Resting</h2>
+        <div class="row"><button type="button" class="primary" id="resume">Keep exploring</button><button type="button" id="title">Title screen</button><button type="button" id="quit">Leave</button></div>
+        <div class="cols">
+            <div class="set" id="settings">
+                <label>Time of day <select id="time"><option value="passes">Passes by itself</option><option value="sunset">Sunset</option><option value="night">Night</option><option value="morning">Morning</option></select></label>
+                <label>Picture <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+                <label>Snowfall <input type="range" id="snow" min="0" max="1.5" step="0.1"></label>
+                <label>Brightness <input type="range" id="bright" min="0.6" max="1.6" step="0.05"></label>
+                <label>Look speed <input type="range" id="look" min="0.3" max="2.5" step="0.1"></label>
+                <label>Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
+                <label>Ambience <input type="range" id="ambience" min="0" max="1" step="0.05"></label>
+                <label>Effects <input type="range" id="effects" min="0" max="1" step="0.05"></label>
+                <label class="check"><input type="checkbox" id="sound2"> Sound</label>
+                <label class="check"><input type="checkbox" id="calmMotion"> Reduce motion</label>
+            </div>
+            <dl><div><dt>W A S D</dt><dd>Walk</dd></div><div><dt>Shift</dt><dd>Run, or glide on ice</dd></div><div><dt>Space</dt><dd>Jump</dd></div><div><dt>Drag</dt><dd>Look around</dd></div><div><dt>Wheel</dt><dd>Nearer and further</dd></div><div><dt>E</dt><dd>Talk, pick up, sit, light</dd></div><div><dt>F</dt><dd>Throw a snowball</dd></div><div><dt>Sleigh</dt><dd>W pull, S brake, Space slide, R top of the hill</dd></div><div><dt>J</dt><dd>Journal</dd></div><div><dt>Esc</dt><dd>Pause</dd></div></dl>
+        </div>
+    </div>
+</section>
+
+<script src="../room/js/vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

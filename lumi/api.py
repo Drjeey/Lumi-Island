@@ -4,7 +4,7 @@ import os
 import re
 import subprocess
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote_plus
 
 from pathlib import Path
@@ -19,7 +19,7 @@ from . import permissions
 from .config import EDITABLE, LIVE_VOICE_NOTICE, LUMI_COLORS, NATURAL_VOICE_NOTICE, SKINS, VOICE_NOTICE
 from .providers import PROVIDERS
 from .speech import VOICES
-from .system import SystemHelpers, Volume
+from .system import Brightness, SystemHelpers, Volume
 from .tools import ToolFailed, media_result
 
 # Command-bar keywords, matched on the first word as you type
@@ -46,16 +46,46 @@ COMMANDS = [
     ('claude', 'Run Claude Code', 'agent'),
     ('codex', 'Run Codex', 'agent'),
     ('agents', 'Show agent sessions', 'agent'),
+    ('alerts', 'Show notifications', 'bell'),
+    ('stopwatch', 'Open the stopwatch', 'stopwatch'),
+    ('clipboard', 'Show recent copies', 'copy'),
+    ('controls', 'Volume, brightness and PC figures', 'sliders'),
+    ('volume', 'Set the volume', 'volume'),
+    ('brightness', 'Set the screen brightness', 'sun'),
+    ('mute', 'Mute or unmute sound', 'mute'),
+    ('quiet', 'Quiet for an hour', 'moon'),
+    ('screenshot', 'Ask about your screen', 'capture'),
+    ('calculator', 'Calculator and conversions', 'calc'),
+    ('files', 'Summarise or quiz a file', 'folder'),
+    ('workspaces', 'Open a workspace', 'grid'),
+    ('hide', 'Hide the island for an hour', 'eyeoff'),
     ('dashboard', 'Open the dashboard', 'settings'),
     ('card', 'Share your Lumi card', 'lumi'),
     ('settings', 'Open Settings', 'settings'),
     ('quit', 'Quit Lumi Island', 'power'),
 ]
+# Other words people type for the same thing, so "timer", "todo" or "screenshot" finds it
+ALSO = {
+    'tools': 'toolbox apps', 'usage': 'limits allowance', 'meeting': 'calendar next', 'email': 'mail gmail inbox',
+    'quiz': 'study cards', 'focus': 'timer pomodoro session', 'break': 'rest pause', 'note': 'write jot',
+    'remind': 'reminder alarm timer', 'chat': 'ask message', 'talk': 'voice speak microphone mic', 'summary': 'week stats progress',
+    'music': 'song player media', 'agents': 'coding', 'dashboard': 'home', 'settings': 'preferences options', 'quit': 'exit close',
+    'stopwatch': 'timer lap', 'alerts': 'notifications history', 'clipboard': 'copies copied paste history',
+    'controls': 'volume brightness battery memory microphone pc', 'screenshot': 'capture snip screen', 'calculator': 'maths convert units',
+    'quiet': 'silence do not disturb dnd', 'hide': 'minimise away', 'mute': 'silence sound unmute', 'workspaces': 'open set',
+    'files': 'document pdf',
+}
+# The Lumi window's pages the toolbox may open, and the tools that may sit on the dashboard (ui/island-tools.js)
+TOOL_PAGES = ('home', 'capture', 'calculate', 'files', 'workspaces', 'text', 'search', 'reminders', 'dictation')
+DASH_TOOLS = ('focus', 'stopwatch', 'remind', 'note', 'clips', 'calc', 'chat', 'talk', 'agents', 'capture', 'files', 'text',
+              'workspaces', 'alerts', 'due', 'meeting', 'mail', 'music', 'controls', 'quiet')
 # Lumi's guides (their steps are in ui/lumi-guides.js): id, title, and words that find one in the command bar
 GUIDES = [
     ('start', 'Getting started', 'start begin basics island shortcut hotkey'),
     ('ask', 'Asking Lumi', 'ask chat talk voice mic question speak'),
     ('command', 'The command bar', 'command bar search launcher shortcut hotkey apps'),
+    ('tools', 'The toolbox', 'toolbox shortcuts clipboard stopwatch volume controls'),
+    ('alerts', 'Notifications', 'notifications quiet snooze history'),
     ('dashboard', 'Your PC at a glance', 'dashboard pc memory battery network stats'),
     ('focus', 'Focus sessions', 'focus timer break pomodoro summary'),
     ('notes', 'Your quick note', 'note notes notepad'),
@@ -74,6 +104,19 @@ def guide_results(rest):
     words = [w for w in rest.lower().split() if w not in ('a', 'the', 'to', 'on', 'for', 'me', 'with', 'how', 'use')]
     matches = [g for g in GUIDES if all(w in (g[1].lower() + ' ' + g[2]) for w in words)] if words else GUIDES
     return [{'kind': 'command', 'id': 'guide', 'arg': g[0], 'title': f'Guide: {g[1]}', 'glyph': 'list'} for g in matches]
+
+
+def matching_commands(first, rest):
+    """Commands for the word being typed: ones that start with it, then ones whose title or other names do.
+    With more words after it, only an exact command ("focus 45") counts."""
+    if rest:
+        return [c for c in COMMANDS if c[0] == first]
+    starts = [c for c in COMMANDS if c[0].startswith(first)]
+    if len(first) < 3:
+        return starts
+    also = [c for c in COMMANDS if c not in starts
+            and any(w.strip(',').startswith(first) for w in (c[1].lower() + ' ' + ALSO.get(c[0], '')).split())]
+    return starts + also
 
 
 REMINDER_WORDS = {'remind', 'reminder', 'reminders'}
@@ -180,7 +223,8 @@ class IslandAPI:
         reached = bond.award(c.config, 'visit')  # counted before prefs, so a new unlock is already in them
         return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'deadlines': deadlines.load(), 'agents': c.agents.state(), 'permission_requests': c.permissions.state(),
                 'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'snack': c.config.get('snack', ''),
-                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup()}
+                'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup(),
+                'notices': c.notices.state(), 'saver': c.saver}
 
     # --- snacks and the daily check-in ---
     def feed(self):
@@ -253,10 +297,14 @@ class IslandAPI:
     def activity_snapshot(self): return self._ctrl.activity.snapshot()
     def cancel_run(self): return self._ctrl.cancel_run()
     def watch_stats(self, on): self._ctrl.set_stats_watching(bool(on))
+    def watch_gaze(self, on, x=0, y=0): self._ctrl.watch_gaze(bool(on), x, y)
 
     # --- panels ---
     def open_dashboard(self): self._ctrl.push('dashboard', dict(SystemHelpers.get_stats(), today=self._ctrl.focus.today()))
     def open_menu(self): self._ctrl.push('menu', {})
+    def open_page(self, name):
+        """Opens one page of the Lumi window from the toolbox."""
+        if name in TOOL_PAGES: self._ctrl.open_tools_page(name)
     def open_music(self): self._ctrl.push('music', self._ctrl.media.state)
     def open_focus(self): self._ctrl.push('focus', self._ctrl.focus.state())
     def open_notes(self):
@@ -301,6 +349,84 @@ class IslandAPI:
             if was_open:self._ctrl.app_window.evaluate_js('window.receiveFile && window.receiveFile('+__import__('json').dumps(result['value'])+')')
         return result
     def hide_for(self, minutes): self._ctrl.hide_for(float(minutes))
+
+    # --- the toolbox (ui/island-tools.js) ---
+    def set_dash_tools(self, names):
+        """Which tools sit on the dashboard, in order."""
+        if not isinstance(names, list): return
+        known = [n for n in dict.fromkeys(names) if n in DASH_TOOLS][:4]
+        self._ctrl.config['dash_tools'] = known
+        self._ctrl.config.save()
+        self._ctrl.push('prefs', self._ctrl.prefs())
+
+    def controls(self):
+        """Volume, microphone, brightness and the PC's figures, for the controls panel. None: not on this PC."""
+        return {'volume': Volume.change(0), 'mic': Volume.microphone(), 'brightness': Brightness.get(), 'stats': SystemHelpers.get_stats()}
+    def set_volume(self, percent): return Volume.set_level(percent)
+    def mute_volume(self, muted): return Volume.set_mute(muted is True)
+    def mute_microphone(self, muted): return Volume.microphone(muted is True)
+    def set_brightness(self, percent): return Brightness.set(percent)
+    def mute_live(self, muted):
+        """Live voice: keeps the conversation open but sends nothing from the microphone."""
+        live = self._ctrl._live
+        return bool(live and live.set_muted(muted is True))
+    def open_mic_settings(self): os.startfile('ms-settings:privacy-microphone')
+    def open_notification_settings(self): os.startfile('ms-settings:privacy-notifications')
+
+    # --- recent copies ---
+    def clips(self): return self._ctrl.clips.state()
+    def clips_on(self, on): self._ctrl.apply_setting('clipboard_history', on is True); return self._ctrl.clips.state()
+    def clip_copy(self, ident):
+        text = self._ctrl.clips.text(ident)
+        if text is None: return False
+        try:
+            _copy_to_clipboard(text)
+        except Exception as e:  # another app is holding the clipboard
+            print(f"Clipboard Error: {type(e).__name__}")
+            return False
+        return True
+    def clip_remove(self, ident): self._ctrl.clips.remove(ident)
+    def clips_clear(self): self._ctrl.clips.clear()
+
+    # --- notifications ---
+    def notices(self): return self._ctrl.notices.state()
+    def notices_seen(self): self._ctrl.notices.seen()
+    def notice_dismiss(self, ident): return self._ctrl.notices.dismiss(ident)
+    def notice_snooze(self, ident): return self._ctrl.notices.snooze(ident)
+    def notices_clear(self): self._ctrl.notices.clear()
+    def notice_mute_app(self, app): self._ctrl.notices.mute_app(str(app))
+    def notices_windows(self, on): self._ctrl.apply_setting('notify_windows', on is True)
+    def quiet_for(self, minutes): self._ctrl.notices.set_quiet(minutes)
+    def notice_open(self, ident):
+        """Opens the app a notification came from (Windows offers no way to open the exact message)."""
+        item = self._ctrl.notices.get(ident)
+        if not item or not item['app_id']: return False
+        self._ctrl.notices.dismiss(ident)
+        try:
+            os.startfile('shell:AppsFolder\\' + item['app_id'])
+        except OSError as e:
+            print(f"Notification Open Error: {e}")
+            return False
+        return True
+    def agent_finished(self, agent, title, ok, shown):
+        """The page saw a coding agent finish: remembered, and shown if a bubble hasn't already said so."""
+        self._ctrl.notices.post(str(agent)[:40], str(title)[:100] or 'Task finished', 'Finished' if ok else 'Hit a problem', shown=shown is True)
+
+    def reminders_list(self):
+        return [{'id': i['id'], 'text': i['text'], 'when': reminders.describe(datetime.fromtimestamp(i['due'])),
+                 'repeat': i.get('repeat', 'none')} for i in self._ctrl.reminders.pending()]
+    def remind_in(self, text, minutes):
+        """The reminder panel: a reminder some minutes from now. Returns the list again, or what went wrong."""
+        due = datetime.now() + timedelta(minutes=max(1, min(7 * 24 * 60, int(minutes))))
+        try:
+            self._ctrl.reminders.add(text, due)
+        except ValueError as e:
+            return {'error': str(e)}
+        except OSError as e:
+            print(f"Reminder Save Error: {e}")
+            return {'error': "Couldn't save the reminder"}
+        return {'items': self.reminders_list(), 'set': reminders.describe(due)}
+    def reminder_cancel(self, ident): return self._ctrl.reminders.remove(str(ident))
     def quit(self): self._ctrl.quit()
 
     # --- actions ---
@@ -452,8 +578,17 @@ class IslandAPI:
             return {'pins': [], 'results': self._deadline_results(rest.strip())}
         if first.lower() in REMINDER_WORDS:
             return {'pins': [], 'results': self._reminder_results(q, first.lower(), rest.strip())}
-        for word, title, icon in COMMANDS:
-            if not word.startswith(first.lower()) or (rest and first.lower() != word):
+        found = matching_commands(first.lower(), rest)
+        direct = sum(1 for c in found if c[0].startswith(first.lower()))  # the rest only matched by another name
+        others = []
+        for index, (word, title, icon) in enumerate(found):
+            if index == direct: results, others = others, results
+            if word in ('volume', 'brightness'):
+                if rest.rstrip('%').strip().isdigit():
+                    percent = min(100, int(rest.rstrip('%').strip()))
+                    results.append({'kind': 'command', 'id': word, 'arg': percent, 'title': f'{word.capitalize()} to {percent}%', 'glyph': icon})
+                elif not rest:
+                    results.append({'kind': 'command', 'id': 'controls', 'title': f'Change the {word}', 'glyph': icon})
                 continue
             if word == 'focus':
                 if rest and not rest.isdigit():
@@ -476,21 +611,24 @@ class IslandAPI:
                     results.append({'kind': 'command', 'id': 'open_note', 'title': 'Open your note', 'glyph': icon})
             elif not rest:
                 results.append({'kind': 'command', 'id': word, 'title': title, 'glyph': icon})
-        for r in results:
+        if direct < len(found): results, others = others, results
+        for r in results + others:
             if r['kind'] == 'command' and r['id'] in ('chat', 'talk', 'card'):  # fixed titles that name Lumi
                 r['title'] = bond.named(r['title'], self._ctrl.config)
         seen = set()
         results = [r for r in results if not (r['title'] in seen or seen.add(r['title']))]
+        others = [r for r in others if not (r['title'] in seen or seen.add(r['title']))]
         if not rest or not results:
             results += [{'kind': 'app', 'id': a['id'], 'title': a['name'], 'icon': a['icon']} for a in self._ctrl.apps.search(q)]
+        results += others  # a command found by another name never pushes an app you typed out of its place
         # Asking Lumi is offered first for questions, otherwise just above the web search
         asking = bond.named('Ask Lumi', self._ctrl.config)  # the question itself is left as typed
         ask = {'kind': 'ask', 'id': 'ask', 'arg': q, 'title': f'{asking} "{q}"', 'glyph': 'lumi'}
         looks_like_question = q.endswith('?') or first.lower() in QUESTION_WORDS or (len(q.split()) >= 4 and not results)
         web = {'kind': 'web', 'id': 'web', 'arg': q, 'title': f'Search the web for "{q}"', 'glyph': 'globe'}
         if looks_like_question:
-            return {'pins': [], 'results': [ask] + results[:4] + [web]}
-        return {'pins': [], 'results': results[:4] + [ask, web]}
+            return {'pins': [], 'results': [ask] + results[:5] + [web]}
+        return {'pins': [], 'results': results[:5] + [ask, web]}
 
     def run(self, item):
         """Runs a command-bar result; returns a short confirmation for the island, or None."""
@@ -507,6 +645,23 @@ class IslandAPI:
                 minutes = int(arg or 25)
                 c.focus.start(minutes)
                 return f'Focus started · {minutes} min'  # a short confirmation, then the countdown shows
+            if ident in ('volume', 'brightness'):
+                percent = int(arg)
+                changed = Volume.set_level(percent) if ident == 'volume' else Brightness.set(percent)
+                if changed is None: return f"Couldn't change the {ident}"
+                return f"{ident.capitalize()} {changed['level'] if ident == 'volume' else changed}%"
+            if ident == 'mute':
+                now = Volume.change(0)
+                now = now and Volume.set_mute(not now['muted'])
+                return "Couldn't change the sound" if not now else 'Sound off' if now['muted'] else 'Sound on'
+            if ident == 'quiet':
+                c.notices.set_quiet(60)
+                return 'Quiet for an hour'
+            if ident == 'hide': threading.Timer(1.6, c.hide_for, args=(60,)).start(); return 'Hidden. My icon by the clock brings me back' if c.config.get('tray_icon') else 'Hidden. My shortcut brings me back'
+            if ident in ('alerts', 'stopwatch', 'clipboard', 'controls'):
+                threading.Timer(.3, c.push, args=('open_tool', {'name': {'clipboard': 'clips'}.get(ident, ident)})).start(); return None
+            if ident in ('screenshot', 'calculator', 'files', 'workspaces'):
+                threading.Timer(.3, c.open_tools_page, args=({'screenshot': 'capture', 'calculator': 'calculate'}.get(ident, ident),)).start(); return None
             if ident == 'tools': threading.Timer(.3,c.open_tools).start(); return None
             if ident == 'usage': threading.Timer(.3, c.show_usage).start(); return None
             if ident == 'meeting': threading.Timer(.3, lambda: c.push('quick_meeting', {})).start(); return None
@@ -785,6 +940,24 @@ class SettingsAPI:
     def start_guide(self, guide_id):
         if guide_id in GUIDE_IDS:
             self._ctrl.push('guide', {'id': guide_id})
+
+    def microphones(self):
+        """The microphones to choose from, and whether Windows is blocking them."""
+        from . import microphone
+        try:
+            return {'names': microphone.names(), 'blocked': microphone.blocked()}
+        except Exception as e:
+            print(f"Microphone List Error: {e}")
+            return {'names': [], 'blocked': microphone.blocked()}
+    def open_windows_settings(self, which):
+        page = {'microphone': 'ms-settings:privacy-microphone', 'notifications': 'ms-settings:privacy-notifications'}.get(which)
+        if page: os.startfile(page)
+        return {'ok': bool(page)}
+    def muted_apps(self): return list(self._ctrl.config.get('notify_muted') or [])
+    def unmute_app(self, app):
+        self._ctrl.notices.mute_app(str(app), False)
+        return self.muted_apps()
+    def notice_problem(self): return self._ctrl.notices.problem
 
     def test_voice(self):
         """Says a line in the chosen voice, so you can hear it from Settings."""
