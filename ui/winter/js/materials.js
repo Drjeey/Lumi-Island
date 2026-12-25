@@ -9,15 +9,16 @@ export const U = {
     uLeaf: { value: 2 },             // needles: sky light, standing in for the reflection map they do not read
     uTime: { value: 0 }, uWind: { value: 0.4 }, uSnow: { value: 1 }, uGlow: { value: null }, uGlowOn: { value: 1 }, uNoise: { value: null }, uGround: { value: null }, uTrail: { value: null },
     uTrailPx: { value: 1 / 2048 }, uSunDir: { value: new THREE.Vector3(0, 0.1, -1) }, uSunFog: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uFog: { value: 0.009 }, uRooms: { value: null }, uRoomPower: { value: 1 }, uEye: { value: new THREE.Vector3() },
+    uFloor: { value: 0 }, uTintS: { value: new THREE.Vector3(1, 1, 1) }, uTintC: { value: new THREE.Vector3(1, 1, 1) }, uTintE: { value: new THREE.Vector3(1, 1, 1) }, uTintR: { value: new THREE.Vector3(1, 1, 1) },   // each region's own snow, paving and earth
 };
 export const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
 
 const PARS_V = 'varying vec3 vW; varying vec3 vWN; uniform float uTime; uniform float uWind;\n';
-const PARS_F = `varying vec3 vW; varying vec3 vWN; uniform float uTime, uSnow, uGlowOn, uFog; uniform sampler2D uGlow, uNoise; uniform vec3 uSunDir, uSunFog, uHaze, uEye;
+const PARS_F = `varying vec3 vW; varying vec3 vWN; uniform float uTime, uSnow, uGlowOn, uFog, uFloor; uniform sampler2D uGlow, uNoise; uniform vec3 uSunDir, uSunFog, uHaze, uEye;
 vec3 haze(vec3 c) { vec3 d = vW - uEye; float l = length(d); d /= max(l, .001);
     // thicker low down, and coloured by the low sun when looking towards it
     float f = 1. - exp(-l * uFog * (.35 + .65 * exp(-max(vW.y, 0.) * .05)) - l * l * uFog * uFog * .35); float s = max(dot(d, uSunDir), 0.); return mix(c, uHaze + uSunFog * (pow(s, 6.) * .8 + .12 * s), clamp(f, 0., 1.)); }
-vec3 lampGlow() { return texture2D(uGlow, vW.xz / ${MAP}. + .5).rgb * uGlowOn * exp(-max(0., vW.y - 1.4) * .42); }
+vec3 lampGlow() { return texture2D(uGlow, vW.xz / ${MAP}. + .5).rgb * uGlowOn * exp(-max(0., vW.y - uFloor - 1.4) * .42); }
 `;
 const FOG = '#include <fog_fragment>', swap = (s, a, b) => { if (!s.includes(a)) throw new Error('No ' + a + ' in this shader'); return s.replace(a, b); };
 
@@ -145,22 +146,24 @@ const SOFTSNOW = `
 export function groundMaterial(tex) {
     return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
         key: 'ground', uniforms: { sMap: { value: tex.snow.map }, sNrm: { value: tex.snow.nrm }, cMap: { value: tex.cobbles.map }, cNrm: { value: tex.cobbles.nrm }, rMap: { value: tex.rock.map }, rNrm: { value: tex.rock.nrm } },
-        pars: `uniform sampler2D sMap, sNrm, cMap, cNrm, rMap, rNrm, uGround, uTrail; uniform float uTrailPx; float gRough, gSnow; vec3 gN; ${GLINT}
+        pars: `uniform vec3 uTintS, uTintC, uTintE, uTintR; uniform sampler2D sMap, sNrm, cMap, cNrm, rMap, rNrm, uGround, uTrail; uniform float uTrailPx; float gRough, gSnow; vec3 gN; ${GLINT}
             vec3 dec(vec3 c) { return c * c * (c * .305 + .695); }`,
         colour: `{ vec2 p = vW.xz, m = p / ${MAP}. + .5; vec4 gm = texture2D(uGround, m); vec3 g = gm.rgb; vec4 n1 = texture2D(uNoise, p * .045), n2 = texture2D(uNoise, p * .31); vec3 wn = normalize(vWN);
             vec2 in_ = step(abs(m - .5), vec2(.498)); float inside = in_.x * in_.y, banks = smoothstep(.02, .18, gm.a) * inside, packed = smoothstep(.2, .95, gm.a) * inside * (.75 + .5 * n2.r); g = mix(vec3(0., 1., 0.), g, inside);
             float tr = texture2D(uTrail, m).r * inside, tx = (texture2D(uTrail, m + vec2(uTrailPx, 0.)).r - texture2D(uTrail, m - vec2(uTrailPx, 0.)).r) * inside, ty = (texture2D(uTrail, m + vec2(0., uTrailPx)).r - texture2D(uTrail, m - vec2(0., uTrailPx)).r) * inside;
             // the same snow at two sizes, so its repeat never shows
             vec4 s1 = texture2D(sMap, p * .19), s2 = texture2D(sMap, p * .057 + .37), sn = texture2D(sNrm, p * .19), sn2 = texture2D(sNrm, p * .057 + .37), co = texture2D(cMap, p * .3), cn = texture2D(cNrm, p * .3);
-            vec3 snow = dec(mix(s1.rgb, s2.rgb, .5)) * mix(.9, 1.03, n1.r);
+            vec3 snow = dec(mix(s1.rgb, s2.rgb, .5)) * mix(.9, 1.03, n1.r) * uTintS;
             // swept streets: snow stays in the joints and in patches
             float street = smoothstep(.35, .62, g.r + (n2.r - .5) * .5), keep = smoothstep(.36, .60, n1.r * .55 + n2.r * .42 + (1. - co.a) * .30 - g.r * .10); gSnow = 1. - street * (1. - keep);
-            float melt = smoothstep(.3, .7, g.b + (n2.a - .5) * .6), steep = smoothstep(.80, .66, wn.y + (n2.r - .5) * .22);
-            vec3 cob = dec(co.rgb) * mix(.7, 1.12, n1.a) * .82, earth = mix(vec3(.052, .036, .026), vec3(.12, .085, .055), n2.r);
+            float melt = smoothstep(.3, .7, g.b + (n2.a - .5) * .6), steep = smoothstep(.79, .69, wn.y + (n1.r - .5) * .34 + (n2.r - .5) * .1);
+            vec3 cob = dec(co.rgb) * mix(.7, 1.12, n1.a) * .82 * uTintC, earth = mix(vec3(.052, .036, .026), vec3(.12, .085, .055), n2.r) * uTintE;
             vec3 c = mix(cob, snow, gSnow); vec2 b = mix(cn.xy * 2. - 1., (sn.xy + sn2.xy - 1.) * .9, gSnow); gRough = mix(cn.b, sn.b, gSnow);
             c = mix(c, earth, melt * (1. - street)); gSnow *= 1. - melt; gRough = mix(gRough, .7, melt);
             steep *= 1. - banks;
-            if (steep > .01) { vec3 ro = dec(texture2D(rMap, vec2(p.x + p.y, vW.y) * .12).rgb); vec4 rn = texture2D(rNrm, vec2(p.x + p.y, vW.y) * .12); c = mix(c, ro * .8, steep); b = mix(b, rn.xy * 2. - 1., steep); gSnow *= 1. - steep; }
+            if (steep > .01) { // rock seen from the side it faces, at two sizes, with snow caught on its ledges
+                float sideX = smoothstep(.35, .65, abs(wn.x) / (abs(wn.x) + abs(wn.z) + .001)); vec2 ra = vec2(p.x, vW.y) * .13, rb = vec2(p.y, vW.y) * .13; vec3 ro = dec(mix(texture2D(rMap, ra).rgb, texture2D(rMap, rb).rgb, sideX)); vec4 rn = mix(texture2D(rNrm, ra), texture2D(rNrm, rb), sideX); float big = mix(texture2D(rMap, ra * .27).g, texture2D(rMap, rb * .27).g, sideX);
+                ro *= (.55 + big * 1.1) * uTintR; ro = mix(ro, snow, smoothstep(.56, .70, rn.y + (n2.a - .5) * .25) * .8); c = mix(c, ro * .85, steep); b = mix(b, rn.xy * 2. - 1., steep); gSnow *= 1. - steep; }
             // the sleigh run: snow ridden smooth
             c *= mix(vec3(1.), vec3(.74, .82, .93), packed * gSnow); b *= 1. - packed * .6; gRough = mix(gRough, .5, packed * gSnow * .7);
             // pressed snow is darker, bluer, smoother, and has a rim

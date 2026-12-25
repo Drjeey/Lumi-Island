@@ -100,7 +100,13 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Phase 8, third part, built** (Stormreach: `js/storm-view.js`, violet ring, beacons, Volt). 42 dragon tests.
 - **Next:** the user plays it through by hand before more lands are added.
 
-## Winterlight Realms (23 Dec 2026, Claude Code, not committed)
+## Winterlight Realms: complete, and on the web (25 Dec 2026, Claude Code)
+
+- All nine places, the story, the ending, postcards, gift links and phone controls are built. The village and sleigh came in commit 7a701de, the rest in the commit after it on `release-1.1.1` (not pushed).
+- Live: https://lumi-winterlight.netlify.app. After changing the game: `python design/make_winter_site.py`, then deploy (Netlify project `lumi-winterlight`). Ask before deploying again.
+- Tests: `node --test tests/winter*.test.mjs`. Not tried on a real phone; speed needs measuring on mains power. Details and gaps in `PHASES.md`.
+
+## Winterlight Realms, first part (23 Dec 2026, Claude Code, committed in 7a701de)
 
 - A Christmas world in `ui/winter/`, opened from Worlds. Of the brief's 8 phases, 1 (plan, `design/winterlight-realms.md`) and 2 (Evergreen Village) are built, with parts of 3 and 4. Materials as built: `design/winterlight-materials.md`. Details and gaps in `PHASES.md`.
 - **Sleigh (phase 4, 23 Dec):** track shape in `js/run.js`, Jolt body in `js/sleigh.js` (loaded only near the sleigh), drawing in `js/track.js`. Pull, grip and turning are the constants in `step()` in `sleigh.js`; lantern places are `GATES` in `run.js`. The user says it feels good: leave the handling alone. **Next:** Frostpine Forest, if the user agrees.

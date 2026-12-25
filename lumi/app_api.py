@@ -1,6 +1,9 @@
 """What the one Lumi window (ui/app.html) can call: the tools and the settings together."""
+import base64
 import json
 import os
+from datetime import datetime
+from pathlib import Path
 
 from .api import SettingsAPI
 from .config import DATA_DIR
@@ -12,6 +15,7 @@ BATTLE_PATH = DATA_DIR / 'battle.json'
 AQUA_PATH = DATA_DIR / 'aqua.json'
 DRAGONS_PATH = DATA_DIR / 'dragons.json'
 WINTER_PATH = DATA_DIR / 'winter.json'
+PICTURES = Path.home() / 'Pictures'
 
 
 def _load(path):
@@ -81,6 +85,22 @@ class AppAPI(PracticalAPI, SettingsAPI):
 
     def winter_save(self, text):
         return _save(WINTER_PATH, text)
+
+    def winter_photo(self, data):
+        """Keeps a postcard made in Winterlight in the Pictures folder. Returns where it went, or ''."""
+        kind = {'data:image/jpeg;base64': 'jpg', 'data:image/png;base64': 'png'}
+        head, _, body = data.partition(',') if isinstance(data, str) else ('', '', '')
+        if head not in kind or not body or len(body) > 12_000_000:
+            return ''
+        try:
+            picture = base64.b64decode(body, validate=True)
+            folder = PICTURES if PICTURES.is_dir() else DATA_DIR
+            path = folder / f'Winterlight {datetime.now():%Y-%m-%d %H%M%S %f}.{kind[head]}'
+            with open(path, 'xb') as file:
+                file.write(picture)
+        except (ValueError, OSError):
+            return ''
+        return str(path)
 
     # --- Play on phone: a QR code for the Battle Realm's web copy ---
     def battle_phone(self):

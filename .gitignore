@@ -38,6 +38,7 @@ video/
 .impeccable/
 design/netlify-site/
 design/netlify-battle/
+design/netlify-winter/
 # commercial recordings stay local; see design/prototype/assets/music/README.md
 design/prototype/assets/music/*.mp3
 design/prototype/assets/music/*.m4a

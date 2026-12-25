@@ -1,8 +1,8 @@
 // Winterlight Realms, Evergreen Village: input, camera, screens, saving, and the loop that draws what sim.js decides.
 import { warmUp } from './warm.js';
 import { createSim } from './sim.js';
-import { TREE, BELL, FIRE, FINDS, BAUBLES, LAMPS, DIG, ICE_Y, heightAt, groundAt, clearView, solids } from './world.js';
-import { PEOPLE, STEPS, QUESTS, has, count, stepOf, goalOf } from './story.js';
+import { RADIUS, HOUSES, PINES, streetAt, onIce, GIFT, TREE, BELL, FIRE, FINDS, BAUBLES, LAMPS, DIG, ICE_Y, heightAt, groundAt, clearView, solids } from './world.js';
+import { PEOPLE, STEPS, QUESTS, has, count, stepOf, goalOf, guideOf, whoIs } from './story.js';
 import { clean, SLOTS } from './save.js';
 import { bakeTextures } from './bake.js';
 import { U, createMaterials, patch, lin } from './materials.js';
@@ -19,6 +19,14 @@ import { createFx, createFlame } from './fx.js';
 import { createAudio } from './audio.js';
 import { buildLumi } from '../../battle/js/lumi-model.js';
 import { SKINS, resolveLook } from '../../battle/js/skins.js';
+import { createTrip } from './realm/trip.js';
+import { ORDER, LANDS, SONGS, open as isOpen, shards } from './realm/lands.js';
+import { createTouch } from './touch.js';
+import { createRadar } from './radar.js';
+import { createMap } from './map.js';
+import { createHome } from './home.js';
+import { createShare } from './share.js';
+import { unwrap } from './gift.js';
 
 const THREE = window.THREE, $ = id => document.getElementById(id), SAVE = 'lumiWinter', PI = Math.PI;
 let raw = null;
@@ -36,14 +44,16 @@ const QUALITY = {
 };
 // Automatic starts at medium and steps down when the PC cannot keep up. Two slow spells in a row, so one
 // busy moment elsewhere on the PC does not count. It never steps back up, so it cannot flicker
-const STEPS_DOWN = [QUALITY.medium, { ...QUALITY.medium, ratio: 0.85, mirror: 384, snow: 2600, aurora: 8 }, { ...QUALITY.medium, ratio: 0.75, samples: 0, shadow: 1024, mirror: 256, snow: 2000, aurora: 6 }, QUALITY.low];
+const PHONE = matchMedia('(pointer: coarse)').matches, HANDY = { ratio: 1.35, samples: 0, glow: true, shadow: 1024, trail: 1024, mirror: 256, snow: 1700, aurora: 6, lights: 2 };
+const STEPS_DOWN = PHONE ? [HANDY, { ...HANDY, ratio: 1, mirror: 0, snow: 1200 }, { ...HANDY, ratio: 0.8, mirror: 0, glow: false, snow: 800, aurora: 4 }] : [QUALITY.medium, { ...QUALITY.medium, ratio: 0.85, mirror: 384, snow: 2600, aurora: 8 }, { ...QUALITY.medium, ratio: 0.75, samples: 0, shadow: 1024, mirror: 256, snow: 2000, aurora: 6 }, QUALITY.low];
 let rush = 0, shaded = false, auto = 0, slow = 0, frames = 0, spent = 0, Q = null, height = 600;
 const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.outputEncoding = THREE.LinearEncoding; renderer.autoClear = true;
+{ const gl = renderer.getContext(); gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); }
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, 0.12, 700);
 const tex = bakeTextures(renderer), M = createMaterials(tex), post = createPost(renderer), trails = createTrails(renderer), sky = createSky(scene, renderer), audio = createAudio(settings);
 U.uGround.value = groundMap();
-buildLand(scene, tex);
+const mountains = buildLand(scene, tex).far;
 const village = buildVillage(scene, M, tex), trees = buildTrees(scene, M), flames = lampFlames(scene), pond = createPond(scene, tex), glow = glowMap(village.glow);
 buildGarlands(scene, village.garlands, trees.needle, M);
 const uStreet = { value: 0 }, uSteady = { value: 0 }; bulbStrings(scene, village.bulbs, { uniforms: { uLit: uStreet, uPattern: uSteady } });
@@ -60,10 +70,11 @@ lamps[0].position.set(TREE.x, 5, TREE.z + 4.6); lamps[1].position.set(FIRE.x, 1.
 
 function applyQuality() {
     const next = settings.quality === 'auto' ? STEPS_DOWN[auto] : QUALITY[settings.quality]; if (next === Q) return; Q = next;
-    sky.quality(Q); trails.resize(Q.trail); if (Q.mirror) pond.resize(Q.mirror); lamps.forEach((l, i) => { l.visible = i < Q.lights; }); resize();
+    sky.quality(Q); trails.resize(Q.trail); if (Q.mirror) pond.resize(Q.mirror); trip.quality(Q); lamps.forEach((l, i) => { l.visible = i < Q.lights; }); resize();
 }
+let sharp = 0;   // while a photograph is taken: drawn finer than the game is played
 function resize() {
-    const r = Math.min(devicePixelRatio, Math.max(1, Q.ratio)) * Math.min(1, Q.ratio), w = Math.max(2, Math.floor(innerWidth * r)), h = Math.max(2, Math.floor(innerHeight * r)); height = h;
+    const r = sharp || Math.min(devicePixelRatio, Math.max(1, Q.ratio)) * Math.min(1, Q.ratio), w = Math.max(2, Math.floor(innerWidth * r)), h = Math.max(2, Math.floor(innerHeight * r)); height = h;
     renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.resize(w, h, Q);
     camera.aspect = innerWidth / Math.max(1, innerHeight); camera.fov = (camera.aspect < 1 ? 62 : 48) + rush; camera.updateProjectionMatrix();
 }
@@ -87,61 +98,80 @@ const spotRing = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 8, 28), new 
 const discMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'varying vec2 vP; void main() { vP = position.xz; vec4 p = instanceMatrix * vec4(position, 1.); gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: 'varying vec2 vP; void main() { float a = smoothstep(1., .1, length(vP)); gl_FragColor = vec4(.03, .04, .10, a * a * .42); }' });
 const discs = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-PI / 2), discMat, 6); discs.frustumCulled = false; discs.renderOrder = 1; scene.add(discs);
 
+const view = { yaw: 0, pitch: 0.24, dist: 8.6 }, eye = new THREE.Vector3(), look = new THREE.Vector3();
 let lumi = null, sim = createSim(settings), mode = 'menu', time = 0;
-function dress() {
-    if (lumi) scene.remove(lumi.root);
-    lumi = buildLumi({ element: 'nature', color: 0xFFD9C4, accent: 0xFFB067, glow: 0xFFD9A0 }, resolveLook(settings.skin));
+const trip = createTrip({ settings, scene, sky, fx, snowfall, trails, audio, lamps, discs, renderer, camera, view, eye, look, M, tex, post, needles: trees.kit, far: mountains, heart: heartMat, lumi: () => lumi, quality: () => Q, height: () => height, frame: dt => frame(dt), cover: (a, b) => cover(a, b), uncover: () => uncover(), arrived: l => arrived(l), note: (t, n) => note(t, n), roll: (a, b) => roll(a, b), save, speak: (a, b) => speak(a, b), openMap: () => openMap(), openWrap: () => share.wrap(), dragging: () => !!drag, touching: () => fingers, moving: () => !!stick || on('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') });
+function makeLumi(skin) {
+    const lumi = buildLumi({ element: 'nature', color: 0xFFD9C4, accent: 0xFFB067, glow: 0xFFD9A0 }, resolveLook(skin));
     // the shared Lumi was coloured for screens that work without linear light: convert each material once
     const seen = new Set(); lumi.root.traverse(o => { const m = o.material; if (!m || seen.has(m)) return; seen.add(m); if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear(); if (m.map) m.map.encoding = THREE.sRGBEncoding; if (m.isMeshStandardMaterial && !m.map && m.emissive && m.emissive.getHex() === 0) m.emissive.copy(m.color).multiplyScalar(0.07); patch(m, { key: 'bare' }); });
-    scene.add(lumi.root); lumi.snap(sim.lumi.yaw);
+    return lumi;
 }
-dress();
+function dress() { if (lumi && lumi.root.parent) lumi.root.parent.remove(lumi.root); lumi = makeLumi(settings.skin); scene.add(lumi.root); lumi.snap(trip.on ? trip.R.me.yaw : sim.lumi.yaw); trip.dress(); }
 
 // --- light: what burns, and how far the tree has woken -------------------------------------------------------------------
 let treeNow = has(settings, 'lit') ? 1 : 0; const lampNow = LAMPS.map(l => (l.lit || has(settings, 'lamp' + l.id) ? 1 : 0)); let glowDirty = true, clock = settings.time === 'passes' ? settings.clock : FIXED[settings.time];
-LAMPS.forEach((l, i) => flames.set(i, lampNow[i])); trees.dress(settings.tree);
+LAMPS.forEach((l, i) => flames.set(i, lampNow[i])); trees.dress(settings.tree); const homely = createHome(scene, M, heartMat);
 function lightUp(dt) {
     LAMPS.forEach((l, i) => { const want = l.lit || has(settings, 'lamp' + l.id) ? 1 : 0; if (lampNow[i] !== want) { lampNow[i] = Math.min(1, lampNow[i] + dt * 1.6); flames.set(i, lampNow[i]); glowDirty = true; } });
     const want = has(settings, 'lit') ? 1 : 0; if (treeNow !== want) { treeNow = want ? Math.min(1, treeNow + dt / 9) : 0; glowDirty = true; }
     trees.uLit.value = treeNow; trees.uPattern.value = settings.pattern; trees.update(treeNow);
     uStreet.value = has(settings, 'lit') ? Math.max(0.12, treeNow) : has(settings, 'shown') ? 0.12 : 0.05;
     if (glowDirty) { glow.paint(lampNow, treeNow); glowDirty = false; }
-    const f = 0.86 + 0.14 * Math.sin(time * 9) * Math.sin(time * 5.3), dark = sky.now.stars * 0.7 + 0.3; lamps[0].intensity = treeNow * 1.25 * dark; lamps[1].intensity = 2.4 * f * dark;
+    const f = 0.86 + 0.14 * Math.sin(time * 9) * Math.sin(time * 5.3), dark = sky.now.stars * 0.7 + 0.3; lamps[0].intensity = treeNow * 1.25 * dark * (1 + homely.star * 0.7); lamps[1].intensity = 2.4 * f * dark;
     const near = LAMPS.map((l, i) => ({ l, i, d: Math.hypot(l.x - sim.lumi.x, l.z - sim.lumi.z) })).filter(o => lampNow[o.i] > 0).sort((a, b) => a.d - b.d);
     for (let k = 0; k < 2; k++) { const o = near[k], p = lamps[k + 2]; if (!o) { p.intensity = 0; continue; } p.position.set(o.l.x, groundAt(o.l.x, o.l.z) + 3.4, o.l.z); p.intensity = 2.2 * lampNow[o.i] * dark * Math.max(0, Math.min(1, (17 - o.d) / 5)); }
 }
 
 // --- input ----------------------------------------------------------------------------------------------------------------
-const held = new Set(), tapped = new Set(), view = { yaw: 0, pitch: 0.24, dist: 8.6 }; let drag = null, stick = null;
+const held = new Set(), tapped = new Set(); let drag = null, stick = null;
 addEventListener('keydown', e => {
-    if (e.code === 'Escape' && !e.repeat) { if (mode === 'play') { if (film) endFilm(); else pause(); } else if (mode === 'pause') resume(); else if (mode === 'journal' || mode === 'tray') back(); return; }
+    if (e.code === 'Escape' && !e.repeat) { if (mode === 'play') { if (film) endFilm(); else pause(); } else if (mode === 'pause') resume(); else if (['journal', 'tray', 'map', 'photo', 'postcard', 'wrap', 'open', 'end'].includes(mode)) back(); return; }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (mode === 'journal' && e.code === 'KeyJ') { back(); return; }
+    if (mode === 'journal' && e.code === 'KeyJ' || mode === 'map' && e.code === 'KeyM') { back(); return; }
     if (mode !== 'play' && mode !== 'tray') return;
-    if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) { if (mode === 'tray' || sim.talking) return; e.target.blur(); }
-    if (/^(Key[WASDEFJR]|Arrow|Space|Shift)/.test(e.code)) e.preventDefault();
+    if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) { if (mode === 'tray' || talking()) return; e.target.blur(); }
+    if (/^(Key[WASDEFJRCMP]|Arrow|Space|Shift)/.test(e.code)) e.preventDefault();
     if (!e.repeat) { held.add(e.code); tapped.add(e.code); }
 });
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('blur', () => { held.clear(); drag = stick = null; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => { canvas.focus(); canvas.setPointerCapture(e.pointerId); if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && !stick && mode === 'play') stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }; else drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerdown', e => { canvas.focus(); canvas.setPointerCapture(e.pointerId); if (e.pointerType === 'touch') touched(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointermove', e => {
-    if (stick && e.pointerId === stick.id) { stick.x = Math.max(-1, Math.min(1, (e.clientX - stick.x0) / 60)); stick.y = Math.max(-1, Math.min(1, (stick.y0 - e.clientY) / 60)); }
-    else if (drag && e.pointerId === drag.id) { const dx = (e.clientX - drag.x) * 0.005 * settings.look, dy = (e.clientY - drag.y) * 0.004 * settings.look; if (mode === 'tray') { deck.yaw -= dx; deck.k = Math.max(0, Math.min(1, deck.k + dy * 0.6)); } else { view.yaw -= dx; view.pitch = Math.max(-0.18, Math.min(1.15, view.pitch + dy)); } drag.x = e.clientX; drag.y = e.clientY; }
+    if (drag && e.pointerId === drag.id) { const dx = (e.clientX - drag.x) * 0.005 * settings.look, dy = (e.clientY - drag.y) * 0.004 * settings.look; if (mode === 'tray') { deck.yaw -= dx; deck.k = Math.max(0, Math.min(1, deck.k + dy * 0.6)); } else turn(dx, dy); drag.x = e.clientX; drag.y = e.clientY; }
 });
-const release = e => { if (stick && e.pointerId === stick.id) stick = null; if (drag && e.pointerId === drag.id) drag = null; };
+const turn = (dx, dy) => { view.yaw -= dx; view.pitch = Math.max(trip.on && trip.R.ride && trip.R.ride.kind === 'fly' ? -0.6 : -0.18, Math.min(1.15, view.pitch + dy)); };
+const release = e => { if (drag && e.pointerId === drag.id) drag = null; };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('wheel', e => { view.dist = Math.max(3.6, Math.min(15, view.dist + Math.sign(e.deltaY) * 0.8)); e.preventDefault(); }, { passive: false });
 const on = (...codes) => codes.some(c => held.has(c) || tapped.has(c));
 const axes = () => ({ side: stick ? stick.x : (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0), ahead: stick ? stick.y : (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0) });
+// phones: the thumbs press the same keys
+const pad = { press(c) { if (mode === 'play') { held.add(c); tapped.add(c); } }, release: c => held.delete(c), stick(v) { stick = v; }, dragging(v) { drag = v ? { id: 'pad' } : null; }, turn: (dx, dy) => turn(dx * 0.005 * settings.look, dy * 0.004 * settings.look), zoom(v) { view.dist = Math.max(3.6, Math.min(15, view.dist + v)); } }, touch = createTouch(pad, settings);
+let fingers = PHONE; const touched = () => { fingers = true; document.body.classList.add('touching'); }; if (PHONE) touched(); addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !fingers) touched(); }, true);
+const talking = () => (trip.on ? trip.R.talking : sim.talking);
+// the round map, the compass and the star on both
+const radar = createRadar({ map: $('radarMap'), strip: $('strip'), pips: $('pips') }), VILLAGE = { id: 'village', radius: RADIUS, heightAt, pathAt: streetAt, iceAt: onIce, houses: HOUSES, pines: PINES, tree: TREE };
+function scout(dt) {
+    if (!fingers || mode !== 'play' || film || trip.busy) return;
+    const R = trip.on ? trip.R : null, at = R ? R.me : sim.sled.riding ? sim.sled : sim.lumi;
+    radar.draw(dt, { land: R ? trip.land : VILLAGE, me: { x: at.x, z: at.z, yaw: at.yaw }, look: view.yaw, to: R ? R.guide : guideOf(settings, sim.people), near: R ? R.people : sim.people, found: Math.min(7, shards(settings)) });
+}
+for (const [id, go] of [['radar', 'mapBtn'], ['badge', 'journalBtn']]) $(id).addEventListener('click', () => $(go).click());
+function thumbs() {
+    touch.show(fingers && mode === 'play' && !film && !talking() && !trip.busy); if (!touch.on) return; if (!trip.on) { const s = sim.sled.riding; touch.set(s ? { use: shown || 'Get off', drift: 'Slide', top: 'To the top' } : { jump: 'Jump', use: shown, toss: 'Throw' }); return; }
+    const R = trip.R, ride = R.ride; touch.set(ride ? ride.kind === 'fly' ? { use: shown, up: 'Up', down: 'Down', fast: 'Fast' } : { use: shown } : { jump: 'Jump', use: shown, toss: 'Throw', slide: 'Slide' });
+}
 function readInput() {
+    const chat = talking(); if (!chat && !film) { if (tapped.has('KeyM')) openMap(); else if (tapped.has('KeyP')) share.photo(); else if (tapped.has('KeyJ')) openJournal(); if (mode !== 'play') { tapped.clear(); return { x: 0, z: 0 }; } }
+    if (trip.on) { let out = { x: 0, z: 0 }; if (film) { tapped.clear(); return out; } if (chat) { if (tapped.has('KeyE') || tapped.has('Space') || tapped.has('Enter')) nextLine(); } else { if (stick && stick.run) held.add('ShiftLeft'); else if (stick) held.delete('ShiftLeft'); out = trip.input(on, tapped, axes); } tapped.clear(); return out; }
     if (sim.sled.riding) {
-        const { side, ahead } = axes(), out = { x: 0, z: 0, go: Math.abs(ahead) < 0.15 ? 0 : ahead, side, drift: on('Space') || sliding };
-        if (tapped.has('KeyE')) sim.use(); if (tapped.has('KeyR')) sim.top(); if (tapped.has('KeyJ')) openJournal(); tapped.clear(); return out;
+        const { side, ahead } = axes(), out = { x: 0, z: 0, go: Math.abs(ahead) < 0.15 ? 0 : ahead, side, drift: on('Space', 'KeyC') || sliding };
+        if (tapped.has('KeyE')) sim.use(); if (tapped.has('KeyR')) sim.top(); tapped.clear(); return out;
     }
-    const { side, ahead } = axes(), sin = Math.sin(view.yaw), cos = Math.cos(view.yaw), out = { x: -sin * ahead + cos * side, z: -cos * ahead - sin * side, run: on('ShiftLeft', 'ShiftRight') || (!!stick && Math.hypot(stick.x, stick.y) > 0.95), jump: tapped.has('Space') && !sim.talking };
-    if (sim.talking) { if (tapped.has('KeyE') || tapped.has('Space') || tapped.has('Enter')) nextLine(); } else { if (tapped.has('KeyE')) sim.use(); if (tapped.has('KeyF')) sim.toss(); if (tapped.has('KeyJ')) openJournal(); }
+    const { side, ahead } = axes(), sin = Math.sin(view.yaw), cos = Math.cos(view.yaw), out = { x: -sin * ahead + cos * side, z: -cos * ahead - sin * side, run: on('ShiftLeft', 'ShiftRight') || (!!stick && stick.run), jump: tapped.has('Space') && !sim.talking };
+    if (sim.talking) { if (tapped.has('KeyE') || tapped.has('Space') || tapped.has('Enter')) nextLine(); } else { if (tapped.has('KeyE')) sim.use(); if (tapped.has('KeyF')) sim.toss(); }
     tapped.clear(); return out;
 }
 
@@ -149,22 +179,28 @@ function readInput() {
 let shown = '', goalShown = '', rideShown = '', noteTimer = 0, lines = [], speaker = '';
 function note(text, seconds = 4) { $('note').textContent = text; $('note').classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), seconds * 1000); }
 const rideHud = on => { for (const id of ['rideText', 'topBtn', 'slideBtn']) $(id).hidden = !on; $('toss').hidden = on; };
+let tossShown = '';
 function hud() {
+    if (trip.on) {
+        const w = trip.words(), label = film ? '' : w.label; if (label !== shown) { shown = label; $('use').hidden = !label; $('useText').textContent = label; } if (w.goal !== goalShown) { goalShown = w.goal; $('goal').textContent = w.goal; } if (w.ride !== rideShown) { rideShown = w.ride; $('rideText').textContent = w.ride; $('rideText').hidden = !w.ride; }
+        const t = trip.R.ride ? '' : trip.R.held ? 'Throw it' : 'Snowball'; if (t !== tossShown) { tossShown = t; $('toss').hidden = !t; $('tossText').textContent = t; } thumbs(); return;
+    }
     if (sim.sled.riding) { const r = sim.race, n = r.lit.filter(Boolean).length, t = r.on ? `${clock2(r.t)}   ${n} of ${GATES.length} lanterns` : settings.run ? `Best run ${clock2(settings.run)}` : 'The run starts at the top of the hill'; if (t !== rideShown) { rideShown = t; $('rideText').textContent = t; } }
     const w = sim.talking || film ? null : sim.prompt(), label = w ? w.label : ''; if (label !== shown) { shown = label; $('use').hidden = !w; $('useText').textContent = label; }
     const g = goalOf(settings); if (g !== goalShown) { goalShown = g; $('goal').textContent = g; }
+    thumbs();
 }
-function speak(who, said) { lines = said.slice(); speaker = who; $('sayWho').textContent = PEOPLE[who].name; $('sayRole').textContent = PEOPLE[who].role; $('say').hidden = false; $('actions').hidden = true; nextLine(); }
+function speak(who, said) { lines = said.slice(); speaker = who; const p = whoIs(who); $('sayWho').textContent = p.name; $('sayRole').textContent = p.role; $('say').hidden = false; $('actions').hidden = true; nextLine(); }
 function nextLine() {
-    if (!lines.length) { $('say').hidden = true; $('actions').hidden = false; sim.hush(); save(); canvas.focus(); return; }
+    if (!lines.length) { $('say').hidden = true; $('actions').hidden = false; if (trip.on) trip.R.hush(); else sim.hush(); save(); canvas.focus(); return; }
     const t = lines.shift(); $('sayText').textContent = t; $('sayNext').querySelector('span').textContent = lines.length ? 'Next' : 'Goodbye'; audio.voice(speaker, t);
 }
 $('sayNext').addEventListener('click', nextLine);
-$('use').addEventListener('click', () => { if (mode === 'play') { sim.use(); canvas.focus(); } });
-$('toss').addEventListener('click', () => { if (mode === 'play') { sim.toss(); canvas.focus(); } });
+$('use').addEventListener('click', () => { if (mode === 'play') { if (trip.on) trip.R.use(); else sim.use(); canvas.focus(); } });
+$('toss').addEventListener('click', () => { if (mode === 'play') { if (trip.on) trip.R.toss(); else sim.toss(); canvas.focus(); } });
 $('topBtn').addEventListener('click', () => { sim.top(); canvas.focus(); });
 let sliding = false; for (const [e, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['pointerleave', false]]) $('slideBtn').addEventListener(e, () => { sliding = v; });
-$('pauseBtn').addEventListener('click', () => pause()); $('journalBtn').addEventListener('click', () => openJournal());
+$('pauseBtn').addEventListener('click', () => pause()); $('journalBtn').addEventListener('click', () => { if (!talking() && !film) openJournal(); }); $('mapBtn').addEventListener('click', () => { if (!talking() && !film) openMap(); }); $('photoBtn').addEventListener('click', () => { if (!talking() && !film) share.photo(); });
 
 function openJournal() {
     const box = $('pages'); box.textContent = ''; const el = (tag, text, to, cls) => { const o = document.createElement(tag); if (text) o.textContent = text; if (cls) o.className = cls; to.append(o); return o; };
@@ -173,6 +209,8 @@ function openJournal() {
     if (has(settings, 'shown')) { const s = part(`Glass baubles, ${count(settings, 'bauble')} of ${BAUBLES.length}`), u = el('ul', '', s); for (const b of BAUBLES) el('li', b.clue, u, has(settings, 'bauble' + b.id) ? 'done' : ''); }
     const found = FINDS.filter(f => has(settings, 'find-' + f.id)), s = part(`Things worth stopping for, ${found.length} of ${FINDS.length}`), u = el('ul', '', s); for (const f of found) { const li = el('li', '', u); el('b', f.name, li); li.append(f.text); } if (!found.length) el('p', 'Nothing yet. Leave the path now and then.', s);
     if (has(settings, 'sleigh')) { const s = part('The sleigh run'), u = el('ul', '', s); el('li', settings.run ? `Best time down the hill: ${clock2(settings.run)}` : 'Not ridden from the top yet. Start at the arch on the hill.', u); el('li', `Most lanterns lit in one run: ${settings.gates} of ${GATES.length}`, u, has(settings, 'lanterns') ? 'done' : ''); }
+    const seen = ORDER.filter(id => has(settings, id + '-seen')); if (seen.length) { const s = part(`Star Fragments, ${shards(settings)} of 7`), u = el('ul', '', s); for (const id of ORDER.slice(0, 7)) if (seen.includes(id)) el('li', LANDS[id].name, u, has(settings, id + '-shard') ? 'done' : ''); }
+    for (const id of seen) { const L = LANDS[id], s = part(L.name), u = el('ul', '', s), next = L.quest.find(q => !has(settings, `${id}-${q.id}`)); for (const q of L.quest) { const done = has(settings, `${id}-${q.id}`); if (done || q === next) el('li', q.goal.replace(/ \{n\}/, ''), u, done ? 'done' : ''); } const n = L.notes.filter((_, i) => has(settings, `${id}-n${i}`)).length; el('li', n === 10 ? `Song found: ${SONGS[id].name}` : `Notes of an old song: ${n} of 10`, u, n === 10 ? 'done' : ''); for (const f of L.finds) if (has(settings, `${id}-find-${f.id}`)) { const li = el('li', '', u); el('b', f.name, li); li.append(f.text); } for (const m of L.murals || []) if (has(settings, m.word)) { const li = el('li', '', u); el('b', m.name, li); li.append(m.text); } if (n === 10) { const b = el('button', 'Play the song', s); b.type = 'button'; b.addEventListener('click', () => { if (!settings.sound) { b.textContent = 'Turn Sound on in the pause menu first'; return; } audio.song(SONGS[id].keys, SONGS[id].beats, 1); }); } }
     const v = part('Around the village'), vu = el('ul', '', v), lit = LAMPS.filter(l => l.lit || has(settings, 'lamp' + l.id)).length; el('li', `Street lamps burning: ${lit} of ${LAMPS.length}`, vu); el('li', `Tin cups knocked down: ${settings.cups}`, vu); el('li', `Ornaments on the tree: ${[...settings.tree].filter(c => c !== '0').length} of ${SLOTS}`, vu); if (has(settings, 'fox')) el('li', 'Snow fox: a friend. It likes to sniff your footprints.', vu); const met = Object.keys(PEOPLE).filter(p => has(settings, p === 'tove' ? 'hello' : p)); if (met.length) el('li', `People met: ${met.map(p => PEOPLE[p].name).join(', ')}`, vu);
     audio.play('page'); show('journal'); $('journalDone').focus({ preventScroll: true }); $('journal').scrollTop = 0;
 }
@@ -232,7 +270,9 @@ function hearEvents() {
         else if (e.type === 'lamp') { audio.play('lamp'); fx.play('gold', e.x, groundAt(e.x, e.z) + 3.6, e.z, 0.4); if (e.n === LAMPS.length - 1) note('Every lamp in Evergreen is burning.', 5); save(); }
         else if (e.type === 'find') { const f = FINDS.find(i => i.id === e.id); audio.play('find'); note(f.text, 9); save(); }
         else if (e.type === 'lit') { audio.play('lit'); treeFilm(); save(); }
-        else if (e.type === 'decorate') openTray();
+        else if (e.type === 'decorate') openTray(); else if (e.type === 'map') openMap(); else if (e.type === 'wrap') share.wrap();
+        else if (e.type === 'gift') { audio.play('cups'); fx.play('gold', GIFT.x, 1, GIFT.z, 2.4); joy = 2; if (gift) setTimeout(() => { if (mode === 'play' && !trip.on) share.open(gift); }, 900); }
+        else if (e.type === 'home') { homely.begin(l.x + Math.sin(l.yaw) * 0.9, l.y + 1.3, l.z + Math.cos(l.yaw) * 0.9); audio.play('ornament'); homeFilm(); save(); }
         else if (e.type === 'bell') { hear('bell', e.x, e.z); ringing = 3; }
         else if (e.type === 'cocoa') { audio.play('cocoa'); note('Hot cocoa. Hold it in both mittens.'); }
         else if (e.type === 'sit') audio.play('sit');
@@ -249,7 +289,7 @@ function hearEvents() {
 }
 
 // --- camera -------------------------------------------------------------------------------------------------------------------------
-const focus = new THREE.Vector3(), eye = new THREE.Vector3(), want = new THREE.Vector3(), look = new THREE.Vector3(), a3 = new THREE.Vector3(); const between = new THREE.Vector3(); let film = null, fixed = null, looked = 0, pull = 0, near = 1, chat = 0, side = 0;
+const focus = new THREE.Vector3(), want = new THREE.Vector3(), a3 = new THREE.Vector3(); const between = new THREE.Vector3(); let film = null, fixed = null, looked = 0, pull = 0, near = 1, chat = 0, side = 0;
 const ease = u => u * u * (3 - 2 * u);
 // A film is a list of [seconds, eye, look]; the last one may be null, which means "wherever the player's camera is"
 function roll(shots, done) { if (settings.reducedMotion) { if (done) done(); return; } film = { shots, t: 0, i: 0, done }; $('skip').hidden = false; $('hud').hidden = true; }
@@ -257,6 +297,14 @@ function endFilm() { if (!film) return; const d = film.done; film = null; $('ski
 $('skip').addEventListener('click', endFilm);
 const arrival = () => roll([[0, [5, 15, 66], [0, 9, 0]], [4.6, [3.4, 3.4, 48], [0, 5.4, 0]], [3.6, [-2.2, 2.3, 30.5], [0, 5.6, -3]], [2.8, [-4.4, 2, 33.5], [0, 1.4, 41]], [3, null]], () => note('Evergreen Village. Somebody is standing by the tree.', 6));
 const treeFilm = () => roll([[0, [5, 1.7, 5.4], [0, 3.4, -3]], [4, [7.4, 3.2, 8.2], [0, 6, -3]], [5, [-9, 8, 15], [0, 6.2, -3]], [6, [-17, 17, 27], [1, 3, -7]], [3, [-15, 17.5, 28], [1, 4, -7]], [2.6, null]], () => note('Tove is laughing. You can decorate the tree now.', 6));
+// the Heart goes home: up the tree, over the roofs, out to the square full of friends
+const homeFilm = () => { clock = 0.5; roll([[0, [4.6, 1.8, 6.4], [0, 1.6, 0]], [2.2, [6.4, 4.6, 8.6], [0, 6, -3]], [4.2, [8.5, 15.5, 12], [0, 14, -3]], [4.5, [-13, 13, 17], [0, 10, -3]], [6, [-15, 5.4, 20], [0, 5.5, -2]], [5.5, [3.5, 2.6, 17.5], [0, 7.4, -3]], [3, null]], ending); };
+function ending() {
+    if (mode !== 'play') return; if (!has(settings, 'finale')) settings.log.push('finale'); save(); const n = ORDER.reduce((a, id) => a + LANDS[id].notes.filter((_, i) => has(settings, `${id}-n${i}`)).length, 0), songs = ORDER.filter(id => has(settings, id + '-song')).length, finds = settings.log.filter(w => /find-/.test(w)).length, all = FINDS.length + ORDER.reduce((a, id) => a + LANDS[id].finds.length, 0);
+    $('endText').textContent = 'A fallen star went up in pieces to everyone who needed a light, and one small Lumi carried it home. Thank you for walking with it.'; $('endList').textContent = ''; for (const t of ['Seven Star Fragments and the Heart', `Notes of old songs: ${n} of 80, whole songs: ${songs} of 8`, `Things worth stopping for: ${finds} of ${all}`, 'Everybody you helped is standing in the square']) { const li = document.createElement('li'); li.textContent = t; $('endList').append(li); }
+    show('end'); $('endPhoto').focus();
+}
+$('endDone').addEventListener('click', () => back()); $('endPhoto').addEventListener('click', () => { back(); share.photo(); }); $('endGift').addEventListener('click', () => { back(); share.wrap(); });
 // how far along from -> to the view stays clear of houses, posts and the great tree's branches, 0 to 1
 function room(from, to) {
     let free = clearView(from, to); const dx = to.x - from.x, dz = to.z - from.z, len = dx * dx + dz * dz || 1; for (const s of solids.round) { if (s.r < 0.5 || s.r > 3) continue; const u = ((s.x - from.x) * dx + (s.z - from.z) * dz) / len; if (u > 0.12 && u < free && s !== TREE && s.s && Math.hypot(from.x + dx * u - s.x, from.z + dz * u - s.z) < 0.7) free = Math.max(0.3, u - 0.08); }
@@ -272,19 +320,21 @@ function player(dt) {
     // in a conversation the camera comes round to the side, so both faces are in the picture
     const other = sim.partner; chat += ((other ? 1 : 0) - chat) * (1 - Math.exp(-dt * 4)); if (other) { const to = Math.atan2(other.x - l.x, other.z - l.z); if (!side) { const mid = a3.set((other.x + l.x) / 2, l.y + 1.3, (other.z + l.z) / 2), open = s => { const y = to + s * 1.45; return room(mid, want.set(mid.x + Math.sin(y) * 5.6, mid.y + 0.7, mid.z + Math.cos(y) * 5.6)) + (Math.sin(view.yaw - to) * s >= 0 ? 0.15 : 0); }; side = open(1) >= open(-1) ? 1 : -1; } const d = to + side * 1.45 - view.yaw; if (!drag) view.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 3.2)); between.set((other.x - l.x) / 2, -0.1, (other.z - l.z) / 2); }
     else side = 0;
-    focus.addScaledVector(between, (1 - Math.exp(-dt * 9)) * chat); const pitch = view.pitch + (Math.min(view.pitch, 0.13) - view.pitch) * chat, dist = view.dist + pull + (Math.min(view.dist, 5.6) - view.dist) * chat, yaw = view.yaw;
+    focus.addScaledVector(between, (1 - Math.exp(-dt * 9)) * chat); const pitch = view.pitch + (Math.min(view.pitch, 0.13) - view.pitch) * chat, dist = view.dist + pull + (Math.min(view.dist, camera.aspect < 1 ? 7.4 : 5.6) - view.dist) * chat, yaw = view.yaw;
     const cp = Math.cos(pitch); eye.set(focus.x + Math.sin(yaw) * cp * dist, focus.y + Math.sin(pitch) * dist, focus.z + Math.cos(yaw) * cp * dist);
     const free = room(focus, eye);
     near = free < near ? free : near + (free - near) * (1 - Math.exp(-dt * 3)); eye.lerpVectors(focus, eye, Math.max(0.16, near - 0.02)); eye.y = Math.max(eye.y, groundAt(eye.x, eye.z) + 0.35); look.copy(focus);
 }
+// nobody else stands between the camera and two people talking
+function aside(models, people, me, who) { people.forEach((p, i) => { const a = camera.position, bx = me.x - a.x, bz = me.z - a.z, L = Math.hypot(bx, bz) || 1, px = p.x - a.x, pz = p.z - a.z, on_ = (px * bx + pz * bz) / L; models[i].root.visible = !who || p.id === who || on_ > L - 0.4 || on_ < -1 || Math.abs(px * bz - pz * bx) / L > 2.4; }); }
 function frame(dt) {
     if (fixed) { camera.position.set(...fixed.eye); camera.lookAt(...fixed.look); return; }
-    if (mode === 'menu') { const s = settings.reducedMotion ? 0 : time; camera.position.set(-3.2 + Math.sin(s * 0.06) * 2.2, 2.7 + Math.sin(s * 0.09) * 0.3, 27); camera.lookAt(-4.6 + Math.sin(s * 0.05), 5.4, 0); return; }
+    if (mode === 'menu' && !trip.on) { const s = settings.reducedMotion ? 0 : time; camera.position.set(-3.2 + Math.sin(s * 0.06) * 2.2, 2.7 + Math.sin(s * 0.09) * 0.3, 27); camera.lookAt(-4.6 + Math.sin(s * 0.05), 5.4, 0); return; }
     if (mode === 'tray') { const h = 2.2 + deck.k * 9.2, d = (10.4 - deck.k * 3.6) * (camera.aspect < 1 ? 1.35 : 1); want.set(TREE.x + Math.sin(deck.yaw) * d, h + 0.6, TREE.z + Math.cos(deck.yaw) * d); eye.lerp(want, 1 - Math.exp(-dt * 6)); look.lerp(a3.set(TREE.x, h - 1.3, TREE.z), 1 - Math.exp(-dt * 6)); camera.position.copy(eye); camera.lookAt(look); return; }
-    player(dt);
+    if (trip.on) trip.player(dt); else player(dt);
     if (film) {
         film.t += dt; const s = film.shots; while (film && film.i < s.length - 1 && film.t > s[film.i + 1][0]) { film.t -= s[film.i + 1][0]; film.i++; }
-        if (film.i >= s.length - 1) endFilm(); else { const p = s[film.i], q = s[film.i + 1], k = ease(film.t / q[0]), tE = q[1] ? want.set(...q[1]) : want.copy(eye), tL = q[1] ? a3.set(...q[2]) : a3.copy(look); eye.set(...p[1]).lerp(tE, k); look.set(...p[2]).lerp(tL, k); eye.y = Math.max(eye.y, groundAt(eye.x, eye.z) + 0.5); }
+        if (film.i >= s.length - 1) endFilm(); else { const p = s[film.i], q = s[film.i + 1], k = ease(film.t / q[0]), tE = q[1] ? want.set(...q[1]) : want.copy(eye), tL = q[1] ? a3.set(...q[2]) : a3.copy(look); eye.set(...p[1]).lerp(tE, k); look.set(...p[2]).lerp(tL, k); eye.y = Math.max(eye.y, (trip.on ? trip.floor(eye.x, eye.z) : groundAt(eye.x, eye.z)) + 0.5); }
     }
     camera.position.copy(eye); camera.lookAt(look);
 }
@@ -327,16 +377,18 @@ function pose(l, dt) {
 // --- the loop -----------------------------------------------------------------------------------------------------------------------------
 const TICK = 1 / 60, still = { x: 0, z: 0 }, ambient = new THREE.Color(), m4 = new THREE.Matrix4(); let acc = 0, last = performance.now(), saveIn = 8, puff = 0, spark = 0, story = 0, weather = 0, breathe = 0;
 function draw(dt) {
-    if (!awake) return;            // shaders are still being built
+    if (!awake || trip.busy && dt) return;            // shaders are still being built
+    if (trip.on) { trip.draw(dt); time = U.uTime.value; return; }
     time += dt; U.uTime.value = time; const l = sim.lumi, s = stepOf(settings), id = s && s.id;
     // hours, weather
     if (settings.time === 'passes') { const hurry = sim.party > 0 && (clock < 0.32 || clock > 0.72) ? 34 : 1; clock = (clock + dt / 840 * hurry) % 1; settings.clock = clock; } else clock += Math.max(-dt * 0.12, Math.min(dt * 0.12, FIXED[settings.time] - clock));
     sky.set(clock); sky.follow(l.x + (camera.position.x - l.x) * -0.25, l.z + (camera.position.z - l.z) * -0.25);
     weather += dt; const fall = Math.max(0.12, 0.62 + 0.38 * Math.sin(weather * 0.045 + 1.2)) * settings.snow, gust = settings.reducedMotion ? 0.15 : 0.3 + 0.35 * (0.5 + 0.5 * Math.sin(weather * 0.031)) + 0.25 * Math.max(0, Math.sin(weather * 0.23)) ** 3; U.uWind.value = gust;
-    lightUp(dt);
+    lightUp(dt); if (homely.update(dt, time, sim, has(settings, 'home'), fx, settings.reducedMotion) === 'burst') { audio.play('lit'); joy = 6; glowDirty = true; setTimeout(() => { if (!trip.on) audio.song(SONGS.harbor.keys, SONGS.harbor.beats, 1.1, 0.42); }, 2600); setTimeout(() => { if (!trip.on) audio.song(SONGS.workshop.keys, SONGS.workshop.beats, 1.1, 0.4); }, 9800); }
+    if (visitor) { visitor.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: Math.atan2(l.x - visitor.root.position.x, l.z - visitor.root.position.z), vel: { x: 0, y: 0, z: 0 }, grounded: true, guard: 100, shield: 0, boost: 0, hurtFlash: 0, won: false, react: null }, dt, time); const h = visitor.parts.hands[1].g.position; h.set(1.2, 0.9 + Math.sin(time * 9) * 0.22, 0.45); }
 
     lumi.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: l.yaw, vel: l.ice && !on('KeyW', 'KeyA', 'KeyS', 'KeyD') ? { x: 0, y: 0, z: 0 } : { x: l.vx, y: 0, z: l.vz }, grounded: !l.air, guard: 100, shield: 0, boost: 0, hurtFlash: 0, won: false, react: null }, dt, time);
-    pose(l, dt); sim.people.forEach((p, i) => folk[i].animate(p, dt, time, l)); foxModel.animate(sim.fox, dt, time);
+    pose(l, dt); sim.people.forEach((p, i) => folk[i].animate(p, dt, time, l)); aside(folk, sim.people, l, talking() && speaker); foxModel.animate(sim.fox, dt, time);
     sledModel.position.set(sim.sled.x, sim.sled.y, sim.sled.z); sledModel.quaternion.set(...sim.sled.q); track.update(dt, sim.sled, sim.race);
     const under = [[l, l.act === 'ride' ? 1.35 / (1 + Math.max(0, l.y - groundAt(l.x, l.z))) : l.act === 'sit' ? 0 : 0.95 / (1 + Math.max(0, l.y - groundAt(l.x, l.z)))], [sim.fox, 0.5], ...sim.people.map(p => [p, 0.62 * PEOPLE[p.id].size])]; under.forEach(([o, r], i) => { m4.makeScale(r, 1, r); m4.setPosition(o.x, groundAt(o.x, o.z) + 0.03, o.z); discs.setMatrixAt(i, m4); }); discs.instanceMatrix.needsUpdate = true;
 
@@ -370,22 +422,24 @@ function draw(dt) {
     audio.update(gust, Math.max(0, 1 - Math.hypot(l.x - FIRE.x, l.z - FIRE.z) / 9), has(settings, 'lit') ? (sky.now.stars > 0.8 && sim.party <= 0 ? 'night' : 'warm') : 'dim', sim.sled.riding && mode === 'play' ? sim.sled : null);
 }
 const a3c = new THREE.Color();
-function advance(dt, input) { acc += dt; while (acc >= TICK) { sim.step(TICK, input); input.jump = false; acc -= TICK; } hearEvents(); }
+function advance(dt, input) { if (trip.busy) return; if (trip.on) { trip.advance(dt, input); return; } acc += dt; while (acc >= TICK) { sim.step(TICK, input); input.jump = false; acc -= TICK; } hearEvents(); }
 function loop(now) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; requestAnimationFrame(loop);
-    if (document.hidden || mode === 'pause' || mode === 'journal') return;
-    if (mode === 'play') { adapt(dt); const i = readInput(); if (mode === 'play') { advance(dt, film ? { ...still } : i); hud(); } if ((saveIn -= dt) < 0) { saveIn = 8; save(); } }
+    if (document.hidden || trip.busy || ['pause', 'journal', 'map', 'postcard', 'wrap'].includes(mode)) return;
+    if (mode === 'play') { adapt(dt); const i = readInput(); if (mode === 'play') { advance(dt, film ? { ...still } : i); hud(); scout(dt); } if ((saveIn -= dt) < 0) { saveIn = 8; save(); } }
+    else if (mode === 'photo') { posing(); advance(dt, { ...still }); }
     else if (mode === 'tray') { decorate(dt); advance(dt, { ...still }); }
     else { advance(dt, { ...still }); }
     draw(dt);
 }
 
 // --- screens ----------------------------------------------------------------------------------------------------------------------------------
-function show(which) { mode = which; for (const id of ['menu', 'pause', 'journal', 'tray']) $(id).hidden = which !== id; $('hud').hidden = which !== 'play' || !!film; $('skip').hidden = !(film && which === 'play'); $('say').hidden = !(sim.talking && which === 'play'); held.clear(); tapped.clear(); drag = stick = null; last = performance.now(); }
+function show(which) { mode = which; for (const id of ['menu', 'pause', 'journal', 'tray', 'map', 'photo', 'postcard', 'wrap', 'open', 'end']) $(id).hidden = which !== id; $('hud').hidden = which !== 'play' || !!film; $('skip').hidden = !(film && which === 'play'); $('say').hidden = !(talking() && which === 'play'); if (which !== 'play') touch.show(false); held.clear(); tapped.clear(); drag = stick = null; last = performance.now(); }
 function back() { show('play'); canvas.focus(); }
 function play() {
-    sim = createSim(settings); if (drive) sim.drive = drive; rideHud(false); shown = goalShown = ''; $('use').hidden = true; $('actions').hidden = false; lumi.snap(sim.lumi.yaw); view.yaw = 0; view.pitch = 0.2; view.dist = 8.6; near = 1; player(0); film = null;
+    sim = createSim(settings); sim.gift = !!gift && !opened; if (drive) sim.drive = drive; rideHud(false); shown = goalShown = ''; $('use').hidden = true; $('actions').hidden = false; lumi.snap(sim.lumi.yaw); view.yaw = 0; view.pitch = 0.2; view.dist = 8.6; near = 1; player(0); film = null;
     show('play'); audio.wake(); canvas.focus();
+    if (settings.place !== 'village' && isOpen(settings.place, settings)) { settings.intro = true; trip.enter(settings.place); return; }
     if (!settings.intro) arrival(); if (settings.intro || settings.reducedMotion) note('Evergreen Village.', 4); settings.intro = true; save();
 }
 function pause() { save(); show('pause'); audio.hush(); $('resume').focus(); }
@@ -393,7 +447,7 @@ function resume() { if (!started) { show('menu'); return; } back(); audio.wake()
 let started = false, awake = false;
 function leave() { save(); audio.hush(); if (window.parent !== window) window.parent.postMessage({ lumiWinter: 'leave' }, location.origin); else { started = false; show('menu'); } }
 $('start').addEventListener('click', () => { started = true; play(); }); $('resume').addEventListener('click', resume); $('options').addEventListener('click', () => { show('pause'); $('resume').textContent = 'Back'; });
-$('title').addEventListener('click', () => { save(); audio.hush(); film = null; started = false; show('menu'); }); $('leave').addEventListener('click', leave); $('quit').addEventListener('click', leave);
+$('title').addEventListener('click', () => { save(); trip.drop(); audio.hush(); film = null; started = false; show('menu'); }); $('leave').addEventListener('click', leave); $('leave').hidden = window.parent === window; $('quit').addEventListener('click', leave);
 $('start').addEventListener('click', () => { $('resume').textContent = 'Keep exploring'; });
 for (const id of ['mine', ...SKINS.map(s => s.id)]) $('skin').add(new Option(id === 'mine' ? 'My Lumi' : SKINS.find(s => s.id === id).name, id));
 $('skin').value = settings.skin; $('skin').addEventListener('change', () => { settings.skin = $('skin').value; dress(); save(); });
@@ -401,18 +455,37 @@ const soundBoxes = [$('sound'), $('sound2')]; soundBoxes.forEach(b => { b.checke
 $('calmMotion').checked = settings.reducedMotion; $('calmMotion').addEventListener('change', () => { settings.reducedMotion = $('calmMotion').checked; sky.calm(settings.reducedMotion); save(); });
 for (const k of ['time', 'quality']) { $(k).value = settings[k]; $(k).addEventListener('change', () => { settings[k] = $(k).value; if (k === 'quality') { auto = 0; applyQuality(); } else if (settings.time !== 'passes') clock = FIXED[settings.time]; save(); draw(0); }); }
 for (const k of ['snow', 'bright', 'look', 'music', 'ambience', 'effects']) { $(k).value = settings[k]; $(k).addEventListener('input', () => { settings[k] = Number($(k).value); save(); if (k === 'bright' || k === 'snow') draw(0); }); }
+for (const [id, k] of [['touchSize', 'value'], ['leftHanded', 'checked']]) { $(id)[k] = settings[id]; $(id).addEventListener('input', () => { settings[id] = id === 'touchSize' ? Number($(id).value) : $(id).checked; touch.apply(); save(); }); }
 addEventListener('pagehide', save);
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); cover('The picture stopped', 'Your place is saved. Reload the page to go on.'); });
+
+// --- travelling, pictures and gifts -------------------------------------------------------------------------------------------------------------
+let coverTimer = 0; function cover(name, line) { clearTimeout(coverTimer); $('coverName').textContent = name; $('coverLine').textContent = line || ''; $('cover').classList.remove('off'); $('cover').hidden = false; touch.show(false); }
+function uncover() { $('cover').classList.add('off'); coverTimer = setTimeout(() => { $('cover').hidden = true; }, 750); last = performance.now(); }
+function openMap() { map.fill(trip.on ? trip.land.id : 'village'); audio.play('page'); show('map'); map.first().focus({ preventScroll: true }); }
+// after arriving somewhere, or coming home
+function arrived(land) {
+    rideHud(false); shown = goalShown = rideShown = tossShown = '\u0000'; $('rideText').hidden = true; $('actions').hidden = false; canvas.setAttribute('aria-label', land ? land.name : 'Evergreen Village');
+    if (!land) { acc = 0; lumi.snap(sim.lumi.yaw); view.yaw = sim.lumi.yaw + PI; view.pitch = 0.2; near = 1; focus.set(sim.lumi.x, sim.lumi.y + 1.35, sim.lumi.z); player(0); glowDirty = true; draw(0); if (has(settings, 'lost-shard') && !has(settings, 'home')) note('The Heart is humming. It knows the tree.', 6); }
+    save();
+}
+let poseKind = 0; const POSES = ['looks at you', 'cheers', 'as it stands']; $('photoPose').addEventListener('click', () => { poseKind = (poseKind + 1) % 3; $('photoPose').textContent = 'Lumi: ' + POSES[poseKind]; });
+function posing() { const l = trip.on ? trip.R.me : sim.lumi, busy = trip.on ? trip.R.ride : sim.sled.riding || l.act === 'sit'; if (poseKind < 2 && !busy) { const d = Math.atan2(camera.position.x - l.x, camera.position.z - l.z) - l.yaw; l.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * 0.12; l.still = 1; } if (poseKind === 1 && !busy) { joy = 0.3; if (trip.on) trip.cheer(0.3); } }
+const gift = unwrap(location.hash); let opened = false, visitor = null; if (gift) { $('waiting').textContent = `${gift.from || 'Somebody'} left a gift for you under the tree.`; $('waiting').hidden = false; visitor = makeLumi(gift.skin && SKINS.some(s => s.id === gift.skin) ? gift.skin : SKINS[0].id); visitor.root.position.set(GIFT.x - 1.7, groundAt(GIFT.x - 1.7, GIFT.z + 0.7), GIFT.z + 0.7); scene.add(visitor.root); }
+const share = createShare({ $, settings, canvas, redraw: fine => { sharp = fine ? Math.max(PHONE ? 1.5 : 2, Q.ratio) : 0; resize(); if (fine) draw(0); }, where: () => (trip.on ? trip.land.name : 'Evergreen Village'), show, back, audio, note, save });
+$('openDone').addEventListener('click', () => { opened = true; back(); }); $('openBack').addEventListener('click', () => { opened = true; back(); share.wrap(); });
+const map = createMap({ settings, $, save, close: () => back(), go(id) { const here = trip.on ? trip.land.id : 'village'; back(); if (id === here) return; if (id === 'village') trip.leave(); else trip.enter(id); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else save(); } });
 
-sky.calm(settings.reducedMotion); applyQuality(); sky.set(clock); camera.updateMatrixWorld();
+sky.calm(settings.reducedMotion); dress(); applyQuality(); sky.set(clock); camera.updateMatrixWorld();
 await warmUp(renderer, scene, camera); awake = true; draw(0);
 $('start').disabled = false; $('loading').textContent = '';
 requestAnimationFrame(loop);
 
 // For checking without waiting: play seconds at a time, stand anywhere, or look from a fixed point
 window.winterDebug = {
-    get sim() { return sim; }, get mode() { return mode; }, get level() { return auto; }, settings, view, camera, renderer, scene, U, play: () => { started = true; play(); }, endFilm,
-    step(seconds, input = {}) { for (let t = 0; t < seconds; t += 1 / 20) { if (mode === 'tray') decorate(1 / 20); advance(1 / 20, { ...still, ...input }); draw(1 / 20); } hud(); last = performance.now(); const p = sim.prompt(); return { x: sim.lumi.x, z: sim.lumi.z, prompt: p && p.label, goal: goalOf(settings), calls: renderer.info.render.calls }; },
+    get sim() { return sim; }, get mode() { return mode; }, get level() { return auto; }, trip, map, share, homely, touched, get film() { return film; }, settings, view, camera, renderer, scene, U, play: () => { started = true; play(); }, endFilm,
+    step(seconds, input = {}) { for (let t = 0; t < seconds; t += 1 / 20) { if (mode === 'tray') decorate(1 / 20); advance(1 / 20, { ...still, ...input }); draw(1 / 20); } hud(); last = performance.now(); if (trip.on) { const m = trip.R.me, w = trip.words(); return { x: m.x, y: m.y, z: m.z, prompt: w.label, goal: w.goal, calls: renderer.info.render.calls }; } const p = sim.prompt(); return { x: sim.lumi.x, z: sim.lumi.z, prompt: p && p.label, goal: goalOf(settings), calls: renderer.info.render.calls }; },
     place(x, z, yaw = 0) { Object.assign(sim.lumi, { x, z, yaw, vx: 0, vz: 0, act: null }); view.yaw = yaw + PI; player(0); },
     shot(eyeAt, lookAt, at) { fixed = eyeAt ? { eye: eyeAt, look: lookAt } : null; if (at !== undefined) clock = at; draw(0.001); draw(0.001); },
 };

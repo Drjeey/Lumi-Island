@@ -1,8 +1,8 @@
 // Everything that happens in the village, with no drawing: Lumi, the villagers, the fox, snowballs, and what can be
 // done where. main.js feeds it input sixty times a second and draws the result. Events come out of take().
-import { ARRIVE, TREE, FIRE, SNOWMAN, BELL, DIG, TARGETS, LAMPS, BENCHES, STALLS, DRIFTS, BAUBLES, FINDS, TRACKS, SQUARE, RIDE, collide, groundAt, onIce, houseOf, doorOf, solids } from './world.js';
+import { MAP_POST, MAILBOX, GIFT, ARRIVE, TREE, FIRE, SNOWMAN, BELL, DIG, TARGETS, LAMPS, BENCHES, STALLS, DRIFTS, BAUBLES, FINDS, TRACKS, SQUARE, RIDE, collide, groundAt, onIce, houseOf, doorOf, solids } from './world.js';
 import { runAt, along, START, FINISH, GATES } from './run.js';
-import { has, stepOf, talk, count } from './story.js';
+import { has, stepOf, talk, count, GUESTS, whoIs } from './story.js';
 
 export const WALK = 4.2, RUN = 7.6, GLIDE = 9.5;
 const GRAVITY = 19, PI = Math.PI;
@@ -29,19 +29,25 @@ export function createSim(save, random = Math.random) {
     if (fox.trust) { fox.x = -5; fox.z = -11; fox.act = 'sit'; }
     const balls = [], cups = [-0.9, 0, 0.9].map((o, i) => ({ id: i, x: TARGETS.x + Math.cos(-1.2) * o, z: TARGETS.z - Math.sin(-1.2) * o, y: 1.22, down: 0 }));
     const prints = [];                        // Lumi's last steps, for the fox to sniff
-    let party = has(save, 'lit') ? 0 : -1, talkingTo = null;
+    let party = has(save, 'lit') ? 0 : -1, talkingTo = null, gift = false;
+    // friends from the other regions, once the star is home: a half ring in front of the tree
+    const guests = []; function invite() { if (!guests.length) Object.keys(GUESTS).forEach((id, i, all) => { const a = (i / (all.length - 1) - 0.5) * 3.5 + (i >= all.length / 2 ? 0.16 : -0.16), p = { id, x: TREE.x + Math.sin(a) * 8.6, z: TREE.z + Math.cos(a) * 8.6, yaw: 0, act: 'look', speed: 0, wave: 0, talking: 0, guest: true }; collide(p, 0.7); p.y = groundAt(p.x, p.z); p.home = Math.atan2(TREE.x - p.x, TREE.z - p.z); p.yaw = p.home; guests.push(p); }); }
+    if (has(save, 'home')) invite();
     // The sleigh. `drive` is its physics (sleigh.js), given to it once that has loaded; without it nobody can set off
     const sled = { x: RIDE.x, y: groundAt(RIDE.x, RIDE.z), z: RIDE.z, yaw: RIDE.yaw, q: [0, Math.sin(RIDE.yaw / 2), 0, Math.cos(RIDE.yaw / 2)], speed: 0, slip: 0, steer: 0, ground: true, on: 'packed', riding: false, leaving: 0, go: 0, trail: 0 };
-    const race = { on: false, t: 0, s: 0, lit: GATES.map(() => false) }; let drive = null;
+    const race = { idle: 0, on: false, t: 0, s: 0, lit: GATES.map(() => false) }; let drive = null;
 
     // --- what E would do here ---
     const things = () => {
         const s = stepOf(save), id = s && s.id, list = [];
         const put = (key, x, z, r, label, extra) => { const d = Math.hypot(lumi.x - x, lumi.z - z); if (d < r) list.push({ key, d: d / r, x, z, label, ...extra }); };
         for (const p of people) if (!talkingTo) put('talk', p.x, p.z, 2.7, `Talk to ${p.id[0].toUpperCase() + p.id.slice(1)}`, { who: p.id });
+        for (const p of guests) if (!talkingTo) put('talk', p.x, p.z, 2.4, `Talk to ${whoIs(p.id).name}`, { who: p.id });
+        put('map', MAP_POST.x, MAP_POST.z, 2.2, 'Open the map'); put('wrap', MAILBOX.x, MAILBOX.z, 2.1, 'Wrap a gift for a friend'); if (gift) put('gift', GIFT.x, GIFT.z, 2.6, 'Open your gift', { d: -1 });
         if (id === 'ornament') put('dig', DIG.x, DIG.z, 3, 'Dig in the snow');
         if (has(save, 'shown')) for (const b of BAUBLES) if (!has(save, 'bauble' + b.id)) put('bauble', b.x, b.z, 2.1, 'Pick up the bauble', { id: b.id });
         if (id === 'lit') put('light', TREE.x, TREE.z, 6.4, 'Hang the glowing ornament');
+        else if (has(save, 'lost-shard') && !has(save, 'home')) put('home', TREE.x, TREE.z, 7.4, 'Give the Winterlight back', { d: -1 });
         else if (has(save, 'lit')) put('decorate', TREE.x, TREE.z, 6.2, 'Decorate the tree');
         for (const l of LAMPS) if (!l.lit && !has(save, 'lamp' + l.id)) put('lamp', l.x, l.z, 1.9, 'Light the lamp', { id: l.id });
         for (const f of FINDS) if (!has(save, 'find-' + f.id)) put('find', f.x, f.z, f.r, 'Take a closer look', { id: f.id });
@@ -65,12 +71,15 @@ export function createSim(save, random = Math.random) {
         if (!w) return null;
         const at = { x: w.x, z: w.z };
         if (w.key === 'talk') {
-            const p = people.find(i => i.id === w.who), said = talk(w.who, save);
+            const p = people.find(i => i.id === w.who) || guests.find(i => i.id === w.who), said = talk(w.who, save);
             begin('talk', 1e9, at); p.talking = 1; p.yaw = Math.atan2(lumi.x - p.x, lumi.z - p.z); talkingTo = { p, word: said.word };
             say({ type: 'talk', who: w.who, lines: said.lines });
         } else if (w.key === 'dig') { begin('dig', 1.8, at); }
         else if (w.key === 'bauble') { begin('hug', 1.2, at); add('bauble' + w.id); say({ type: 'bauble', ...at, id: w.id, n: count(save, 'bauble') }); if (count(save, 'bauble') === BAUBLES.length) { add('baubles'); say({ type: 'step' }); } }
         else if (w.key === 'light') { begin('reach', 2.6, at); add('lit'); party = 34; say({ type: 'lit' }); }
+        else if (w.key === 'map' || w.key === 'wrap') say({ type: w.key });
+        else if (w.key === 'gift') { begin('reach', 1.2, at); gift = false; say({ type: 'gift', ...at }); }
+        else if (w.key === 'home') { begin('reach', 3.4, at); add('home'); invite(); party = 74; say({ type: 'home' }); }
         else if (w.key === 'decorate') say({ type: 'decorate' });
         else if (w.key === 'lamp') { begin('reach', 0.9, at); add('lamp' + w.id); say({ type: 'lamp', ...at, id: w.id, n: count(save, 'lamp') }); }
         else if (w.key === 'find') { begin('look', 1.6, at); add('find-' + w.id); say({ type: 'find', id: w.id }); }
@@ -205,6 +214,11 @@ export function createSim(save, random = Math.random) {
 
     function movePeople(dt) {
         if (party > 0) party = Math.max(0, party - dt);
+        for (const p of guests) {
+            p.wave = Math.max(0, p.wave - dt); const d = gap(p, lumi), near = d < 5 && party <= 0; if (p.talking) p.act = 'talk'; else { p.act = party > 0 || Math.sin(p.home * 9 + race.idle) > 0.8 ? 'cheer' : 'look'; p.yaw += wrap((near ? Math.atan2(lumi.x - p.x, lumi.z - p.z) : p.home) - p.yaw) * Math.min(1, dt * 4); } if (near && !p.greeted) { p.greeted = 1; p.wave = 1.6; say({ type: 'greet', who: p.id, x: p.x, z: p.z }); }
+            if (d < 0.85 && lumi.act !== 'ride') { const k = 0.85 / (d || 1); lumi.x = p.x + (d ? lumi.x - p.x : 1) * k; lumi.z = p.z + (lumi.z - p.z) * k; }
+        }
+        race.idle += dt * 0.5;
         for (const p of people) {
             p.wave = Math.max(0, p.wave - dt);
             if (p.talking) { p.speed = 0; p.act = 'talk'; p.y = groundAt(p.x, p.z); continue; }
@@ -278,6 +292,7 @@ export function createSim(save, random = Math.random) {
     }
 
     return {
+        guests, set gift(v) { gift = !!v; }, get gift() { return gift; },
         lumi, people, fox, balls, cups, prints, sled, race, use, toss, hush, top,
         get drive() { return drive; }, set drive(d) { drive = d; },
         get party() { return party; }, get talking() { return !!talkingTo; }, get partner() { return talkingTo && talkingTo.p; },

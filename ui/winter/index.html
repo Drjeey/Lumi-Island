@@ -3,19 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Winterlight Realms</title>
+<meta name="description" content="Carry a fallen star home through nine winter places. A small Christmas adventure that plays in your browser.">
+<meta name="theme-color" content="#14302B">
+<!-- share -->
 <link rel="stylesheet" href="winter.css">
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="Evergreen Village"></canvas>
 
 <div id="hud" hidden>
+    <button type="button" id="badge" aria-label="Journal"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M9 27c0-9 6-15 15-15s15 6 15 15-6 12-15 12S9 36 9 27z"/><ellipse cx="18.500" cy="26" rx="2.300" ry="3.700"/><ellipse cx="29.500" cy="26" rx="2.300" ry="3.700"/><path d="M12 15c3-7 21-7 24 0z"/><circle cx="24" cy="7" r="3.200"/></svg></button>
+    <p id="pips" role="img" aria-label="0 of 7 Star Fragments"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
+    <canvas id="strip" width="480" height="48" aria-hidden="true"></canvas>
+    <button type="button" id="radar" aria-label="Open the map"><canvas id="radarMap" width="220" height="220"></canvas><span>N</span></button>
     <p id="goal"></p>
-    <div id="corner"><button type="button" id="journalBtn"><kbd>J</kbd> Journal</button><button type="button" id="pauseBtn" aria-label="Pause">II</button></div>
+    <div id="corner"><button type="button" id="mapBtn"><kbd>M</kbd> Map</button><button type="button" id="journalBtn"><kbd>J</kbd> Journal</button><button type="button" id="photoBtn"><kbd>P</kbd> <span>Photo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8h4L9 5h6l1.500 3h4v11h-17zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg></button><button type="button" id="pauseBtn" aria-label="Pause"><span>II</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button></div>
     <p id="note" aria-live="polite"></p>
     <p id="rideText" hidden></p>
-    <div id="actions"><button type="button" id="use" class="primary" hidden><kbd>E</kbd> <span id="useText"></span></button><button type="button" id="topBtn" hidden><kbd>R</kbd> Top of the hill</button><button type="button" id="slideBtn" hidden><kbd>Space</kbd> Slide</button><button type="button" id="toss"><kbd>F</kbd> Snowball</button></div>
+    <div id="actions"><button type="button" id="use" class="primary" hidden><kbd>E</kbd> <span id="useText"></span></button><button type="button" id="topBtn" hidden><kbd>R</kbd> Top of the hill</button><button type="button" id="slideBtn" hidden><kbd>Space</kbd> Slide</button><button type="button" id="toss"><kbd>F</kbd> <span id="tossText">Snowball</span></button></div>
 </div>
 <button type="button" id="skip" hidden>Skip</button>
 
@@ -37,9 +44,43 @@
         <label class="check"><input type="checkbox" id="sound"> Sound</label>
         <button type="button" id="options">Settings</button>
         <button type="button" id="leave">Leave</button>
+        <p id="waiting" hidden></p>
         <p id="loading" role="status">Waiting for the snow to settle…</p>
     </div>
 </section>
+
+<section id="map" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="mapTitle" hidden>
+    <div class="sheet"><h2 id="mapTitle">The realms of Winterlight</h2><p id="shards"></p><div id="realms"></div>
+        <div class="row"><button type="button" class="primary" id="mapDone">Close</button><label class="check"><input type="checkbox" id="roam"> Open every place, in any order</label></div></div>
+</section>
+
+<section id="photo" aria-label="Take a picture" hidden>
+    <input id="photoWords" maxlength="42" placeholder="Greetings from Winterlight" aria-label="Words on the postcard" autocomplete="off">
+    <div class="row"><button type="button" id="photoPose">Lumi: looks at you</button><button type="button" class="primary" id="photoTake">Take the picture</button><button type="button" id="photoDone">Done</button></div>
+</section>
+<div id="flash" aria-hidden="true"></div>
+
+<section id="postcard" class="screen panel" role="dialog" aria-modal="true" aria-label="Your postcard" hidden>
+    <div class="sheet card"><img id="cardImg" alt="Your postcard from Winterlight"><p id="cardSaid" role="status"></p>
+        <div class="row"><button type="button" class="primary" id="cardShare">Share</button><button type="button" id="cardSave">Save picture</button><button type="button" id="cardBack">Take another</button><button type="button" id="cardDone">Close</button></div></div>
+</section>
+
+<section id="wrap" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="wrapTitle" hidden>
+    <div class="sheet"><h2 id="wrapTitle">Wrap a gift</h2><p>Your friend opens the link and finds it under the great tree, with your Lumi standing beside it. The words travel inside the link and are stored nowhere else.</p>
+        <label>From <input id="giftFrom" maxlength="24" autocomplete="off"></label><label>To <input id="giftTo" maxlength="24" autocomplete="off"></label><label>Your message <textarea id="giftText" maxlength="160" rows="3"></textarea></label><p id="giftSaid" role="status"></p>
+        <div class="row"><button type="button" class="primary" id="giftSend" disabled>Send it</button><button type="button" id="giftCopy" disabled>Copy the link</button><button type="button" id="giftDone">Close</button></div></div>
+</section>
+
+<section id="open" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="openTitle" hidden>
+    <div class="sheet letter"><h2 id="openTitle"></h2><p id="openText"></p><p id="openFrom"></p><div class="row"><button type="button" class="primary" id="openDone">Keep exploring</button><button type="button" id="openBack">Send one back</button></div></div>
+</section>
+
+<section id="end" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden>
+    <div class="sheet letter"><h2 id="endTitle">The Winterlight is home</h2><p id="endText"></p><ul id="endList"></ul>
+        <div class="row"><button type="button" class="primary" id="endPhoto">Take a picture</button><button type="button" id="endGift">Send a gift</button><button type="button" id="endDone">Keep exploring</button></div></div>
+</section>
+
+<div id="cover" hidden><div><h2 id="coverName"></h2><p id="coverLine"></p><i></i></div></div>
 
 <section id="journal" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="journalTitle" hidden>
     <div class="page"><h2 id="journalTitle">Lumi's journal</h2><div id="pages"></div><button type="button" class="primary" id="journalDone">Close</button></div>
@@ -61,8 +102,11 @@
                 <label>Effects <input type="range" id="effects" min="0" max="1" step="0.05"></label>
                 <label class="check"><input type="checkbox" id="sound2"> Sound</label>
                 <label class="check"><input type="checkbox" id="calmMotion"> Reduce motion</label>
+                <label class="touchOnly">Button size <input type="range" id="touchSize" min="0.7" max="1.35" step="0.05"></label>
+                <label class="check touchOnly"><input type="checkbox" id="leftHanded"> Left-handed controls</label>
             </div>
-            <dl><div><dt>W A S D</dt><dd>Walk</dd></div><div><dt>Shift</dt><dd>Run, or glide on ice</dd></div><div><dt>Space</dt><dd>Jump</dd></div><div><dt>Drag</dt><dd>Look around</dd></div><div><dt>Wheel</dt><dd>Nearer and further</dd></div><div><dt>E</dt><dd>Talk, pick up, sit, light</dd></div><div><dt>F</dt><dd>Throw a snowball</dd></div><div><dt>Sleigh</dt><dd>W pull, S brake, Space slide, R top of the hill</dd></div><div><dt>J</dt><dd>Journal</dd></div><div><dt>Esc</dt><dd>Pause</dd></div></dl>
+            <dl id="keys"><div><dt>W A S D</dt><dd>Walk</dd></div><div><dt>Shift</dt><dd>Run, or glide on ice</dd></div><div><dt>Space</dt><dd>Jump</dd></div><div><dt>Drag</dt><dd>Look around</dd></div><div><dt>Wheel</dt><dd>Nearer and further</dd></div><div><dt>E</dt><dd>Talk, pick up, sit, light</dd></div><div><dt>F</dt><dd>Throw what you hold, or a snowball</dd></div><div><dt>C</dt><dd>Slide, in the realms</dd></div><div><dt>M</dt><dd>Map</dd></div><div><dt>P</dt><dd>Take a picture</dd></div><div><dt>Sleigh</dt><dd>W pull, S brake, Space slide, R top of the hill</dd></div><div><dt>J</dt><dd>Journal</dd></div><div><dt>Esc</dt><dd>Pause</dd></div></dl>
+            <p id="thumbs">Left thumb: walk, and push further to run. Right thumb: drag to look, two fingers to move nearer or further. The round buttons change with what you can do.</p>
         </div>
     </div>
 </section>

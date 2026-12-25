@@ -3,14 +3,14 @@ import { PEOPLE } from './story.js';
 import { SNOWMAN, groundAt } from './world.js';
 import { Bag } from './bag.js';
 const THREE = window.THREE, PI = Math.PI;
-const at = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+export const at = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 const ball = new THREE.SphereGeometry(1, 16, 12), small = new THREE.SphereGeometry(1, 9, 7);
 const NO = { snow: 0 };
 
-function part(M, parent, x, y, z, fill) { const g = new THREE.Group(), b = new Bag(M.clay); g.position.set(x, y, z); fill((geo, m, color, snow = 0) => b.add(geo, m, { color, snow })); const o = b.mesh(); g.add(o); parent.add(g); return g; }
+export function part(M, parent, x, y, z, fill) { const g = new THREE.Group(), b = new Bag(M.clay); g.position.set(x, y, z); fill((geo, m, color, snow = 0) => b.add(geo, m, { color, snow })); const o = b.mesh(); g.add(o); parent.add(g); return g; }
 
-export function buildPerson(id, M) {
-    const p = PEOPLE[id], root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.scale.setScalar(p.size);
+export function buildPerson(id, M, p = PEOPLE[id]) {
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.scale.setScalar(p.size);
     const dark = new THREE.Color(p.coat).multiplyScalar(0.6).getHex(), trim = 0xF1E8DA;
     const coat = new THREE.LatheGeometry([[0, 0.34], [0.5, 0.34], [0.53, 0.4], [0.5, 0.62], [0.43, 0.9], [0.34, 1.14], [0.22, 1.27], [0, 1.3]].map(q => new THREE.Vector2(...q)), 20);
     part(M, body, 0, 0, 0, add => {

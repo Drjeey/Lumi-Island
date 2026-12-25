@@ -6,20 +6,17 @@ import { MAP, lin, patch, U } from './materials.js';
 const THREE = window.THREE, PI = Math.PI;
 const M4 = THREE.Matrix4, V = THREE.Vector3;
 export const seeded = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-const place = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => new M4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof s === 'number' ? new V(s, s, s) : new V(...s));
+export const place = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => new M4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof s === 'number' ? new V(s, s, s) : new V(...s));
 const ball = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b), rod = (r0, r1, h, n = 9) => metres(new THREE.CylinderGeometry(r0, r1, h, n), 'y');
 
 // The roof line: how high it is `t` of the way (0 ridge, 1 eave) down, with an upturned eave
 const LINE = (t, roof) => roof * (1 - t) - Math.sin(t * PI) * roof * 0.075 + Math.max(0, t - 0.8) ** 2 * roof * 1.5;
 
-export function buildVillage(scene, M, tex) {
-    const rnd = seeded(41), group = new THREE.Group(); scene.add(group);
-    const B = { wood: new Bag(M.wood), painted: new Bag(M.painted), roof: new Bag(M.roof), stone: new Bag(M.stone), drift: new Bag(M.drift), cloth: new Bag(M.cloth), iron: new Bag(M.iron), plain: new Bag(M.plain), gold: new Bag(M.gold, { }), ice: new Bag(M.icicle, { cast: false, receive: false }), window: new Bag(M.window, { room: true, cast: false }) };
-    const bulbs = [], chimneys = [], glow = [], garlands = [];
-
+// Builds one house after another out of the bags it is given: the village's, and those in the regions beyond
+export function houseMaker({ M, B, rnd, group, bulbs, chimneys, glow, garlands, heightAt: high = heightAt }) {
     // --- one house, in its own axes: door towards +z -------------------------------------------------------------
-    function house(h, n) {
-        const y0 = heightAt(h.x, h.z), root = place(h.x, y0, h.z, h.turn), on = (bag, g, m, o = {}) => B[bag].add(g, root.clone().multiply(m), { seed: n * 1.37 + (o.seed || 0), ...o });
+    return function house(h, n) {
+        const y0 = high(h.x, h.z), root = place(h.x, y0, h.z, h.turn), on = (bag, g, m, o = {}) => B[bag].add(g, root.clone().multiply(m), { seed: n * 1.37 + (o.seed || 0), ...o });
         const { w, d } = h, H = h.h, over = 0.62, half = w / 2 + over, dark = new THREE.Color(h.wall).multiplyScalar(0.62).getHex(), T = 0.24;
         on('stone', box(w + 0.34, 1.3, d + 0.34), place(0, -0.18, 0), { color: 0xE6E2DC });
         on('wood', box(w, H, d, 'x', n * 0.31), place(0, H / 2 + 0.3, 0), { color: h.wall, snow: 0 });
@@ -55,7 +52,7 @@ export function buildVillage(scene, M, tex) {
                 on(bag, g, new M4(), opts);
             }
         };
-        sheet(0.14, 0, () => 1, 'roof', { color: h.id === 'cabin' ? 0x9A8C84 : [0xD98B72, 0x9DB0BE, 0xC79A78, 0xB9877C][n % 4], snow: 0.35 });
+        sheet(0.14, 0, () => 1, 'roof', { color: h.id === 'cabin' ? 0x9A8C84 : h.tile || [0xD98B72, 0x9DB0BE, 0xC79A78, 0xB9877C][n % 4], snow: 0.35 });
         sheet(-0.02, 0, () => 0.995, 'wood', { color: dark, snow: 0 });
         const ph = n * 2.1, slid = (z, s) => 0.72 + Math.sin(z * 1.3 + ph + s) * 0.07 + Math.sin(z * 2.9 + ph * 2 + s * 2) * 0.045 + (h.id === 'cabin' ? 0.2 : 0);
         sheet(0, 0, slid, 'drift', {}, (t, z, i, j) => { const edge = Math.min(1, (1 - i) * 5) ** 0.5, side = Math.min(1, Math.min(j, 1 - j) * 9) ** 0.5; return 0.13 + (0.27 + Math.sin(z * 1.7 + ph) * 0.05 + Math.sin(t * 9 + z) * 0.03) * edge * side; });
@@ -74,7 +71,7 @@ export function buildVillage(scene, M, tex) {
             if (shutters) for (const s of [-1, 1]) { const loose = h.id === 'cabin' && s > 0 ? 0.16 : 0; add('painted', box(ww * 0.42, hh + 0.12, 0.07, 'y', s), place(s * (ww * 0.72 + 0.1), -loose * 0.5, 0.1, s * 0.12, 0, loose), { color: h.paint, wear: h.wear + 0.06, seed: s, snow: 0.5 }); for (const v of [-0.3, 0.3]) add('painted', box(ww * 0.4, 0.09, 0.05), place(s * (ww * 0.72 + 0.1), v * hh, 0.15, s * 0.12, 0, loose), { color: h.paint, wear: h.wear + 0.1, seed: 3, snow: 0.5 }); }
             const p = new V(0, 0, 0.6).applyMatrix4(root.clone().multiply(at)); if (lit > 0.3) glow.push({ x: p.x, z: p.z, r: 2.6 + ww, c: [255, 176, 92], a: 0.42 * lit, kind: 'window' });
         };
-        const kinds = { tavern: [0, 3], bakery: [3, 1], toys: [1, 2], tove: [0, 2], west: [2, 0], east: [1, 0], cabin: [0, 1] }[h.id], lit = h.id === 'cabin' ? 0.12 : 0.85, wx = w * 0.31, big = h.w > 8 ? 1.75 : 1.3;
+        const kinds = h.kinds || { tavern: [0, 3], bakery: [3, 1], toys: [1, 2], tove: [0, 2], west: [2, 0], east: [1, 0], cabin: [0, 1] }[h.id], lit = h.lit !== undefined ? h.lit : h.id === 'cabin' ? 0.12 : 0.85, wx = w * 0.31, big = h.w > 8 ? 1.75 : 1.3;
         for (const s of [-1, 1]) pane(s * wx, H * 0.5 + 0.45, big, 1.35, d / 2, 0, kinds[s > 0 ? 1 : 0], lit);
         pane(0, H + 0.3 + h.roof * 0.36, 0.95, 1.05, d / 2 + 0.02, 0, kinds[1], lit * 0.85, false);
         for (const [ry, off] of [[PI / 2, w / 2], [-PI / 2, w / 2]]) for (const s of [-1, 1]) pane(s * d * 0.23, H * 0.5 + 0.4, 1, 1.2, off, ry, kinds[(s + 1) / 2], lit);
@@ -108,7 +105,26 @@ export function buildVillage(scene, M, tex) {
             arm(box(0.07, 0.07, 1.4), place(0, 0.62, 0.7)); arm(box(0.05, 0.05, 0.9), place(0, 0.35, 0.35, 0, -0.75));
             const sign = new THREE.Mesh(box(0.09, 0.92, 1.05, 'z', n), signMaterial(M, h)); sign.matrixAutoUpdate = false; sign.matrix.copy(at.multiply(place(0, 0.06, 0.82))); sign.castShadow = true; signUv(sign.geometry); group.add(sign);
         }
-    }
+    };
+}
+
+// A street lamp: iron post, glass box. The flame is drawn by lampFlames
+export function lampPost(B, px, y, pz, garlands) {
+    const on = (bag, g, m, o) => B[bag].add(g, place(px, y, pz).multiply(m), o);
+    on('stone', new THREE.CylinderGeometry(0.27, 0.34, 0.45, 10), place(0, 0.15, 0)); on('iron', new THREE.CylinderGeometry(0.055, 0.085, 3, 9), place(0, 1.8, 0), { snow: 0 }); on('iron', ball(0.12), place(0, 0.55, 0)); on('iron', ball(0.1), place(0, 2.6, 0));
+    on('iron', new THREE.CylinderGeometry(0.2, 0.12, 0.1, 6), place(0, 3.32, 0)); on('iron', new THREE.ConeGeometry(0.36, 0.3, 6), place(0, 4.02, 0)); on('drift', new THREE.SphereGeometry(0.3, 9, 6), place(0.02, 4.06, 0, 0, 0, 0, [1.05, 0.5, 1]));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; on('iron', new THREE.CylinderGeometry(0.014, 0.014, 0.52, 4), place(Math.cos(a) * 0.23, 3.62, Math.sin(a) * 0.23, 0, 0, 0), { snow: 0 }); }
+    garlands.push({ m: place(px, y + 2.42, pz), kind: 'bow' });
+    on('cloth', new THREE.TorusGeometry(0.13, 0.045, 6, 12), place(-0.12, 2.5, 0.1, 0, 0, 0.5, [1.25, 0.8, 1]), { color: 0xB3322E }); on('cloth', new THREE.TorusGeometry(0.13, 0.045, 6, 12), place(0.12, 2.5, 0.1, 0, 0, -0.5, [1.25, 0.8, 1]), { color: 0xB3322E }); on('cloth', ball(0.07), place(0, 2.5, 0.14), { color: 0xB3322E });
+}
+
+export const bagsOf = M => ({ wood: new Bag(M.wood), painted: new Bag(M.painted), roof: new Bag(M.roof), stone: new Bag(M.stone), drift: new Bag(M.drift), cloth: new Bag(M.cloth), iron: new Bag(M.iron), plain: new Bag(M.plain), gold: new Bag(M.gold, { }), ice: new Bag(M.icicle, { cast: false, receive: false }), window: new Bag(M.window, { room: true, cast: false }) });
+export function buildVillage(scene, M, tex) {
+    const rnd = seeded(41), group = new THREE.Group(); scene.add(group);
+    const B = bagsOf(M);
+    const bulbs = [], chimneys = [], glow = [], garlands = [];
+
+    const house = houseMaker({ M, B, rnd, group, bulbs, chimneys, glow, garlands });
     HOUSES.forEach(house);
 
     // --- the market -----------------------------------------------------------------------------------------------
@@ -127,15 +143,7 @@ export function buildVillage(scene, M, tex) {
         glow.push({ x: s.x + Math.sin(s.turn) * 1.4, z: s.z + Math.cos(s.turn) * 1.4, r: 4.2, c: [255, 180, 96], a: 0.5, kind: 'stall' });
     }
 
-    // --- street lamps: iron post, glass box. The flames are drawn by lampFlames ---------------------------------------
-    for (const l of LAMPS) {
-        const y = groundAt(l.x, l.z), on = (bag, g, m, o) => B[bag].add(g, place(l.x, y, l.z).multiply(m), o);
-        on('stone', new THREE.CylinderGeometry(0.27, 0.34, 0.45, 10), place(0, 0.15, 0)); on('iron', new THREE.CylinderGeometry(0.055, 0.085, 3, 9), place(0, 1.8, 0), { snow: 0 }); on('iron', ball(0.12), place(0, 0.55, 0)); on('iron', ball(0.1), place(0, 2.6, 0));
-        on('iron', new THREE.CylinderGeometry(0.2, 0.12, 0.1, 6), place(0, 3.32, 0)); on('iron', new THREE.ConeGeometry(0.36, 0.3, 6), place(0, 4.02, 0)); on('drift', new THREE.SphereGeometry(0.3, 9, 6), place(0.02, 4.06, 0, 0, 0, 0, [1.05, 0.5, 1]));
-        for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; on('iron', new THREE.CylinderGeometry(0.014, 0.014, 0.52, 4), place(Math.cos(a) * 0.23, 3.62, Math.sin(a) * 0.23, 0, 0, 0), { snow: 0 }); }
-        garlands.push({ m: place(l.x, y + 2.42, l.z), kind: 'bow' });
-        on('cloth', new THREE.TorusGeometry(0.13, 0.045, 6, 12), place(-0.12, 2.5, 0.1, 0, 0, 0.5, [1.25, 0.8, 1]), { color: 0xB3322E }); on('cloth', new THREE.TorusGeometry(0.13, 0.045, 6, 12), place(0.12, 2.5, 0.1, 0, 0, -0.5, [1.25, 0.8, 1]), { color: 0xB3322E }); on('cloth', ball(0.07), place(0, 2.5, 0.14), { color: 0xB3322E });
-    }
+    for (const l of LAMPS) lampPost(B, l.x, groundAt(l.x, l.z), l.z, garlands);
 
     // --- fountain, frozen in mid-splash -----------------------------------------------------------------------------
     {
@@ -176,8 +184,8 @@ export function buildVillage(scene, M, tex) {
 }
 
 // A board with its own painted picture: a decal drawn onto the wood, chipped by the same mask as the paint
-function picture(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
-const chipped = (map, extra = {}) => patch(new THREE.MeshStandardMaterial({ map, roughness: 0.8, ...extra }), { key: 'board', colour: 'float chip = smoothstep(.30, .33, texture2D(uNoise, vUv * vec2(1.3, 1.1) + vW.x * .07).r * .75 + texture2D(uNoise, vUv * 5.).a * .2); vec3 bare = vec3(.23, .13, .07) * (.6 + .8 * texture2D(uNoise, vUv * vec2(1., 14.)).r); diffuseColor.rgb = mix(bare, diffuseColor.rgb, chip);' });
+export function picture(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
+export const chipped = (map, extra = {}) => patch(new THREE.MeshStandardMaterial({ map, roughness: 0.8, ...extra }), { key: 'board', colour: 'float chip = smoothstep(.30, .33, texture2D(uNoise, vUv * vec2(1.3, 1.1) + vW.x * .07).r * .75 + texture2D(uNoise, vUv * 5.).a * .2); vec3 bare = vec3(.23, .13, .07) * (.6 + .8 * texture2D(uNoise, vUv * vec2(1., 14.)).r); diffuseColor.rgb = mix(bare, diffuseColor.rgb, chip);' });
 const css = c => '#' + new THREE.Color(c).getHexString();
 function signUv(g) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getZ(i) / 1.05 * (g.attributes.normal.getX(i) >= 0 ? -1 : 1), 0.5 + p.getY(i) / 0.92); }
 function signMaterial(M, h) {
@@ -189,7 +197,7 @@ function signMaterial(M, h) {
         if (h.sign === 'tree') { for (const [y, w] of [[-58, 30], [-28, 44], [4, 58]]) { x.beginPath(); x.moveTo(0, y); x.lineTo(-w, y + 46); x.lineTo(w, y + 46); x.fill(); } x.fillRect(-7, 48, 14, 16); }
     }));
 }
-function boardMaterial(M, text, color) { return chipped(picture(768, 168, (x, W, H) => { x.fillStyle = css(color); x.fillRect(0, 0, W, H); x.strokeStyle = '#E8C36A'; x.lineWidth = 8; x.strokeRect(12, 12, W - 24, H - 24); x.fillStyle = '#F7EBD0'; x.font = '700 104px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 6, W - 80); })); }
+export function boardMaterial(M, text, color) { return chipped(picture(768, 168, (x, W, H) => { x.fillStyle = css(color); x.fillRect(0, 0, W, H); x.strokeStyle = '#E8C36A'; x.lineWidth = 8; x.strokeRect(12, 12, W - 24, H - 24); x.fillStyle = '#F7EBD0'; x.font = '700 104px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 6, W - 80); })); }
 function markMaterial(M, tex) {
     const mark = picture(256, 256, x => { x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256); x.translate(128, 128); x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.arc(0, 0, 92, 0, 7); x.stroke(); x.beginPath(); for (let i = 0; i <= 12; i++) { const a = i * PI / 6 - PI / 2, r = i % 2 ? 28 : 74; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.stroke(); });
     return patch(new THREE.MeshStandardMaterial({ map: tex.rock.map, roughness: 0.95 }), { key: 'mark', uniforms: { uMark: { value: mark } }, pars: 'uniform sampler2D uMark;', colour: 'vec2 mq = vec2(fract(vUv.x + .5) * 5. - 2., vUv.y * 2.2 - .75); float mk = mq.x > 0. && mq.x < 1. && mq.y > 0. && mq.y < 1. ? texture2D(uMark, mq).r : 0.; diffuseColor.rgb *= 1. - mk * .6;', emit: 'totalEmissiveRadiance += vec3(.25, .75, .85) * mk * (.35 + .2 * sin(uTime * 1.3));' });

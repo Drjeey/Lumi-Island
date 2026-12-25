@@ -74,3 +74,9 @@ Files are in `ui/winter/js/`. "Standard" is Three.js `MeshStandardMaterial` (PBR
 | Snowflakes, up to | 1,800 | 3,800 | 6,000 | 9,000 |
 
 **Auto** starts at Medium and steps down when two 3-second spells in a row average under 42 fps. It does not step back up until the page is reopened.
+
+## Regions (25 Dec 2026)
+
+- One ground material everywhere, with per-region tints for snow, paving, earth and rock (`uTintS`, `uTintC`, `uTintE`, `uTintR`).
+- Steep rock is projected from the side it faces, at two sizes, with snow caught where its normal map points up.
+- The region minimap is drawn on a 2D canvas from the same height, path and water rules as the ground.

@@ -12,6 +12,7 @@ export const FIRE = { x: 7.6, z: 8.6, r: 0.9 };
 export const SNOWMAN = { x: 10, z: 21.5, r: 0.95 };
 export const SLEIGH = { x: -34, z: -12, turn: 0.7, r: 1.5 };
 export const RIDE = { x: -7.4, z: 40.6, yaw: -1.05, r: 1.25 };   // where the mended sleigh waits, facing up the run
+export const MAP_POST = { x: -4.4, z: 13.6, r: 0.25 }, MAILBOX = { x: 4.2, z: 12.2, r: 0.4 }, GIFT = { x: -2.2, z: 1.6 };   // the way to the other regions, where gifts are wrapped, and where one waits
 export const BELL = { x: -6.6, z: 5.4, r: 0.45 };
 export const GATE = { x: 0, z: 34, half: 3.3 };
 export const DIG = { x: 33.5, z: -17 };         // where the ornament is buried, beside the old cabin
@@ -113,7 +114,7 @@ export function heightAt(x, z) {
 export const onIce = (x, z) => Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.2 && heightAt(x, z) < ICE_Y;
 export const groundAt = (x, z) => Math.max(ICE_Y * (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.5 ? 1 : 99), heightAt(x, z));
 
-const ROUND = [TREE, FOUNTAIN, FIRE, SNOWMAN, SLEIGH, BELL, ...LAMPS, ...BENCHES, ...BARRELS, ...LOGS, ...PINES,
+const ROUND = [MAP_POST, MAILBOX, TREE, FOUNTAIN, FIRE, SNOWMAN, SLEIGH, BELL, ...LAMPS, ...BENCHES, ...BARRELS, ...LOGS, ...PINES,
     { x: -GATE.half, z: GATE.z, r: 0.5 }, { x: GATE.half, z: GATE.z, r: 0.5 }];
 const BOXES = [...HOUSES.map(h => ({ x: h.x, z: h.z, turn: h.turn, hx: h.w / 2 + 0.15, hz: h.d / 2 + 0.15, h: h.h + h.roof })), ...STALLS.map(s => ({ x: s.x, z: s.z, turn: s.turn, hx: s.w / 2, hz: s.d / 2, h: 3 })),
     { x: TARGETS.x, z: TARGETS.z, turn: -1.2, hx: 1.6, hz: 0.15, h: 1 }];
@@ -159,5 +160,8 @@ export function clearView(a, b) {
         }
         if (t0 < t1 && t0 > 0 && a.y + (b.y - a.y) * t0 < h.h) best = t0;
     }
+    // the fountain's ice, which would otherwise hang right in front of the lens
+    const fx = a.x - FOUNTAIN.x, fz = a.z - FOUNTAIN.z, dx = b.x - a.x, dz = b.z - a.z, A = dx * dx + dz * dz, B = fx * dx + fz * dz, D = B * B - A * (fx * fx + fz * fz - 1.5 * 1.5);
+    if (A > 0 && D > 0) { const t = (-B - Math.sqrt(D)) / A; if (t > 0 && t < best && a.y + (b.y - a.y) * t < 3.4) best = t; }
     return best;
 }

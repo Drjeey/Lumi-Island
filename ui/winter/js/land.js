@@ -5,14 +5,22 @@ import { MAP, U, groundMaterial, patch, lin } from './materials.js';
 import { seeded } from './village.js';
 const THREE = window.THREE, PI = Math.PI;
 
-export function buildLand(scene, tex) {
+let soil = null;
+export function terrain(tex, heightAt) {
+    soil = soil || groundMaterial(tex);
     // fine squares where people walk, coarse ones further out
     const inner = 62, step = 0.75, xs = []; for (let x = -inner; x <= inner; x += step) xs.push(x); for (let x = inner + 2, d = 2.4; x < 200; x += d, d *= 1.22) { xs.push(x); xs.unshift(-x); }
     const n = xs.length, p = new Float32Array(n * n * 3), ix = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) p.set([xs[i], heightAt(xs[i], xs[j]), xs[j]], (j * n + i) * 3);
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-    const land = new THREE.Mesh(g, groundMaterial(tex)); land.receiveShadow = true; land.matrixAutoUpdate = false; scene.add(land);
+    const land = new THREE.Mesh(g, soil); land.receiveShadow = true; land.matrixAutoUpdate = false; return land;
+}
+export const groundOf = tex => (soil = soil || groundMaterial(tex));
+
+// The village's land, and the far mountains. `far` is lent to the regions while Lumi is there
+export function buildLand(scene, tex) {
+    const land = terrain(tex, heightAt), far_ = new THREE.Group(); scene.add(land, far_);
 
     // --- mountains: two rings whose points are really moved by a ridged height function (displacement, done once) ------
     const h = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -36,12 +44,12 @@ export function buildLand(scene, tex) {
             if (j < R && i < A) { const c = j * (A + 1) + i; f.push(c, c + 1, c + A + 1, c + 1, c + A + 2, c + A + 1); }
         }
         const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); m.setIndex(f); m.computeVertexNormals();
-        const o = new THREE.Mesh(m, rock); o.matrixAutoUpdate = false; scene.add(o);
+        const o = new THREE.Mesh(m, rock); o.matrixAutoUpdate = false; far_.add(o);
     }
     // far houses: a few warm windows on the slopes, so the valley does not end at the trees
     const rnd = seeded(6), far = []; for (let i = 0; i < 16; i++) { const c = i % 4, a = [-2.5, -0.75, 2.75, 0.4][c] + rnd() * 0.12, d = 118 + rnd() * 9; far.push(Math.cos(a) * d, 11 + rnd() * 5 + c * 1.5, Math.sin(a) * d); }
-    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(far, 3)); const lights = new THREE.Points(fg, new THREE.PointsMaterial({ color: new THREE.Color(3.2, 1.7, 0.6), size: 0.95, fog: false })); scene.add(lights);
-    return { land };
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(far, 3)); const lights = new THREE.Points(fg, new THREE.PointsMaterial({ color: new THREE.Color(3.2, 1.7, 0.6), size: 0.95, fog: false })); far_.add(lights);
+    return { land, far: far_ };
 }
 
 export function createTrails(renderer) {
@@ -59,6 +67,7 @@ export function createTrails(renderer) {
     const api = {
         resize(s) { if (target && size === s) return; size = s; if (target) target.dispose(); target = new THREE.WebGLRenderTarget(s, s, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); renderer.setRenderTarget(target); const c = renderer.getClearColor(new THREE.Color()).clone(), a = renderer.getClearAlpha(); renderer.setClearColor(0, 1); renderer.clear(); renderer.setClearColor(c, a); renderer.setRenderTarget(null); U.uTrail.value = target.texture; U.uTrailPx.value = 1 / s; },
         put(x, z, turn, w, l, strength, kind) { if (queue.length < 400) queue.push([x, z, turn, w, l, strength, kind]); },
+        clear() { queue.length = 0; if (!target) return; const c = renderer.getClearColor(new THREE.Color()).clone(), a = renderer.getClearAlpha(); renderer.setRenderTarget(target); renderer.setClearColor(0, 1); renderer.clear(); renderer.setClearColor(c, a); renderer.setRenderTarget(null); },
         // The fox's way to the cabin, pressed again now and then so it is still there however long Lumi takes
         story() { let side = 1; for (let i = 1; i < TRACKS.length; i++) { const [ax, az] = TRACKS[i - 1], [bx, bz] = TRACKS[i], d = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az); for (let s = 0; s < d; s += 0.62) { side = -side; const b = Math.sin(s * 0.9 + i) * 0.25; api.put(ax + (bx - ax) * s / d + Math.cos(yaw) * (side * 0.17 + b), az + (bz - az) * s / d - Math.sin(yaw) * (side * 0.17 + b), yaw, 0.19, 0.21, 1, 1); } } },
         update(dt, snowfall) {

@@ -91,6 +91,8 @@ Target: 60 fps where possible, at least 45 in the Lumi window on Intel Iris Xe (
 
 ## 6. Later phases
 
+As of 25 Dec 2026 the regions, story and finale are built (see `PHASES.md`). Of the list below, still open: storms, light shafts, a full snowman builder, refraction in the ice, caustics and depth of field.
+
 - **3, rest of winter rendering:** storms, light shafts between trees, snow building up over time.
 - **4, core play:** sleigh (Jolt; built 23 Dec 2026, with one run and a lantern course), snowball games with villagers, full snowman builder.
 - **5 to 7:** regions, activities, story and finale, as in the brief.

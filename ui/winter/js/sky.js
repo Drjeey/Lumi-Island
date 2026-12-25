@@ -52,7 +52,7 @@ export function createSky(scene, renderer) {
     function reflect(clock) { const old = made, aur = u.uAur.value; u.uAur.value = aur * 0.7; floor.material.color.copy(now.sky).multiplyScalar(0.35); made = pmrem.fromScene(env, 0.02, 0.1, 100); u.uAur.value = aur; scene.environment = made.texture; if (old) old.dispose(); madeAt = clock; }
 
     const sky = {
-        now, key, dome, mat,
+        now, key, fill, dome, mat,
         set(clock) {
             let i = 0; while (KEYS[i + 1].at < clock) i++;
             const a = KEYS[i], b = KEYS[i + 1], k = (clock - a.at) / (b.at - a.at), e = k * k * (3 - 2 * k);

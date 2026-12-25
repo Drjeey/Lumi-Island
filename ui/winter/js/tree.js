@@ -47,7 +47,8 @@ function cards({ h, base, layers, around, reach, snow = 0.62, seed = 5, wide = 0
     return g;
 }
 
-export function buildTrees(scene, M) {
+// Everything needed to plant pines anywhere. One needle material, so every wood shares its shaders
+export function pineKit(M) {
     const map = branchSheet();
     const sway = 'vec3 wpos = vec3(0.);\n#ifdef USE_INSTANCING\nwpos = instanceMatrix[3].xyz;\n#endif\n' + M.wind;
     // needles cover much of the screen, so they are lit at each card's corners, not at every pixel. uLeaf stands in for
@@ -63,18 +64,29 @@ export function buildTrees(scene, M) {
     shade.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind; s.vertexShader = 'attribute float bend; uniform float uTime, uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + sway); };
 
     // the woods: two shapes, instanced
+    let shapes = null;
+    function plant(scene, pines, high) {
     const q = new THREE.Matrix4(), rnd = seeded(12), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    [[cards({ h: 7.4, base: 0.9, layers: 13, around: 11, reach: k => 2.35 * (1 - k) ** 0.8 + 0.28, seed: 5 }), 7.5], [cards({ h: 9.6, base: 1.3, layers: 15, around: 9, reach: k => 1.95 * (1 - k) ** 0.75 + 0.26, seed: 15 }), 9.7]].forEach(([g, h], kind) => {
+    shapes = shapes || [[cards({ h: 7.4, base: 0.9, layers: 13, around: 11, reach: k => 2.35 * (1 - k) ** 0.8 + 0.28, seed: 5 }), 7.5], [cards({ h: 9.6, base: 1.3, layers: 15, around: 9, reach: k => 1.95 * (1 - k) ** 0.75 + 0.26, seed: 15 }), 9.7]];
+    shapes.forEach(([g, h], kind) => {
         // in seven slices round the village, so slices behind the camera are not drawn at all. Instanced meshes start with culling off in r128
         const post = new THREE.CylinderGeometry(0.05, 0.27, h, 7), part = (geo, sphere) => { const o = new THREE.BufferGeometry(); for (const n in geo.attributes) o.setAttribute(n, geo.attributes[n]); o.setIndex(geo.index); o.boundingSphere = sphere; return o; };
         for (let slice = 0; slice < 7; slice++) {
-            const list = PINES.filter((t, i) => i % 2 === kind && Math.floor((Math.atan2(t.x, t.z) / (Math.PI * 2) + 0.5) * 6.999) === slice); if (!list.length) continue;
-            const box = new THREE.Box3(); for (const t of list) { const y = heightAt(t.x, t.z); box.expandByPoint(new THREE.Vector3(t.x - 4, y - 1, t.z - 4)); box.expandByPoint(new THREE.Vector3(t.x + 4, y + h * t.s * 1.2, t.z + 4)); }
+            const list = pines.filter((t, i) => i % 2 === kind && Math.floor((Math.atan2(t.x, t.z) / (Math.PI * 2) + 0.5) * 6.999) === slice); if (!list.length) continue;
+            const box = new THREE.Box3(); for (const t of list) { const y = high(t.x, t.z); box.expandByPoint(new THREE.Vector3(t.x - 4, y - 1, t.z - 4)); box.expandByPoint(new THREE.Vector3(t.x + 4, y + h * t.s * 1.2, t.z + 4)); }
             const sphere = box.getBoundingSphere(new THREE.Sphere()), leaves = new THREE.InstancedMesh(part(g, sphere), needle, list.length), trunk = new THREE.InstancedMesh(part(post, sphere), M.trunk, list.length);
-            list.forEach((t, i) => { const y = heightAt(t.x, t.z) - 0.1; q.compose(new THREE.Vector3(t.x, y, t.z), new THREE.Quaternion().setFromAxisAngle(up, t.spin), new THREE.Vector3(t.s, t.s * (0.92 + rnd() * 0.22), t.s)); leaves.setMatrixAt(i, q); const c = 0.78 + rnd() * 0.4; leaves.setColorAt(i, col.setRGB(c * (0.92 + rnd() * 0.16), c, c * (0.94 + rnd() * 0.12))); trunk.setMatrixAt(i, q.multiply(new THREE.Matrix4().makeTranslation(0, h / 2, 0))); });
+            list.forEach((t, i) => { const y = high(t.x, t.z) - 0.1; q.compose(new THREE.Vector3(t.x, y, t.z), new THREE.Quaternion().setFromAxisAngle(up, t.spin), new THREE.Vector3(t.s, t.s * (0.92 + rnd() * 0.22), t.s)); leaves.setMatrixAt(i, q); const c = 0.78 + rnd() * 0.4; leaves.setColorAt(i, col.setRGB(c * (0.92 + rnd() * 0.16), c, c * (0.94 + rnd() * 0.12))); trunk.setMatrixAt(i, q.multiply(new THREE.Matrix4().makeTranslation(0, h / 2, 0))); });
             leaves.customDepthMaterial = shade; leaves.castShadow = trunk.castShadow = true; leaves.receiveShadow = true; leaves.frustumCulled = trunk.frustumCulled = true; scene.add(leaves, trunk);
         }
     });
+
+    }
+    return { map, needle, shade, plant };
+}
+
+export function buildTrees(scene, M) {
+    const kit = pineKit(M), { map, needle, shade } = kit, q = new THREE.Matrix4(), rnd = seeded(12); for (const t of PINES) rnd() + rnd() + rnd() + rnd();
+    kit.plant(scene, PINES, heightAt);
 
     // --- the great tree -----------------------------------------------------------------------------------------------
     const H = TREE.h, reach = k => 4.5 * (1 - k) ** 0.86 + 0.22, tall = k => 1.7 + (H - 1.7) * k ** 0.92, root = new THREE.Group(); root.position.set(TREE.x, 0, TREE.z); scene.add(root);
@@ -108,7 +120,7 @@ export function buildTrees(scene, M) {
         kinds.forEach((o, k) => { o.count = n[k]; o.instanceMatrix.needsUpdate = true; }); caps.count = c; caps.instanceMatrix.needsUpdate = true;
     };
     return {
-        root, slots, dress, heart, uLit, uPattern, needle, sheet: map,
+        kit, root, slots, dress, heart, uLit, uPattern, needle, sheet: map,
         world: i => slots[i].clone().add(root.position),
         update(lit) { ribbon.visible = lit > 0.02; ribbon.geometry.setDrawRange(0, Math.floor(ribbon.geometry.index.count * Math.min(1, lit * 1.05) / 3) * 3); heart.visible = lit > 0; },
     };

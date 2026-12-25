@@ -1,3 +1,4 @@
+import importlib.util
 import re
 import tempfile
 import unittest
@@ -22,6 +23,16 @@ class WinterlightRealms(unittest.TestCase):
         paths = {app_api.ROOM_PATH, app_api.BATTLE_PATH, app_api.AQUA_PATH, app_api.DRAGONS_PATH, app_api.WINTER_PATH}
         self.assertEqual(len(paths), 5)
 
+    def test_a_postcard_is_kept_as_a_picture_and_nothing_else_is(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(app_api, 'PICTURES', Path(tmp)):
+            api = app_api.AppAPI.__new__(app_api.AppAPI)
+            path = Path(api.winter_photo('data:image/jpeg;base64,/9j/4A=='))
+            self.assertEqual(path.parent, Path(tmp))
+            self.assertEqual(path.read_bytes(), b'\xff\xd8\xff\xe0')
+            for bad in ('', None, 'data:text/html;base64,PGI+', 'data:image/png;base64,***', 'data:image/png;base64,'):
+                self.assertEqual(api.winter_photo(bad), '')
+            self.assertEqual(len(list(Path(tmp).iterdir())), 1)
+
     def test_it_cannot_go_online(self):
         self.assertIn("connect-src 'none'", (WINTER / 'index.html').read_text(encoding='utf-8'))
         for file in WINTER.rglob('*'):
@@ -42,6 +53,21 @@ class WinterlightRealms(unittest.TestCase):
         self.assertGreater(len(names), 8)
         for name in names:
             self.assertTrue(name.resolve().is_file(), name)
+
+    def test_the_web_copy_holds_the_whole_game_and_nothing_else(self):
+        spec = importlib.util.spec_from_file_location('make_winter_site', ROOT / 'design' / 'make_winter_site.py')
+        site = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(site)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = site.build(Path(tmp) / 'site')
+            names = {p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
+            page = (out / 'winter' / 'index.html').read_text(encoding='utf-8')
+        for script in (WINTER / 'js').rglob('*.js'):
+            self.assertIn(script.relative_to(UI).as_posix(), names)
+        self.assertIn('battle/vendor/jolt-physics.wasm-compat.js', names)
+        self.assertFalse([n for n in names if n.endswith(('.py', '.json', '.md', '.map')) or 'tmp' in n])
+        self.assertIn('og:image', page)
+        self.assertIn(site.SITE, (WINTER / 'js' / 'gift.js').read_text(encoding='utf-8'))
 
     def test_home_offers_it(self):
         home = (UI / 'app.html').read_text(encoding='utf-8')
