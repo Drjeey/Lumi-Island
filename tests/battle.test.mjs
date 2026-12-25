@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhysics, joltMemory } from '../ui/battle/js/physics.js';
 import { createMatch, emptyInput } from '../ui/battle/js/sim.js';
-import { createRival } from '../ui/battle/js/ai.js';
-import { ARENA, RULES, FIGHTERS } from '../ui/battle/js/data.js';
+import { createRival, routePress } from '../ui/battle/js/ai.js';
+import { ARENA, RULES, FIGHTERS, ROUTES } from '../ui/battle/js/data.js';
 
 async function arena(ids = ['ember', 'frost']) {
     const physics = await createPhysics();
@@ -82,7 +82,7 @@ test('every fighter lands every ranged, signature, special and ultimate move', a
             const move = FIGHTERS[id].moves[key];
             if (move.kind === 'bloom') continue;  // a shield: tested below
             const t = await arena([id, id === 'ember' ? 'frost' : 'ember']);
-            const close = move.kind === 'spin' || move.kind === 'zone' || move.kind === 'overdrive' || move.name === 'Supernova' || move.name === 'Solar Burst';
+            const close = move.kind === 'spin' || move.kind === 'zone' || move.kind === 'overdrive' || move.name === 'Supernova' || move.name === 'Solar Burst' || move.name === 'Dome of Light';
             t.put(t.p, -2, 0);
             t.put(t.q, close ? -0.5 : 2.5, 0);
             t.run(10);
@@ -250,4 +250,142 @@ test('a landed hit cancels into a special, and combos cannot go on for ever', as
     }
     assert.ok(longest < 14, `combo of ${longest}`);
     t.physics.destroy();
+});
+
+test('Eclipse leaves no ice behind; Frozen Horizon does', async () => {
+    for (const [id, iced] of [['shadow', false], ['frost', true]]) {
+        const t = await arena([id, 'ember']);
+        t.close();
+        t.p.ult = RULES.ult;
+        t.run(80, i => ({ ultimate: i < 2 }));
+        assert.equal(t.match.patches.some(p => p.r > 5), iced, id);
+        t.physics.destroy();
+    }
+});
+
+test('Dome of Light pushes the rival back and leaves a shield that soaks a hit and fades', async () => {
+    const t = await arena(['lumen', 'ember']);
+    t.close();
+    t.run(45, i => ({ special: i < 2 }));
+    assert.ok(t.seen('hit').length === 1 && Math.hypot(t.q.pos.x - t.p.pos.x, t.q.pos.z - t.p.pos.z) > 2.2, 'pushed away');
+    assert.ok(t.p.shield > 0);
+    t.run(200);
+    assert.equal(t.p.shield, 0);
+    t.physics.destroy();
+});
+
+test('Daybreak sweeps the rival more than once', async () => {
+    const t = await arena(['lumen', 'ember']);
+    t.close();
+    t.p.ult = RULES.ult;
+    t.run(160, i => ({ ultimate: i < 2 }));
+    assert.ok(t.seen('hit').length >= 2, `${t.seen('hit').length} hits`);
+    t.physics.destroy();
+});
+
+// Plays a power combo the way the rival does, against a partner who stands still
+async function playRoute(id, route, gap = 1.4) {
+    const t = await arena([id, 'ember']);
+    t.put(t.p, -gap / 2, 1); t.put(t.q, gap / 2, 1);
+    t.p.ult = RULES.ult;
+    let afterFinisher = null, finisherMove = '', overdrive = null, combo = 0;
+    for (let i = 0; i < 460; i++) {
+        let press = routePress(t.match, 0, route);
+        if (!press) { press = emptyInput(); if (!t.p.trail.length && !afterFinisher && i % 8 < 2) press.light = true; }
+        for (const e of t.match.step([press, emptyInput()])) {
+            if (e.type === 'finisher') { afterFinisher = e; finisherMove = t.p.moveKey; }
+            if (e.type === 'cast' && e.over) overdrive = t.q.hp;
+            if (e.type === 'hit' && e.by === 0) combo = Math.max(combo, e.combo);
+        }
+    }
+    const result = { finisher: afterFinisher, finisherMove, overdrive: overdrive === null ? null : overdrive - t.q.hp, combo, state: t.q.state };
+    t.physics.destroy();
+    return result;
+}
+
+test('every fighter has two power combos, and each one can be landed to the end', async () => {
+    for (const id of Object.keys(FIGHTERS)) {
+        assert.equal(ROUTES[id].length, 2, id);
+        for (const route of ROUTES[id]) {
+            const r = await playRoute(id, route);
+            assert.equal(r.finisher?.name, route.name, `${id}: ${route.name}`);
+            assert.ok(r.overdrive > 0, `${id}: ${route.name} overdrive hits (${r.overdrive})`);
+            assert.ok(r.combo <= 12, `${id}: ${route.name} ends (${r.combo} hits)`);
+            assert.notEqual(r.state, 'stun', 'the rival gets back up');
+        }
+    }
+});
+
+test('a guarded hit drops a power combo, and an ultimate on its own is not an overdrive', async () => {
+    const t = await arena();
+    t.close();
+    t.q.face = -Math.PI / 2;
+    t.run(20, {}, { block: true });
+    t.run(30, i => ({ light: i === 0 }), { block: true });
+    assert.equal(t.p.trail.length, 0);
+    t.run(90);
+    t.p.ult = RULES.ult;
+    t.run(4, i => ({ ultimate: i === 0 }));
+    assert.equal(t.seen('cast').find(e => e.key === 'ultimate').over, false);
+    t.physics.destroy();
+});
+
+test('element reactions: electricity pops a shield, the void bites the slowed, a heavy blow uproots', async () => {
+    const jab = async (id, set, key = 'light') => {
+        const t = await arena([id, 'ember']);
+        t.close();
+        set(t.q);
+        t.run(40, i => ({ [key]: i === 0 }));
+        t.physics.destroy();
+        return { q: t.q, seen: t.seen };
+    };
+    const zapped = await jab('volt', q => { q.shield = 20; q.shieldT = 600; });
+    assert.equal(zapped.seen('overload').length, 1);
+    assert.equal(zapped.q.shield, 0);
+    const bitten = await jab('shadow', q => { q.slow = 200; });
+    assert.equal(bitten.seen('nightfall').length, 1);
+    const torn = await jab('verdant', q => { q.state = 'frozen'; q.holdKind = 'root'; q.t = 200; }, 'heavy');
+    assert.equal(torn.seen('uproot').length, 1);
+});
+
+test('every battle skin changes the outline, leaves the eyes in view and tucks its big pieces away', async () => {
+    const { createRequire } = await import('node:module');
+    globalThis.window = { THREE: createRequire(import.meta.url)('../ui/room/js/vendor/three.min.js') };
+    const THREE = window.THREE;
+    const { buildLumi } = await import('../ui/battle/js/lumi-model.js');
+    const { battleLook, TIERS, LEGEND } = await import('../ui/battle/js/battle-skins.js');
+    const view = { state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: 0, vel: { x: 0, y: 0, z: 0 }, grounded: true, guard: 100, hurtFlash: 0, won: false };
+    const build = (def, look) => { const m = buildLumi(def, look); m.animate(view, 0.1, 1); m.root.updateMatrixWorld(true); return m; };
+    const shown = o => !o || o.visible && shown(o.parent);
+    // What the viewer sees first where each eye is
+    const atEyes = m => [0, 1].map(i => {
+        const eye = m.parts.eyes[i].pill.getWorldPosition(new THREE.Vector3());
+        const ray = new THREE.Raycaster(new THREE.Vector3(eye.x, eye.y, 8), new THREE.Vector3(0, 0, -1));
+        const hit = ray.intersectObject(m.root, true).find(h => shown(h.object));
+        let o = hit.object; while (o && o !== m.parts.eyes[i].pill) o = o.parent;
+        return !!o;
+    });
+    const size = m => new THREE.Box3().setFromObject(m.parts.tilt);
+    for (const def of Object.values(FIGHTERS)) {
+        assert.ok(LEGEND[def.element], `${def.id} has legendary effect colours`);
+        const own = size(build(def, null));
+        for (const [tier] of TIERS) {
+            const model = build(def, battleLook(def.element, tier)), box = size(model);
+            const grew = Math.max(box.max.x - own.max.x, box.max.y - own.max.y, own.min.x - box.min.x, own.min.z - box.min.z);
+            assert.ok(grew > 0.1, `${def.id} ${tier} only grew ${grew.toFixed(2)}`);
+            assert.deepEqual(atEyes(model), [true, true], `${def.id} ${tier} covers an eye`);
+            model.tuck(); model.root.updateMatrixWorld(true);
+            assert.ok(size(model).max.x <= box.max.x + 1e-6);
+        }
+    }
+});
+
+test('the signature performance runs moment, surge, pose and then stands at ease', async () => {
+    const { signature, SIGN } = await import('../ui/battle/js/stage.js');
+    const def = FIGHTERS.ember;
+    assert.equal(signature(def, 0.3).react.kind, def.react);
+    assert.ok(signature(def, SIGN.surge + 0.2).surge > 0);
+    assert.equal(signature(def, SIGN.pose + 0.2).pose, true);
+    assert.deepEqual(signature(def, SIGN.end + 1), {});
+    assert.ok(SIGN.end >= 2 && SIGN.end <= 3);
 });

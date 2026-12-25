@@ -1,10 +1,26 @@
 // The rival: looks at the match and presses the same buttons a player would. Difficulty changes its wits, not its health.
-import { ARENA, DIFFICULTY } from './data.js';
-import { emptyInput } from './sim.js';
+import { ARENA, DIFFICULTY, ROUTES, RULES } from './data.js';
+import { emptyInput, progress, STEP_BUTTON } from './sim.js';
+
+// The press that carries a power combo on from here, or null if now is not the moment
+export function routePress(match, me, route) {
+    const self = match.fighters[me], foe = match.fighters[1 - me];
+    const go = button => { const input = emptyInput(); if (!self.prev[button]) input[button] = true; return input; };
+    if (self.finished) return self.ult >= RULES.ult && match.tick <= self.overUntil ? go('ultimate') : null;
+    const done = progress(route.steps, self.trail), next = route.steps[done];
+    if (!done || !next || (foe.state !== 'stun' && foe.state !== 'frozen')) return null;
+    const grounded = self.body.grounded;
+    if (next === 'air' && self.moveKey === 'launcher' && self.state === 'attack') return self.landed ? go('jump') : null;
+    // The first air hit waits until the jump has risen to meet the rival
+    if (next === 'air' && self.state === 'free' && self.pos.y < Math.min(1.1, foe.pos.y)) return null;
+    if (next === 'air' || next === 'slam') return grounded ? null : go(STEP_BUTTON[next]);
+    return self.landed || self.state === 'free' ? go(STEP_BUTTON[next]) : null;
+}
 
 export function createRival(level, random = Math.random) {
     const d = DIFFICULTY[level] || DIFFICULTY.normal;
     let plan = emptyInput(), next = 0, seen = null, seenAt = 0, guardUntil = 0, strafe = 1;
+    let route = null, hits = 0;
 
     return function think(match, me) {
         const self = match.fighters[me], foe = match.fighters[1 - me], now = match.tick;
@@ -26,6 +42,17 @@ export function createRival(level, random = Math.random) {
             if (roll < d.dodge + d.block) guardUntil = now + 26;
         }
         if (now < guardUntil) { const hold = emptyInput(); hold.block = true; return hold; }
+
+        // A hard rival sometimes sets off on one of its power combos, and sees it through
+        if (d === DIFFICULTY.hard) {
+            if (self.trail.length < hits || !self.trail.length) route = null;
+            if (self.trail.length === 1 && hits !== 1) route = random() < 0.6 ? ROUTES[self.def.id][random() < 0.5 ? 0 : 1] : null;
+            hits = self.trail.length;
+            const press = route && routePress(match, me, route);
+            if (press) { next = now; return press; }
+            // Mid-combo, wait for the next step rather than mash over it
+            if (route && !self.finished && foe.state === 'stun' && (self.state === 'attack' || !self.body.grounded)) return emptyInput();
+        }
 
         // Follow a hit that landed: a combo ender, or jump after a launcher. Better rivals do it more often
         if (self.state === 'attack' && self.landed && self.t === self.move.windup + self.move.active) {

@@ -12,30 +12,35 @@ export function createDirector(camera, settings) {
         get cinematic() { return !!cine; },
         // True when a body would fill the close-up: it stands between the camera and the one being filmed
         blocks(pos) {
-            if (!cine || cine.fighter.pos === pos) return false;
+            if (!cine || cine.both || cine.fighter.pos === pos) return false;
             const a = camera.position, b = cine.fighter.pos, dx = b.x - a.x, dz = b.z - a.z;
             const t = Math.max(0, Math.min(1, ((pos.x - a.x) * dx + (pos.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
             return t < 0.95 && Math.hypot(a.x + dx * t - pos.x, a.z + dz * t - pos.z) < 1.8;
         },
         rotate(amount) { yaw += amount; orbit = 2.5; },
         kick(amount) { shake = Math.min(0.5, shake + amount * settings.shake); },
-        hero(fighter, seconds = 1.5) { if (settings.cinematics && !settings.reducedMotion) cine = { fighter, t: 0, seconds }; },
+        // shots: a shot list other than the fighter's own. both: the shot is of the pair, so neither is hidden
+        hero(fighter, seconds = 1.5, shots, both) { if (settings.cinematics && !settings.reducedMotion) cine = { fighter, t: 0, seconds, shots, both }; },
         skip() { cine = null; },
         update(dt, fighters, locked, physics, aspect, winner) {
             const [me, foe] = fighters, k = 1 - Math.pow(0.002, dt);
             shake *= Math.pow(0.003, dt);
             orbit -= dt;
             if (cine) {  // each fighter's own shot list: gather, close on the eyes, pull wide
-                const f = cine.fighter, u = Math.min(1, (cine.t += dt) / cine.seconds), shots = f.def.cine;
+                const f = cine.fighter, u = Math.min(1, (cine.t += dt) / cine.seconds), shots = cine.shots || f.def.cine;
                 let i = 0;
                 while (i < shots.length - 2 && u > shots[i + 1][0]) i++;
                 const [from, to] = [shots[i], shots[i + 1]];
                 let k2 = (u - from[0]) / (to[0] - from[0]);
                 k2 = k2 * k2 * (3 - 2 * k2);
                 const mix = n => from[n] + (to[n] - from[n]) * k2;
-                const a = f.face + mix(1), d = mix(2) * Math.max(1, 1.2 / aspect);
+                // A shot of the pair stands further back, so two bodies never fill the screen
+                const a = f.face + mix(1), d = mix(2) * (cine.both ? 1.35 : 1) * Math.max(1, 1.2 / aspect);
                 camera.position.set(f.pos.x + Math.sin(a) * d, Math.max(f.pos.y + 0.15, f.pos.y + 0.75 + mix(3)), f.pos.z + Math.cos(a) * d);
-                camera.lookAt(f.pos.x, f.pos.y + 1.05, f.pos.z);
+                // Never behind a platform or pillar: come in as far as whatever is in the way
+                const middle = target.set(f.pos.x, f.pos.y + 1, f.pos.z), wall = physics.cast(middle, camera.position);
+                if (wall !== null && wall > 0.2) camera.position.lerpVectors(middle, want.copy(camera.position), wall - 0.08);
+                camera.lookAt(f.pos.x, f.pos.y + (from.length > 4 ? mix(4) : 1.05), f.pos.z);  // a shot may look higher
                 if (u >= 1) cine = null;
                 return;
             }

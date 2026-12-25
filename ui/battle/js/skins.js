@@ -1,6 +1,7 @@
 // Looks: every island skin rebuilt in 3D, and your own Lumi with the colour, accessory and outfit from the Nook.
 // Names and colours match lumi/config.py. A look is only a look: moves belong to the fighter.
 import { WDR_ITEMS, WDR_BUILD, NW_SH, NW_SHOE } from './wardrobe-items.js';
+import { battleLook } from './battle-skins.js';
 
 const THREE = window.THREE;
 const PI = Math.PI;
@@ -75,8 +76,10 @@ function nook() {
     } catch (e) { return { color: 0xFFD9C4, accessory: 'none', worn: [] }; }
 }
 
-// null means "the fighter's own look"
-export function resolveLook(id) {
+// null means "the fighter's own look"; element picks the battle skin that goes with the fighter
+export function resolveLook(id, element) {
+    const battle = battleLook(element, id);
+    if (battle) return battle;
     if (id === 'mine') {
         const me = nook(), items = me.worn.map(w => WDR_ITEMS.find(i => i.id === w));
         const outfit = items.find(i => i.slot === 'body');

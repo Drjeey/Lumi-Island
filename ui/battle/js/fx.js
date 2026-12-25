@@ -1,5 +1,14 @@
 // Effects: one pool of glow particles, a few ground rings, two flash lights, and the shapes that live with the match
 // (shots, ice patches, trap rings, flame spiral). Effekseer can later replace what is behind these calls.
+import { createEmber } from './ember.js';
+import { createFrost } from './frost.js';
+import { createVolt } from './volt.js';
+import { createNova } from './nova.js';
+import { createVerdant } from './verdant.js';
+import { createShadow } from './shadow.js';
+import { createLumen } from './lumen.js';
+import { LEGEND } from './battle-skins.js';
+
 const THREE = window.THREE;
 const PI = Math.PI;
 
@@ -9,6 +18,7 @@ export const PALETTE = {
     volt: { core: 0xFFFFFF, main: 0xFFE93C, edge: 0x58B8FF, gravity: 1, shape: 'streak' },
     cosmic: { core: 0xFFF4C8, main: 0xB18CFF, edge: 0x4C5CF0, gravity: -4.5, shape: 'star' },
     nature: { core: 0xF2FFD8, main: 0x8CE060, edge: 0xFF9CC4, gravity: -1, shape: 'leaf' },
+    light: { core: 0xFFF8D8, main: 0xFFB81A, edge: 0xF08A00, gravity: -5, shape: 'star' },
     void: { core: 0xF0D8FF, main: 0xA048F0, edge: 0x2A0E50, gravity: -6, shape: 'dot', dark: true },
 };
 
@@ -29,7 +39,37 @@ function sprite(shape) {
     return new THREE.CanvasTexture(c);
 }
 
-export function createFx(scene, settings) {
+// Turns a material's finished colour round the colour wheel by the shared angle, textures and all
+function hued(material, angle) {
+    material.onBeforeCompile = shader => {
+        shader.uniforms.uHue = angle;
+        shader.fragmentShader = 'uniform float uHue;\n' + shader.fragmentShader.replace(/\}\s*$/, `
+            if (uHue != 0.0) { vec3 k = vec3(0.57735); float c = cos(uHue); gl_FragColor.rgb = gl_FragColor.rgb * c + cross(k, gl_FragColor.rgb) * sin(uHue) + k * dot(k, gl_FragColor.rgb) * (1.0 - c); }
+        }`);
+    };
+    material.customProgramCacheKey = () => 'hued';
+    material.needsUpdate = true;
+}
+
+export function createFx(scene, settings, camera, efx) {
+    // Each element keeps track of what it made and tints its own pictures, so a legendary skin can recolour it
+    const dressing = {};
+    function make(element, create) {
+        const d = dressing[element] = { angle: { value: 0 }, tint: null };
+        const before = scene.children.length;
+        const own = { ...efx, play: (name, x, y, z, size, options = {}) => efx.play(name, x, y, z, size, d.tint ? { ...options, tint: d.tint } : options) };
+        const made = create(scene, settings, camera, own);
+        // Hooked from the start (an angle of nought changes nothing), so picking a legendary skin never rebuilds a shader
+        for (const root of scene.children.slice(before)) root.traverse(o => { for (const m of [].concat(o.material || [])) hued(m, d.angle); });
+        return made;
+    }
+    const ember = make('fire', createEmber);  // fire is painted, not made of glow dots
+    const frost = make('ice', createFrost);
+    const volt = make('volt', createVolt);
+    const nova = make('cosmic', createNova);
+    const verdant = make('nature', createVerdant);
+    const shadow = make('void', createShadow);
+    const lumen = make('light', createLumen);
     const soft = sprite('dot'), shapes = { dot: soft, shard: sprite('shard'), streak: sprite('streak'), star: sprite('star'), leaf: sprite('leaf'), ring: sprite('ring'), burst: sprite('burst') };
     const particles = [];
     for (let i = 0; i < 420; i++) {
@@ -126,7 +166,7 @@ export function createFx(scene, settings) {
         for (const item of list) { if (!map.has(item)) { const m = make(item); scene.add(m); map.set(item, m); } place(map.get(item), item); }
     }
     function follow(match, time, dt) {
-        sync(shotMeshes, match.shots, s => {
+        sync(shotMeshes, match.shots.filter(s => !['fire', 'ice', 'volt', 'cosmic', 'nature', 'void', 'light'].includes(s.element)), s => {
             const c = PALETTE[s.element], m = new THREE.Mesh(s.element === 'ice' || s.element === 'volt' || s.element === 'cosmic' ? shardGeo : orbGeo, new THREE.MeshBasicMaterial({ color: c.dark ? c.edge : c.core }));
             const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: c.main, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
             halo.scale.setScalar(4.5); m.add(halo); m.scale.setScalar(s.move.radius * 0.75);
@@ -145,7 +185,7 @@ export function createFx(scene, settings) {
             m.rotation.x = -PI / 2; m.position.set(p.x, p.y + 0.02 + Math.random() * 0.004, p.z); m.scale.setScalar(p.r); m.receiveShadow = true;
             return m;
         }, (m, p) => { m.material.opacity = Math.min(p.r > 5 ? 0.38 : 0.62, p.t / 90); });
-        sync(trapMeshes, match.traps, t => {
+        sync(trapMeshes, match.traps.filter(t => t.element !== 'cosmic' && t.element !== 'nature' && t.element !== 'void'), t => {
             const c = PALETTE[t.element];
             const m = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: c.dark ? c.edge : c.main, transparent: true, opacity: 0.25, depthWrite: false }));
             const edge = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
@@ -155,11 +195,9 @@ export function createFx(scene, settings) {
             m.material.opacity = 0.18 + 0.3 * (1 - t.t / t.delay);
             m.rotation.z += dt * (t.element === 'void' ? 7 : 1);
             const c = PALETTE[t.element];
-            // Stars are seen falling before they land
-            if (t.element === 'cosmic') spark({ x: t.x + t.t * 0.07, y: t.y + t.t * 0.26, z: t.z }, { color: c.core, shape: 'star', life: 0.2, size: 0.9 });
-            else if (Math.random() < 0.3) spark(around(t, t.r * Math.random(), 0.1), { color: c.main, shape: c.shape, vy: 1.4, life: 0.5, size: 0.28 });
+            if (Math.random() < 0.3) spark(around(t, t.r * Math.random(), 0.1), { color: c.main, shape: c.shape, vy: 1.4, life: 0.5, size: 0.28 });
         });
-        sync(zoneMeshes, match.zones, z => {
+        sync(zoneMeshes, match.zones.filter(z => z.element !== 'nature'), z => {
             const m = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: 0x5FC850, transparent: true, opacity: 0.25, depthWrite: false }));
             m.rotation.x = -PI / 2; m.position.set(z.x, z.y + 0.04, z.z); m.scale.setScalar(z.r);
             // A ring of little trees grows with the grove
@@ -177,9 +215,8 @@ export function createFx(scene, settings) {
 
         // Charging, gathering and spinning happen around the fighter while the move lasts
         for (const f of match.fighters) {
-            if (f.state !== 'attack' || !f.move) continue;
+            if (f.state !== 'attack' || !f.move || ['fire', 'ice', 'volt', 'cosmic', 'nature', 'void', 'light'].includes(f.def.element)) continue;
             const c = PALETTE[f.def.element], at = f.pos, move = f.move;
-            if (f.def.element === 'volt' && Math.random() < 0.25) arc(around(at, 0.9, Math.random() * 1.8), around(at, 0.9, Math.random() * 1.8), c.main, 0.07, 0.3);
             if (f.moveKey === 'ultimate') {
                 if (f.t < move.windup) for (let i = 0; i < many(3); i++) {
                     const a = Math.random() * PI * 2, r = 2 + Math.random() * 1.5, y = Math.random() * 2;
@@ -198,17 +235,27 @@ export function createFx(scene, settings) {
             }
         }
         for (const f of match.fighters) {
-            if (f.boost > 0) {
-                if (Math.random() < 0.3) arc(around(f.pos, 0.8, Math.random() * 1.7), around(f.pos, 0.8, Math.random() * 1.7), 0xFFE93C, 0.07, 0.3);
-                if (Math.hypot(f.vel.x, f.vel.z) > 3) spark({ x: f.pos.x, y: f.pos.y + 0.8, z: f.pos.z }, { color: 0xFFE93C, life: 0.3, size: 1.2 });
-            }
-            if (f.healing > 0 && Math.random() < 0.25) spark(around(f.pos, 0.8, 0.3), { color: 0xB8FF9A, shape: 'leaf', vy: 1.6, life: 0.7, size: 0.26 });
         }
     }
 
     // A few embers drifting up from the lava
     let emberWait = 0;
-    function update(dt, match, time) {
+    function update(dt, match, time, held) {
+        for (let i = echoes.length - 1; i >= 0; i--) {
+            const echo = echoes[i], owner = match.fighters[echo.who];
+            if (!owner) { echoes.splice(i, 1); continue; }
+            if ((echo.t -= held ? dt * 0.35 : dt) > 0) continue;
+            burstOn(echo.who, 1 - echo.who, owner.def.element, echo.range, match);
+            echoes.splice(i, 1);
+        }
+        ember.update(dt, match, time, held);
+        frost.update(dt, match, time, held);
+        volt.update(dt, match);
+        nova.update(dt, match, time);
+        verdant.update(dt, match, time);
+        shadow.update(dt, match, time);
+        lumen.update(dt, match, time);
+        efx.update(dt);
         if ((emberWait -= dt) < 0) {
             emberWait = 0.07 / Math.max(0.2, settings.particles);
             const a = Math.random() * PI * 2, r = 4 + Math.random() * 18;
@@ -252,8 +299,98 @@ export function createFx(scene, settings) {
     }
 
     // What each match event looks like
+    // A power combo ends with its fighter's own shapes bursting where the rival stands
+    const MODULES = { fire: ember, ice: frost, volt, cosmic: nova, nature: verdant, void: shadow, light: lumen };
+    const echoes = [];
+    function burstOn(who, target, element, range, match) {
+        MODULES[element].on({ type: 'slam', who, element, at: { ...match.fighters[target].pos }, range }, match);
+    }
+
     function on(e, match) {
+        if (e.type === 'finisher') {
+            const at = { ...match.fighters[e.target].pos }, c = PALETTE[e.element];
+            burstOn(e.who, e.target, e.element, 2, match);  // small: the landed blow has its own burst already
+            ring(at, c.main, 0.3, 3.4, 0.7);  // no extra flash: the burst and the landed hit already light it
+            return;
+        }
+        if (e.type === 'uproot') return burst(e.at, 'nature', 30, 7, 0.6);
+        if (e.type === 'nightfall') return burst(e.at, 'void', 18, 5, 0.5);
+        if (e.type === 'overload') { burst(e.at, 'volt', 26, 9, 0.5); for (let i = 0; i < 6; i++) arc(e.at, around(e.at, 1.8, Math.random() * 1.6), 0xFFE93C, 0.2, 0.7); return; }
+        // Overdrive: the ultimate strikes again, twice, where the rival is
+        if (e.type === 'release' && e.key === 'ultimate' && match.fighters[e.who].over) {
+            echoes.push({ t: 0.3, who: e.who, range: 3.2 }, { t: 0.62, who: e.who, range: 4 });
+        }
         const fighter = e.who !== undefined ? match.fighters[e.who] : null;
+        const element = e.element || (fighter && fighter.def.element);
+        if (element === 'fire' && ['hit', 'release', 'slam', 'burst', 'cast'].includes(e.type)) {
+            ember.on(e, match);
+            if (e.type === 'hit') flash(e.at, 0xFF8A2A, e.big ? 3 : 1.4);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, 0xFF8A2A, 4); }
+            if (e.type === 'release' && (e.kind === 'burst' || e.kind === 'spin')) flash(e.at, 0xFFA83C, e.kind === 'burst' ? 2.2 : 1.6);
+            if (e.type === 'release' && e.kind === 'dash') dust(e.at, 12);
+            if (e.type !== 'cast') return;  // the warning ring under an area attack is the same for everyone
+        }
+        if (element === 'ice' && ['hit', 'release', 'slam', 'burst', 'cast', 'strike'].includes(e.type)) {
+            frost.on(e, match);
+            const cold = PALETTE.ice.main;
+            if (e.type === 'hit') flash(e.at, cold, e.big ? 3 : 1.4);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, cold, 4); ring(e.at, cold, 0.3, e.range, 0.45); }
+            if (e.type === 'strike') flash(e.at, cold, 3);
+            // The ring runs out with the glacier, so its edge is where the wave can still catch you
+            if (e.type === 'release' && e.kind === 'wave') { ring(e.at, PALETTE.ice.core, 0.5, e.range, 0.6); flash(e.at, cold, 5); }
+            if (e.type === 'release' && e.kind === 'dash') { dust(e.at, 12); flash(e.at, cold, 1.6); }
+            if (e.type !== 'cast') return;
+        }
+        if (['zap', 'conduct'].includes(e.type) || (element === 'volt' && ['hit', 'release', 'slam', 'burst', 'cast', 'blink'].includes(e.type))) {
+            volt.on(e, match);
+            const spark = PALETTE.volt.main;
+            // Weak light: a strong one washes the floor out and the forks with it
+            if (e.type === 'hit') flash(e.at, spark, e.big ? 1.2 : 0.5);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, spark, 1.6); }
+            if (e.type === 'zap') flash(e.to, spark, 1);
+            if (e.type === 'blink') flash(e.to, spark, 0.8);
+            if (e.type === 'release' && e.kind === 'overdrive') { dust(e.at, 22); flash(e.at, spark, 2.2); }
+            if (e.type !== 'cast') return;
+        }
+        if (element === 'cosmic' && ['hit', 'release', 'slam', 'burst', 'cast', 'strike'].includes(e.type)) {
+            nova.on(e, match);
+            const glow = PALETTE.cosmic.main;
+            if (e.type === 'hit') flash(e.at, glow, e.big ? 2 : 0.8);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, glow, 3); }
+            if (e.type === 'strike') flash(e.at, glow, 2);
+            if (e.type === 'release' && e.kind === 'burst') { dust(e.at, 16); flash(e.at, glow, e.range < 6 ? 1.5 : 1.8); }
+            if (e.type !== 'cast') return;
+        }
+        if ((e.type === 'absorb' && fighter.def.element !== 'light') || (element === 'nature' && ['hit', 'release', 'slam', 'burst', 'cast', 'strike'].includes(e.type))) {
+            verdant.on(e, match);
+            const green = PALETTE.nature.main;
+            // Soft light: these moves are about shape, not glare
+            if (e.type === 'hit') flash(e.at, green, e.big ? 1.6 : 0.6);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, green, 2); }
+            if (e.type === 'strike') flash(e.at, green, 1.5);
+            if (e.type === 'release' && (e.kind === 'zone' || e.kind === 'bloom')) flash(e.at, green, 1.8);
+            if (e.type !== 'cast') return;
+        }
+        if (element === 'void' && ['hit', 'release', 'slam', 'burst', 'cast', 'strike', 'blink'].includes(e.type)) {
+            shadow.on(e, match);
+            const purple = PALETTE.void.main;
+            // Very little light: ink is dark
+            if (e.type === 'hit') flash(e.at, purple, e.big ? 1.2 : 0.4);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, purple, 1.5); }
+            if (e.type === 'strike') flash(e.at, purple, 1.5);
+            // The ring runs out with the wave, so its edge is where it can still catch you
+            if (e.type === 'release' && e.kind === 'wave') ring(e.at, purple, 0.5, e.range, 0.5);
+            if (e.type !== 'cast') return;
+        }
+        if (e.type === 'absorb' && fighter.def.element === 'light' || element === 'light' && ['hit', 'release', 'slam', 'burst', 'cast'].includes(e.type)) {
+            lumen.on(e, match);
+            const warm = PALETTE.light.main;
+            // Gentle light: a strong one would white out the gold
+            if (e.type === 'hit') flash(e.at, warm, e.big ? 1.3 : 0.5);
+            if (e.type === 'slam') { dust(e.at, 12); flash(e.at, warm, 1.6); }
+            if (e.type === 'release' && (e.kind === 'burst' || e.kind === 'spin')) flash(e.at, warm, 1.5);
+            if (e.type !== 'cast') return;
+        }
         if (e.type === 'hit') {
             const main = PALETTE[e.element].main, strength = e.finisher ? 1.8 : e.big ? 1.45 : 0.8 + Math.min(0.5, e.combo * 0.08);
             burst(e.at, e.element, e.big ? 26 : 10, e.big ? 8 : 5);
@@ -301,7 +438,6 @@ export function createFx(scene, settings) {
             const c = PALETTE[e.element];
             for (let i = 0; i < many(30); i++) { const a = i / 30 * PI * 2; spark({ x: e.at.x + Math.cos(a) * e.r * 0.8, y: e.at.y + 0.1, z: e.at.z + Math.sin(a) * e.r * 0.8 }, { color: i % 2 ? c.main : c.core, shape: c.shape, vy: 4 + Math.random() * 3, gravity: 9, life: 0.6, size: 1 }); }
             ring(e.at, c.core, e.r, e.r * 1.3, 0.4); flash(e.at, c.main, 3);
-            if (e.element === 'cosmic') burst({ x: e.at.x, y: e.at.y + 0.4, z: e.at.z }, 'cosmic', 24, 8, 0.7);
         }
         if (e.type === 'zap') { const a = { x: e.from.x, y: e.from.y + 1, z: e.from.z }, b = { x: e.to.x, y: e.to.y + 0.9, z: e.to.z }; arc(a, b, 0xFFE93C, 0.2, 0.8); arc({ x: b.x, y: b.y + 6, z: b.z }, b, 0x58B8FF, 0.16, 0.9); flash(b, 0xFFE93C, 2.5); }
         if (e.type === 'blink') {
@@ -309,7 +445,6 @@ export function createFx(scene, settings) {
             if (e.element === 'volt') { arc(a, b, c.main, 0.3, 0.9); arc(a, b, c.edge, 0.22, 1.3); }
             burst(a, e.element, 16, 3, 0.6); burst(b, e.element, 16, 3, 0.6); flash(b, c.main, 2);
         }
-        if (e.type === 'absorb') { ring({ x: e.at.x, y: e.at.y - 0.4, z: e.at.z }, 0xB8FF9A, 0.6, 1.8, 0.3); burst(e.at, 'nature', 10, 4, 0.3); }
         if (e.type === 'conduct') { for (let i = 0; i < 5; i++) arc(e.at, around(e.at, 2, -0.9), 0xFFE93C, 0.22, 0.6); }
         if (e.type === 'cast' && (e.key === 'ultimate' || e.key === 'special')) {
             const f = match.fighters[e.who], reach = e.key === 'ultimate' ? Math.min(f.def.moves.ultimate.range, 8) : f.move && f.move.kind === 'spin' ? f.move.range : 0;
@@ -320,9 +455,45 @@ export function createFx(scene, settings) {
 
     // Nothing left over from a demo or a match behind the selection screen
     function clear() {
+        echoes.length = 0;
+        for (const p of particles) { p.life = 0; p.s.visible = false; }
+        for (const r of rings) { scene.remove(r.m); r.m.material.dispose(); }
+        rings.length = 0;
+        ember.clear();
+        frost.clear();
+        volt.clear();
+        nova.clear();
+        verdant.clear();
+        shadow.clear();
+        lumen.clear();
+        efx.clear();
         for (const s of slashes) { scene.remove(s.turn); s.m.material.dispose(); }
         slashes.length = 0;
         for (const map of [shotMeshes, patchMeshes, trapMeshes, zoneMeshes]) { for (const m of map.values()) scene.remove(m); map.clear(); }
+    }
+
+    // element in a legendary skin, or null: its shapes, sparks and pictures change colour, the others' do not
+    const usual = Object.fromEntries(Object.entries(PALETTE).map(([id, c]) => [id, { ...c }]));
+    function dress(element) {
+        for (const [id, d] of Object.entries(dressing)) {
+            const legend = id === element ? LEGEND[id] : null;
+            d.angle.value = legend ? legend.hue * PI / 180 : 0;
+            d.tint = legend ? legend.tint : null;
+            const hsl = {}, colour = new THREE.Color();
+            for (const key of ['core', 'main', 'edge']) {
+                if (!legend) { PALETTE[id][key] = usual[id][key]; continue; }
+                colour.setHex(usual[id][key]).getHSL(hsl);
+                PALETTE[id][key] = colour.setHSL((hsl.h + legend.hue / 360 + 1) % 1, hsl.s, hsl.l).getHex();
+            }
+        }
+    }
+
+    // A fighter shows its power on the selection screen: its own shapes burst around it
+    function surge(def, at) {
+        const c = PALETTE[def.element];
+        MODULES[def.element].on({ type: 'slam', who: 0, element: def.element, at: { ...at }, range: 2.4 }, { fighters: [{ def, pos: at, face: 0 }] });
+        ring(at, c.main, 0.4, 2.8, 0.7);
+        burst({ x: at.x, y: at.y + 1, z: at.z }, def.element, 36, 6, 0.4);
     }
 
     // Small flourishes for the selection screen
@@ -332,8 +503,9 @@ export function createFx(scene, settings) {
         if (kind === 'spark' && (t < 0.3 || t > 0.5) && Math.random() < 0.5) arc(around(at, 1.1, Math.random() * 1.8), around(at, 1.1, Math.random() * 1.8), 0xFFE93C, 0.08, 0.35);
         if (kind === 'float' && Math.random() < 0.7) spark(around(at, 1.4 + Math.random() * 0.6, Math.random() * 2.4), { color: 0xFFF4C8, shape: 'star', vy: 0.3, life: 0.6, size: 0.3 });
         if (kind === 'bloom' && t > 0.45 && Math.random() < 0.8) spark(around({ x: at.x, y: 0.05, z: at.z }, 0.9 + Math.random() * 0.7), { color: [0xFF9CC4, 0xFFF3A0, 0x8CE060][Math.floor(Math.random() * 3)], shape: Math.random() < 0.5 ? 'star' : 'leaf', vy: 0.25, life: 1, size: 0.34, solid: true });
+        if (kind === 'shine' && t > 0.3 && Math.random() < 0.6) spark(around(at, 0.8 + Math.random() * 1.4, Math.random() * 2.2), { color: Math.random() < 0.5 ? 0xFFC21A : 0xFFF2B0, shape: 'star', vy: 0.7, life: 0.6, size: 0.36, solid: true });
         if (kind === 'shadow' && t < 0.7) spark(around({ x: at.x, y: 0.05, z: at.z }, Math.random() * 1.3), { color: t < 0.55 ? 0x2A0E50 : 0xA048F0, solid: true, vy: 0.9, life: 0.6, size: 0.6 });
     }
 
-    return { update, on, flourish, clear };
+    return { update, on, flourish, surge, dress, spark, clear, warm: renderer => { frost.warm(); volt.warm(); nova.warm(); verdant.warm(); shadow.warm(); lumen.warm(); ember.warm(renderer); } };
 }

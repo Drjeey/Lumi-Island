@@ -58,6 +58,7 @@ export function createAudio(settings) {
         volt: (v = 1) => { tone(90, 1400, 0.08, 'sawtooth', 0.07 * v); for (let i = 0; i < 5; i++) hiss(0.022, 6500, 3000, 0.16 * v, i * 0.025 + Math.random() * 0.012); tone(1700, 200, 0.07, 'square', 0.03 * v, 0.05); },
         cosmic: (v = 1) => { tone(660, 1320, 0.3, 'sine', 0.06 * v); tone(990, 1980, 0.3, 'sine', 0.04 * v, 0.06); tone(120, 55, 0.32, 'sine', 0.14 * v); },
         nature: (v = 1) => { tone(520, 300, 0.09, 'triangle', 0.11 * v); tone(780, 500, 0.09, 'triangle', 0.08 * v, 0.06); hiss(0.14, 2600, 1200, 0.07 * v, 0.02); },
+        light: (v = 1) => { [1320, 1760, 2640].forEach((n, i) => tone(n, n * 1.01, 0.28 - i * 0.05, 'sine', 0.05 * v, i * 0.035)); hiss(0.12, 6000, 9000, 0.05 * v, 0, 'highpass'); },
         void: (v = 1) => { tone(80, 420, 0.28, 'sine', 0.13 * v); tone(83, 431, 0.28, 'sine', 0.09 * v); hiss(0.25, 200, 900, 0.09 * v, 0, 'bandpass', 0.18); },
     };
     const element = (e, v) => (voices[e] || voices.fire)(v);
@@ -72,17 +73,38 @@ export function createAudio(settings) {
     function on(e, match) {
         if (!ready()) return;
         const f = e.who !== undefined ? match.fighters[e.who] : null;
+        const ember = f && f.def.element === 'fire';
+        // Fire crackle: short sharp snaps scattered over a moment
+        const crackle = (count, over, volume) => { for (let i = 0; i < count; i++) hiss(0.016, 3400 * vary(), 1800, volume, Math.random() * over, 'highpass'); };
         const sounds = {
+            // The selection screen's performance, in three parts
+            signature: () => {
+                if (e.part === 'moment') tone(660 * vary(), 990, 0.12, 'sine', 0.06);
+                if (e.part === 'surge') { tone(120, 700, 0.3, 'sawtooth', 0.05); hiss(0.35, 300, 3600, 0.1, 0, 'bandpass', 0.8); }
+                if (e.part === 'burst') { element(e.element); boom(0.9); }
+                if (e.part === 'pose') [392, 494, 587, 784].forEach((n, i) => tone(n, n, 0.5, 'triangle', 0.05, i * 0.05));
+            },
             jump: () => { tone(300, 620, 0.12, 'sine', 0.07); whoosh(500, 1500, 0.12, 0.07); },
             dodge: () => whoosh(500, 2600, 0.2, 0.17),
             land: () => { tone(160, 60, 0.12, 'sine', e.hard ? 0.24 : 0.1); hiss(0.1, 600, 150, e.hard ? 0.18 : 0.07, 0, 'lowpass'); },
             cast: () => {
-                if (e.key === 'ultimate') { tone(110, 880, 0.8, 'sawtooth', 0.07); tone(165, 1320, 0.8, 'triangle', 0.06); hiss(0.8, 200, 5000, 0.14, 0, 'bandpass', 0.7); }
+                if (e.over) { [262, 330, 392, 523].forEach((n, i) => tone(n, n * 2, 1.2, 'sawtooth', 0.035, i * 0.1)); boom(2); }
+                if (e.key === 'ultimate' && ember) {  // the sun is raised, swells, then is squeezed to a point
+                    tone(70, 210, 1.5, 'sawtooth', 0.06); tone(140, 420, 1.5, 'sine', 0.09); hiss(1.5, 200, 1400, 0.16, 0, 'lowpass', 1.2); crackle(26, 1.5, 0.05);
+                    tone(600, 3200, 0.45, 'sine', 0.07, 1.65);
+                }
+                else if (e.key === 'ultimate') { tone(110, 880, 0.8, 'sawtooth', 0.07); tone(165, 1320, 0.8, 'triangle', 0.06); hiss(0.8, 200, 5000, 0.14, 0, 'bandpass', 0.7); }
                 else if (e.key === 'heavy') tone(120, 240, 0.22, 'triangle', 0.05);
                 else if (e.kind !== 'melee') tone(420, 840, 0.14, 'sine', 0.05);
             },
             release: () => {
-                if (e.kind === 'melee') swing(e.key);
+                if (ember && e.kind === 'melee') { swing(e.key); crackle(4, 0.12, 0.07); hiss(0.18, 1100, 300, 0.09, 0.02); }
+                else if (ember && e.kind === 'burst') {  // the blade lands: steel, thunder, then the floor sizzles
+                    boom(2); tone(2200, 500, 0.5, 'triangle', 0.09); tone(3300, 900, 0.4, 'sine', 0.05); hiss(1.3, 3200, 120, 0.32); crackle(40, 1.2, 0.08);
+                }
+                else if (f && f.def.element === 'light' && e.kind === 'melee') { swing(e.key); tone(2600 * vary(), 1900, 0.16, 'triangle', 0.035); }  // the blade rings
+                else if (f && f.def.element === 'light' && e.kind === 'spin') { [523, 659, 784, 1047].forEach((n, i) => tone(n, n, 1.1, 'sine', 0.07, i * 0.09)); boom(1.2); hiss(1.2, 900, 6000, 0.12, 0, 'bandpass', 0.8); }
+                else if (e.kind === 'melee') swing(e.key);
                 else if (e.kind === 'burst' || e.kind === 'wave' || e.kind === 'overdrive' || e.kind === 'zone') { element(e.element); boom(1.5); hiss(0.9, 2500, 80, 0.3); }
                 else if (e.kind === 'grab') whoosh(400, 900, 0.1, 0.1);
                 else { element(e.element); whoosh(800, 2400, 0.16, 0.12); }
@@ -107,6 +129,10 @@ export function createAudio(settings) {
             zap: () => voices.volt(1),
             blink: () => { element(e.element); whoosh(3000, 500, 0.16, 0.18); },
             absorb: () => tone(880, 700, 0.14, 'triangle', 0.09),
+            finisher: () => { boom(1.7); element(e.element, 1); [392, 523, 659, 988].forEach((n, i) => tone(n, n, 0.6, 'triangle', 0.08, i * 0.07)); hiss(0.7, 5000, 600, 0.12, 0, 'bandpass', 0.8); },
+            uproot: () => { hiss(0.35, 1400, 120, 0.3, 0, 'lowpass'); tone(180, 60, 0.25, 'sawtooth', 0.09); },
+            overload: () => { voices.volt(1); tone(1900, 200, 0.35, 'square', 0.05); },
+            nightfall: () => tone(150, 55, 0.4, 'sine', 0.16),
             shatter: () => { for (let i = 0; i < 6; i++) tone(1800 + Math.random() * 2600, 900, 0.12, 'triangle', 0.05, i * 0.022); },
             conduct: () => voices.volt(1),
             recover: () => tone(500, 900, 0.14, 'sine', 0.07),

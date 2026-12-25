@@ -3101,3 +3101,121 @@ Committed 24 Dec 2026, not released.
 - Frame rate could not be judged: the same build read anywhere from 11 to 60 fps in a real window today, and the released room 14 to 44. The new room does issue more draw calls (about 325 a frame against 80 to 190), so merging the small meshes is the thing to try if it feels slow.
 - Nothing has been played by hand and no sound has been listened to.
 - The real app's save-to-file step was not exercised end to end; only the room page and the app's Python tests.
+
+## Battle Realm VFX, stage 1: Ember and impact frames (2026-12-24)
+
+Waiting for the user to approve the look before it is repeated for other fighters. Not committed, not deployed.
+
+**Built**
+- `ui/battle/js/paint.js`: Ember's shapes (curling tongues, molten splashes, crescent cuts, small sun, blade of fire) painted once into frame sheets.
+- `ui/battle/js/ember.js`: every Ember move drawn with those shapes from a fixed pool. Area shapes end at the real hit radius.
+- Solar Burst: small sun overhead, cracked rock lifting and orbiting, sun shrinking to a white point, blade of fire crashing down, molten splash to the edge of the hit area.
+- `impact.js` + `impact-rules.js`: impact frames traced from the fighters' real poses; the match waits while one shows.
+- Setting "Impact frames": Full, Soft (one gentler drawing), Off. Reduce motion switches it to Soft. The flash setting lowers contrast. At most three drawings in any second.
+- New synthesised sounds for Ember and for impact frames.
+- Old fighter models are now freed between matches (geometry count used to climb every match; this predates this work).
+
+**Tested**
+- `node --test tests/battle.test.mjs`: 15 pass, including the two new rule tests.
+- Every move captured frame by frame in a real window with no script errors. Stills in `design/impact-frames/`.
+- Speed, Medium, Intel Iris Xe, alternating old and new code: idle 60 fps in both; Solar Burst runs 50 to 60 fps in both (this PC dips in the old version too, so 60 is not guaranteed).
+
+**Not checked / known gaps**
+- The first Solar Burst of a session sometimes has a 100 to 150 ms hitch (old code: 50 to 167 ms). Not traced to a cause.
+- Sounds not listened to. Low quality and phone not looked at. Not played by hand at normal speed by a person.
+- Stills were made with a throwaway test rig outside the repo.
+- The top of the pasted brief (the definition of impact frames and effect style) was missing; the look follows the three reference images.
+
+**Later on 24 Dec:** the user found the impact frames overwhelming, so they are removed (code, setting, sound, two tests; 13 battle tests pass). The stills in `design/impact-frames/` are old. The painted flame sheets (`ember.js`, `paint.js`) are to be replaced with Effekseer effects, waiting on approval to download the official 1.80.8 release files.
+
+### Effekseer trial: Solar Burst (24 Dec)
+
+- Official 1.80.8 web player (MIT) in `ui/battle/vendor/`, two CC0 sample effects in `ui/battle/effects/` (credits there), loaded by the new `js/efx.js`.
+- Solar Burst now uses them: a fireball kindles over Ember, rock lifts and orbits, then a flame burst reaches the hit range (6.5 m). The painted sword of flame and splashes are gone from this move only. All other Ember moves still use the painted art.
+- The battle page policy changed from `connect-src 'none'` to `'self'` so it can read its own effect files.
+- `design/make_phone_site.py` now copies `.wasm`, `.efk`, `.png`, `.txt`. The phone site has not been rebuilt or redeployed.
+- Checked: frame capture in a real window with no script errors; effects load through the app server with the page policy on; 13 battle tests pass. Not checked: frame rate, Low quality, phone, hand play.
+
+### All Ember moves on Effekseer (24 Dec)
+
+- Four CC0 sample effects (sun, burst, flame, hit). Swings are flame tongues laid along the arc of the hand; hits use the toon burst; the orb is a glowing 3D ball with a flame trail; slam and the ultimate use the flame burst and a ring of tongues.
+- `paint.js` (painted sheets) is deleted and `ember.js` rewritten. The sun's point light is gone, to save frame time.
+- Speed: nothing is drawn by Effekseer while nothing plays. It does not save and restore graphics state (three.js is reset instead).
+- Measured on the Iris Xe at Medium, after a pause on the menu; readings varied a lot with other apps open. The one clean back-to-back pair: idle 54 fps (last commit 56), Solar Burst 46-51 fps (last commit 51-54).
+- Checked: each move captured in a real window, no script errors; all four effects load through the app server with the page policy on; 13 battle tests pass. Not checked: Low quality, phone, hand play, sounds by ear.
+
+### Frost moves (24 Dec)
+
+- New `ui/battle/js/frost.js`: solid six-sided crystals and flying shards in the arena's own flat-shaded style, plus three CC0 Effekseer effects (water splash, spray, falling snow crystals). Frost no longer uses the glow dots.
+- Swings raise crystals along the hand's arc, the launcher builds a rising stair, the slam throws two rings, Frost Slide lays crystals either side, Ice Shard is a faceted cluster, Crystal Prison shows low points as its warning and then closes, Frozen Horizon sends a ring of crystals out to 14 units (kept off the lava) and raises spires on the far side.
+- Readable: the floor warning ring stays; tall spires leave the viewer's side open and drop low if they would cover a fighter.
+- Checked: moves captured in a real window, no script errors; the new files load through the app server with the page policy on; 13 battle tests pass.
+- Speed (Iris Xe, Medium, three back-to-back pairs against the last commit): idle 60 both; during Frozen Horizon both ranged about 47-60 fps. Worst single frame was 133 ms twice in one Frost run, against 100 ms at most for the last commit.
+- Not checked: Low quality, phone, hand play, sounds (Frost's are unchanged), a 20-match soak.
+
+### Volt moves (24 Dec)
+
+- New `ui/battle/js/volt.js`: solid three-sided forks with hard corners (amber, white heart, some blue), faceted after-images, and Effekseer "MagicThunder" (CC0) for bolts from the sky. Volt no longer uses the glow dots.
+- Swings are one zigzag along the hand's arc, the launcher sends forks upward, the slam runs forks over the floor to the edge of its range, Lightning Step leaves a fork and after-images, Static Bolt is a zigzag, Thunder Chain strikes from Volt and the sky, Electric Overdrive is a thunder pillar followed by a crackling mantle (with after-images while running) for as long as the boost lasts.
+- The hit light is weaker for Volt, so the floor does not wash out under the forks.
+- Checked: moves captured in a real window, no script errors; the new files load through the app server with the page policy on; 13 battle tests pass.
+- Speed (Iris Xe, Medium, three back-to-back pairs against the last commit): idle 58-60 both; during Electric Overdrive both ranged about 49-60 fps, no clear difference.
+- Not checked: Low quality, phone, hand play, sounds (Volt's are unchanged), a 20-match soak.
+
+### Nova moves (24 Dec)
+
+- New `ui/battle/js/nova.js`: solid four-point stars, thin lensing rings, faceted rocks and comets, and Effekseer "SonicBoom" (CC0) for detonations. Nova no longer uses the glow dots.
+- Swings light stars along the hand's arc, the launcher spirals them upward, hits flare and ring, the slam sends rings to the edge of its range, Comet is a ringed rock, Gravity Pulse pulls rings and stars inward with a white ring at its reach, Starfall shows ringed targets and meteors falling, Supernova drags stars and rocks into a collapsing star and then detonates.
+- Checked: moves captured in a real window, no script errors; the new files load through the app server with the page policy on; 13 battle tests pass.
+- Speed (Iris Xe, Medium, three back-to-back pairs against the last commit): during Supernova, average 55.6 fps against 57.1; idle 60.
+- Not checked: Low quality, phone, hand play, sounds (Nova's are unchanged), a 20-match soak.
+
+### Verdant moves (24 Dec)
+
+- New `ui/battle/js/verdant.js`: ribbons that draw themselves, leaves, ripples, plus signs, a lotus and little trees, with Effekseer "MagicHeal2" (CC0, tinted green; `efx.play` gained a `tint` option). Verdant no longer uses the glow dots or the old zone disc.
+- Swings are ribbons shedding leaves, the launcher winds two ribbons upward, hits ripple and flower, Seed Toss is a seed with two leaves, Vine Snare shows sprouts and a ring as its warning then winds vines round the spot, Bloom Shield opens petals and lifts plus signs, Ancient Grove opens a lotus, spirals ribbons out and raises a ring of trees (saplings on the viewer's side) that stands while the zone lasts.
+- Changed after capture: petals lowered and made see-through, light shafts smaller, gathering ribbons moved below the face.
+- Checked: moves captured in a real window, no script errors; the new files load through the app server with the page policy on; 13 battle tests pass.
+- Speed (Iris Xe, Medium, three back-to-back pairs against the last commit): about 60 fps both; worst frame 34 ms against 18.
+- Not checked: Low quality, phone, hand play, sounds (Verdant's are unchanged), a 20-match soak.
+
+### Shadow moves (24 Dec)
+
+- New `ui/battle/js/shadow.js`: ink strokes with a violet edge, torn holes and droplets; no new effect files (the Effekseer "nova" burst, tinted violet, marks Eclipse).
+- Swings are brush strokes, the launcher three claw marks, Dusk Orb a black ball in a violet shell, Shadow Blink ink where Shadow left and arrived, Rift Strike a tear that creeps open as its warning and then throws up blades. Eclipse darkens the arena (not the fighters), opens a black sun and lays slashes one by one.
+- Fixed a game bug found on the way: Eclipse, being a "wave" move, also laid Frost's ice patch with no end time, so the whole arena stayed ice for the rest of the match. A new test covers it.
+- Changed after capture: the dark now lasts as long as the move does (it ended early when the game slowed for the close-up), a smaller sun, swing strokes drawn over the bodies (the rival hid them) and thinned so they do not cover the fighters.
+- Checked: moves captured in a real window, no script errors; files load through the app server; 14 battle tests pass.
+- Speed (Iris Xe, Medium, three back-to-back pairs against the last commit): level (39-47 fps new, 35-49 old). The PC was slower than in earlier runs, when both gave about 60.
+- Not checked: Low quality, phone, hand play, sounds (Shadow's are unchanged), a 20-match soak.
+
+### Lumen Lumi, the seventh fighter (24 Dec)
+
+- New `light` element, gold. Sword of light for the basic attacks, Light Lance (a thrown sword), Comet Dash, Dome of Light (pushes the rival away and leaves a small shield for 3 s) and Daybreak (wings open and rings of swords sweep out to 5.2 m).
+- New `ui/battle/js/lumen.js` for the effects; the model has a held sword, a halo and a ring of five swords; own stance, selection-screen flourish, win pose and sounds. Selection cards go four across on narrow screens. `sim.js`: a burst may now grant a shield.
+- Balance: `power` 1.1. Rival v rival, 96 matches each: ember 50%, frost 51%, volt 58%, nova 48%, verdant 48%, shadow 51%, lumen 44%.
+- Checked: moves captured in a real window, no script errors; selection screen looked at in three window sizes; 16 battle tests pass. Speed level with Ember on the same build (about 45 fps each on a PC that was slow that day).
+- Not checked: the sounds by ear, Low quality, a real phone, hand play, a 20-match soak.
+
+### Battle Realm stage 3: power combos (24 Dec)
+
+- Two named power combos per fighter, made of existing moves; every step must land. A finisher adds damage, its own camera shot, the name on screen, a burst of the fighter's shapes and a sound. A guarded or parried hit drops the combo.
+- Overdrive: the ultimate pressed within 50 ticks of a finisher holds and pulls the rival in, hits harder and strikes twice more.
+- Reactions: shatter (fire or any heavy blow on a frozen rival; fire alone could not happen one-on-one), uproot (the same on a rooted rival), overload (electricity pops a shield), nightfall (void hits a slowed rival harder). Conduct unchanged.
+- Pause menu lists the combos; Training has a strip that lights each step and switches between the two. The Hard rival uses them.
+- No impact frames (removed earlier at the owner's request). Slam reaches 2.4 m up (was 1.8). Cutscene cameras stop short of walls and platforms. `power`: ember 1.3, volt 0.68.
+- Balance, Hard rival v Hard rival, 144 matches each: 44% to 57%. Longest combo seen: 10 hits.
+- Checked: 19 battle tests; all 14 combos played by key press in a real window (finisher and overdrive each); practice strip and pause list on desktop and a phone-sized screen; speed 55 to 60 fps, in line with a plain ultimate; no memory growth (scene shapes identical on repeat matches, nothing left outside the scene).
+- One earlier capture run saved black frames for two combos. It did not recur in full reruns (no black frame, no lost graphics context); it ran while the browser pane was also drawing, which is the likely but unproven cause.
+- Not checked: the new sounds by ear, Low quality, a real phone, playing by hand (how forgiving the timing feels).
+
+### Battle Realm stage 4: selection screen, skins, signature animations (25 Dec)
+
+- Selection: the roster sits under a "Lumis" heading (a "Creatures" group appears with stage 5), the chosen fighter stands on a floor circle of its element with drifting pieces and tinted light, arrow keys move within the roster and the looks, and a controller can move and press in the menus.
+- Signature performance on pick, about 2.9 s: the small character moment, a burst of the fighter's own effects, a final pose, then the idle. Each part has a sound. Picking another cuts it short.
+- Skins: three battle skins per fighter (everyday, armoured, legendary), 21 in all, in `js/battle-skins.js`. The older skins stay. A picture strip replaces the Look list. Legendaries recolour that fighter's effects. No purchases; skins change no numbers.
+- Large back pieces (wings, rings, discs) are drawn at 62% during fights so they do not cover the fighter.
+- Versus screen for a first fight: both fighters posed, split by colour, a progress bar over the real work (physics, models, effects, shaders). Any key or tap goes on once loaded. It replaces the old one-by-one entrance; rematches and Training go straight in.
+- Materials are no longer disposed between fighters, so shaders are built once (picking used to stall).
+- Checked: 21 battle tests (every skin changes the outline and leaves both eyes visible); in a real window, all seven performances and legendaries, 22 fights with memory level, loads about 0.5 s, ultimates 53-57 fps with the processor free (35-45 fps when other programs held it at 100%, stage 3's build likewise); desktop, phone portrait and landscape layouts; arrow keys; key skip.
+- Not checked: the sounds by ear, a real controller, a real phone, Low quality, screen reader, the reduced-motion screen by eye.

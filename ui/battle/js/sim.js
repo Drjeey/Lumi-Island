@@ -1,9 +1,18 @@
 // The match: a fixed 60 Hz simulation with no drawing in it. step(inputs) advances one tick and returns what happened.
-import { RULES, FIGHTERS, ARENA, TICK } from './data.js';
+import { RULES, FIGHTERS, ARENA, TICK, ROUTES } from './data.js';
 
 export const emptyInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, light: false, heavy: false, ranged: false, signature: false, special: false, ultimate: false, block: false, dodge: false, grab: false });
 
 const BUTTONS = ['jump', 'light', 'heavy', 'ranged', 'signature', 'special', 'ultimate', 'dodge', 'grab'];
+// The button that asks for each step of a power combo
+export const STEP_BUTTON = { light: 'light', air: 'light', launcher: 'heavy', smash: 'heavy', heavy: 'heavy', slam: 'heavy', ranged: 'ranged', signature: 'signature', special: 'special', ultimate: 'ultimate' };
+// How many steps of a route the latest landed hits cover
+export function progress(steps, trail) {
+    for (let n = Math.min(steps.length, trail.length); n > 0; n--) {
+        if (steps.slice(0, n).every((s, i) => s === trail[trail.length - n + i])) return n;
+    }
+    return 0;
+}
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -20,6 +29,7 @@ export function createMatch(physics, ids) {
             state: 'free', t: 0, move: null, moveKey: '', chain: 0, chainUntil: 0, charged: 0, hitDone: new Set(),
             landed: false, airHits: 0, shocked: false, cool: {}, airJumps: RULES.airJumps, airDodge: true, safe: 0, slow: 0, combo: 0, comboDamage: 0, blockSince: 0,
             prev: {}, buffer: {}, locked: true, shield: 0, shieldT: 0, healing: 0, healRate: 0, boost: 0, holdKind: 'ice',
+            trail: [], counted: false, finished: false, overUntil: 0, over: false,
         };
     });
     const other = f => fighters[1 - f.i];
@@ -41,9 +51,11 @@ export function createMatch(physics, ids) {
                 target.ult = Math.min(RULES.ult, target.ult + 8);
                 if (!['shot', 'trap', 'zone', 'zap'].includes(move.kind)) { set(attacker, 'stun', 40); attacker.move = null; }
                 stopTicks = Math.max(stopTicks, 9);
+                attacker.trail = [];
                 emit('parry', { who: target.i, at });
                 return 'parry';
             }
+            attacker.trail = [];
             const chip = move.damage * scale * RULES.blockScale;
             target.hp = Math.max(1, target.hp - chip);
             target.guard -= move.damage * scale * 2.2;
@@ -58,9 +70,30 @@ export function createMatch(physics, ids) {
         const armoured = target.state === 'attack' && target.move && target.move.armour;
         const juggled = target.state === 'stun' || target.state === 'frozen';
         target.combo = juggled ? target.combo + 1 : 1;
-        let damage = move.damage * scale * Math.max(0.4, 1 - 0.1 * (target.combo - 1));
-        const shatter = target.state === 'frozen' && attacker.def.element === 'fire';
-        if (shatter) { damage *= 1.3; emit('shatter', { at }); }
+        const moves = attacker.def.moves, element = attacker.def.element;
+        const over = attacker.over && move === moves.ultimate;
+        let damage = move.damage * scale * Math.max(over ? 0.7 : 0.4, 1 - 0.1 * (target.combo - 1));
+        if (over) damage *= 1.2;
+        // Which of the fighter's moves this is, so power combos can be followed
+        const key = moves.light.includes(move) ? 'light' : Object.keys(moves).find(k => moves[k] === move);
+        if (target.combo === 1) { attacker.trail = []; attacker.finished = false; }
+        let finisher = null;
+        if (key && !attacker.counted && !attacker.finished) {
+            attacker.counted = true;
+            attacker.trail.push(key);
+            finisher = ROUTES[attacker.def.id].find(r => progress(r.steps, attacker.trail) === r.steps.length) || null;
+            if (finisher) { damage += 6; attacker.finished = true; attacker.overUntil = tick + 50; }
+        }
+        // Element reactions. A heavy blow (or fire) breaks a hold open
+        const held = target.state === 'frozen', heavyBlow = ['heavy', 'smash', 'slam'].includes(key);
+        if (held && (element === 'fire' || heavyBlow)) {
+            damage *= 1.3;
+            emit(target.holdKind === 'root' ? 'uproot' : 'shatter', { at });
+        }
+        // The dark bites harder into someone already slowed by it
+        if (element === 'void' && target.slow > 0 && key !== 'ultimate') { damage *= 1.2; emit('nightfall', { at }); }
+        // Electricity pops a shield
+        if (element === 'volt' && target.shield > 0) { target.shield = 0; target.shieldT = 0; emit('overload', { who: target.i, at }); }
         // Electricity runs through ice underfoot
         if (attacker.def.element === 'volt' && onPatch(target)) { damage *= 1.35; emit('conduct', { at }); }
         if (target.shield > 0) {
@@ -73,10 +106,12 @@ export function createMatch(physics, ids) {
         target.comboDamage = target.combo > 1 ? target.comboDamage + damage : damage;
         target.hp = Math.max(0, target.hp - damage);
         attacker.ult = Math.min(RULES.ult, attacker.ult + (move === attacker.def.moves.ultimate ? 0 : damage * 1.5));
+        if (finisher) emit('finisher', { who: attacker.i, target: target.i, at, name: finisher.name, cam: finisher.cam, element });
         target.ult = Math.min(RULES.ult, target.ult + damage * 0.9);
         stopTicks = Math.max(stopTicks, move.stop || 3);
         if (move.slow) target.slow = move.slow;
-        emit('hit', { who: target.i, by: attacker.i, at, damage, combo: target.combo, element: attacker.def.element, big: move.stop >= 7, dir: away, finisher: move.finisher || '' });
+        if (finisher) stopTicks = Math.max(stopTicks, 14);
+        emit('hit', { who: target.i, by: attacker.i, at, damage, combo: target.combo, element: attacker.def.element, big: move.stop >= 7 || !!finisher, dir: away, finisher: finisher ? '' : move.finisher || '' });
         if (target.hp <= 0) {
             winner = attacker.i;
             target.move = null;
@@ -88,7 +123,7 @@ export function createMatch(physics, ids) {
         }
         // Small ticks (a grove's thorns) hurt without interrupting what you were doing
         if (armoured || (!move.stun && !move.freeze)) return 'hit';
-        const push = move.knock / target.def.weight;
+        const push = (finisher ? Math.max(move.knock, 7) : move.knock) / target.def.weight;
         target.vel.x = Math.sin(away) * push;
         target.vel.z = Math.cos(away) * push;
         // The longer a combo runs, the less each hit stuns and lifts, so it always ends
@@ -96,7 +131,7 @@ export function createMatch(physics, ids) {
         else if (juggled && !target.body.grounded) target.vel.y = Math.max(target.vel.y, 3.5);  // light hits keep a juggle up
         target.move = null;
         if (move.freeze && target.state !== 'frozen') { target.holdKind = move.hold || 'ice'; set(target, 'frozen', move.freeze); }
-        else if (move.stun) set(target, 'stun', Math.round(move.stun * Math.max(0.5, 1 - 0.07 * (target.combo - 1))));
+        else if (move.stun) set(target, 'stun', finisher ? 48 : Math.round(move.stun * Math.max(0.5, 1 - 0.07 * (target.combo - 1))));
         return 'hit';
     }
 
@@ -136,7 +171,7 @@ export function createMatch(physics, ids) {
     function sweep(f, move, scale, range, arc) {
         const foe = other(f);
         const dx = foe.pos.x - f.pos.x, dz = foe.pos.z - f.pos.z, dist = Math.hypot(dx, dz);
-        if (!f.hitDone.has(foe.i) && dist <= range + RULES.radius && Math.abs(foe.pos.y - f.pos.y) < Math.max(1.8, range * 0.6)
+        if (!f.hitDone.has(foe.i) && dist <= range + RULES.radius && Math.abs(foe.pos.y - f.pos.y) < Math.max(move.kind === 'slam' ? 2.4 : 1.8, range * 0.6)
             && (dist < 0.9 || angleGap(Math.atan2(dx, dz), f.face) <= arc / 2)) {
             const result = hurt(foe, f, move, scale);
             if (result !== 'miss') {
@@ -174,11 +209,21 @@ export function createMatch(physics, ids) {
         f.shocked = false;
         f.charged = 0;
         f.hitDone = new Set();
+        f.counted = false;
         const foe = other(f);
+        // Overdrive: the ultimate straight after a finisher. The rival is held while it gathers
+        f.over = key === 'ultimate' && tick <= f.overUntil && foe.state !== 'ko';
+        if (f.over) {
+            f.overUntil = 0;
+            f.face = Math.atan2(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z);
+            foe.move = null;
+            foe.vel = { x: 0, y: foe.vel.y, z: 0 };
+            set(foe, 'stun', move.windup + 20);
+        }
         if (move.kind === 'blink' && move.mode === 'behind') f.face = Math.atan2(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z);
         if (f.locked) f.face = Math.atan2(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z);
         set(f, 'attack');
-        emit('cast', { who: f.i, key, name: move.name || '', kind: move.kind });
+        emit('cast', { who: f.i, key, name: move.name || '', kind: move.kind, over: f.over });
         return true;
     }
 
@@ -207,12 +252,14 @@ export function createMatch(physics, ids) {
             if (move.kind === 'blink') blink(f, move);
             if (move.kind === 'bloom') { f.shield = move.shield; f.shieldT = move.ticks; f.healing = move.ticks; f.healRate = move.heal / move.ticks; }
             if (move.kind === 'overdrive') f.boost = move.ticks;
+            if (move.kind === 'burst' && move.shield) { f.shield = move.shield; f.shieldT = move.ticks; }  // Dome of Light
             if (move.kind === 'zone') zones.push({ owner: f.i, move, x: f.pos.x, y: f.pos.y, z: f.pos.z, r: move.range, t: move.ticks, element: f.def.element });
         }
-        // Supernova drags the rival in while it gathers
-        if (move.pull && since < 0 && foe.state !== 'ko' && foe.safe <= 0) {
+        // Supernova drags the rival in while it gathers; an overdrive always drags them within reach
+        const pull = move.pull || (f.over ? 12 : 0);
+        if (pull && since < 0 && foe.state !== 'ko' && foe.safe <= 0) {
             const dx = f.pos.x - foe.pos.x, dz = f.pos.z - foe.pos.z, d = Math.hypot(dx, dz);
-            if (d > 2 && d < move.pull) { foe.vel.x += dx / d * 0.85; foe.vel.z += dz / d * 0.85; }
+            if (d > 2 && d < pull) { foe.vel.x += dx / d * 0.85; foe.vel.z += dz / d * 0.85; }
         }
         if (since >= 0 && since < move.active) {
             if (move.kind === 'overdrive' || move.kind === 'zone') sweep(f, move, 1, move.range, move.arc);
@@ -237,7 +284,7 @@ export function createMatch(physics, ids) {
             if (move.kind === 'wave') {
                 const reach = move.range * (since + 1) / move.active;
                 sweep(f, move, 1, reach, move.arc);
-                if (since === 0) patches.push({ x: 0, y: 0, z: 0, r: ARENA.radius, t: move.iceTicks });
+                if (since === 0 && move.iceTicks) patches.push({ x: 0, y: 0, z: 0, r: ARENA.radius, t: move.iceTicks });  // Frost's wave freezes the floor; Eclipse does not
             }
         }
         if (f.move !== move) return;  // a perfect block staggered us part way through
@@ -248,7 +295,25 @@ export function createMatch(physics, ids) {
     // A landed hit can be followed up at once: that is what makes a combo
     function followUp(f, move, pressed, use) {
         const moves = f.def.moves, grounded = f.body.grounded, key = f.moveKey;
-        if (!f.landed || f.t < move.windup + 2) return false;
+        if (tick <= f.overUntil && f.ult >= RULES.ult && pressed('ultimate')) { use('ultimate'); return start(f, 'ultimate', moves.ultimate); }
+        if (!f.landed || f.t < move.windup + 2 || f.finished) return false;
+        // The next step of a power combo may cancel straight out of the last
+        // The route furthest along gets the button
+        for (const route of [...ROUTES[f.def.id]].sort((x, y) => progress(y.steps, f.trail) - progress(x.steps, f.trail))) {
+            const done = progress(route.steps, f.trail), next = route.steps[done];
+            if (!done || !next) continue;
+            const button = STEP_BUTTON[next];
+            if (!pressed(button) || f.cool[next] > 0 || f.energy < (moves[next].energy || 0)) continue;
+            if ((next === 'slam' || next === 'air') ? grounded : next === 'launcher' || next === 'smash' ? !grounded : false) continue;
+            if (next === 'air' && f.t < move.windup + 4) continue;
+            if (key === 'light' && button === 'heavy') continue;  // the ordinary launcher and smash rule decides this one
+            use(button);
+            if (next === 'slam') f.vel.y = -moves.slam.dive;
+            if (next === 'air') f.airHits++;
+            if (next !== 'light') return start(f, next, moves[next]);
+            f.chain = key === 'light' ? Math.min(f.chain + 1, moves.light.length - 1) : 0;
+            return start(f, 'light', moves.light[f.chain]);
+        }
         if (key === 'light' || key === 'heavy' || key === 'launcher') {
             for (const k of ['ultimate', 'special', 'signature']) {
                 if (!pressed(k) || f.cool[k] > 0 || (k === 'ultimate' ? f.ult < RULES.ult : f.energy < (moves[k].energy || 0))) continue;

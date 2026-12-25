@@ -17,10 +17,10 @@ const grab = { kind: 'grab', windup: 9, active: 4, recover: 26, damage: 10, rang
 
 export const FIGHTERS = {
     ember: {
-        id: 'ember', name: 'Ember Lumi', element: 'fire', title: 'Fire · close-range pressure', power: 1.22,
+        id: 'ember', name: 'Ember Lumi', element: 'fire', title: 'Fire · close-range pressure', power: 1.3,
         story: 'Warms her mittens, then forgets they are warm.', strength: 'Fast and relentless up close', weakness: 'Light: flies far when hit',
         color: 0xFFB394, accent: 0xFF6A2B, glow: 0xFFC14D, speed: 6.4, weight: 0.92, stats: { Power: 4, Speed: 4, Defence: 2, Control: 2 }, react: 'warm',
-        cine: [[0, 0.9, 6.5, 0.4], [0.55, 0.2, 3.9, 0.3], [0.75, 0, 4.2, 0.9], [1, -0.3, 10, 4]],
+        cine: [[0, 0.9, 7, 0.3, 1.5], [0.55, 0.35, 6.8, 0.2, 2.3], [0.75, 0, 7.2, 0.5, 2.3], [1, -0.3, 11, 4, 1.4]],
         moves: {
             light: [light(5), light(5), light(8, { knock: 6, lift: 3, recover: 18, stop: 7 })],
             heavy: heavy(13), air: air(8), grab,
@@ -45,7 +45,7 @@ export const FIGHTERS = {
         },
     },
     volt: {
-        id: 'volt', name: 'Volt Lumi', element: 'volt', title: 'Electricity · speed and combos', power: 0.73,
+        id: 'volt', name: 'Volt Lumi', element: 'volt', title: 'Electricity · speed and combos', power: 0.68,
         story: 'Cannot sit still. Has tried once.', strength: 'The fastest on the floor', weakness: 'Hits softly on its own',
         color: 0xFFF08A, accent: 0xF5B800, glow: 0xFFF6A0, speed: 6.8, weight: 0.88, stats: { Power: 2, Speed: 5, Defence: 2, Control: 3 }, react: 'spark',
         cine: [[0, 1.4, 5.5, 0.2], [0.2, -1.1, 5, 0.3], [0.4, 0.7, 4.4, 0.4], [0.7, 0, 3.8, 0.5], [1, 0, 10, 4]],
@@ -100,6 +100,20 @@ export const FIGHTERS = {
             ultimate: { name: 'Eclipse', kind: 'wave', windup: 44, active: 30, recover: 26, damage: 30, ai: [0, 10], range: 12, arc: 6.3, knock: -6, lift: 7, stun: 60, stop: 14, slow: 300, armour: true },
         },
     },
+    lumen: {
+        id: 'lumen', name: 'Lumen Lumi', element: 'light', title: 'Light · reach and precision', power: 1.1,
+        story: 'Glows a little when pleased. Is often pleased.', strength: 'A long sword and a shield', weakness: 'Slow to recover from a miss',
+        color: 0xFFE6B0, accent: 0xE89B00, glow: 0xFFF0B8, speed: 6.1, weight: 1, stats: { Power: 3, Speed: 3, Defence: 3, Control: 4 }, react: 'shine',
+        cine: [[0, 0.4, 4.2, -0.3], [0.45, -1, 4.6, 0.4], [0.72, 0, 5.4, 1.8], [1, 0.3, 11, 5]],
+        moves: {
+            light: [light(5, { range: 2.1, recover: 13 }), light(5, { range: 2.1, recover: 13 }), light(8, { range: 2.3, knock: 6, lift: 3, recover: 20, stop: 7 })],
+            heavy: heavy(13, { range: 2.5, recover: 24 }), air: air(8), grab,
+            ranged: { name: 'Light Lance', kind: 'shot', windup: 12, active: 1, recover: 14, damage: 6, energy: 13, cooldown: 32, speed: 21, radius: 0.32, life: 70, knock: 3, lift: 0.5, stun: 16, stop: 3 },
+            signature: { name: 'Comet Dash', kind: 'dash', windup: 9, active: 14, recover: 16, damage: 10, energy: 20, cooldown: 150, ai: [2, 7], speed: 19, range: 1.4, arc: 3.2, knock: 7, lift: 3, stun: 28, stop: 7 },
+            special: { name: 'Dome of Light', kind: 'burst', windup: 14, active: 6, recover: 18, damage: 8, energy: 32, cooldown: 390, ai: [0, 4], range: 3.2, arc: 6.3, knock: 12, lift: 3, stun: 30, stop: 6, shield: 14, ticks: 180 },
+            ultimate: { name: 'Daybreak', kind: 'spin', windup: 46, active: 60, recover: 26, damage: 7, every: 12, ai: [0, 4], range: 5.2, arc: 6.3, knock: 5, lift: 4, stun: 30, stop: 6, armour: true, wings: true },
+        },
+    },
 };
 
 // The Ember Colosseum. Boxes and cylinders are both what you see and what Jolt collides with.
@@ -128,6 +142,20 @@ for (const f of Object.values(FIGHTERS)) {
     f.moves.smash = combo({ finisher: 'Smash', windup: 11, active: 5, recover: 26, damage: power * 1.1, range: 2.3, arc: 2.2, knock: 13, lift: 5, stun: 36, stop: 12 });
     f.moves.slam = { finisher: 'Slam', kind: 'slam', windup: 7, active: 24, recover: 18, damage: power * 0.85, range: 2.6, arc: 6.3, knock: 8, lift: 6, stun: 34, stop: 10, dive: 16 };
 }
+
+// Power combos: two for each fighter, made of moves they already have. Every step has to land.
+// cam is the finisher's camera: [time 0..1, angle from the fighter's facing, distance, height]
+const combo = (name, steps, cam) => ({ name, steps, cam });
+const RISE = ['light', 'launcher', 'air', 'air', 'slam'], DROP = ['light', 'launcher', 'air', 'slam'];
+export const ROUTES = {
+    ember: [combo('Cinder Fall', RISE, [[0, 1.5, 4.2, 2.6], [1, 0.9, 6, 1.2]]), combo('Wildfire Rush', ['light', 'launcher', 'signature'], [[0, -1.6, 4, 0.1], [1, -1.1, 6.5, 0.6]])],
+    frost: [combo('Icicle Drop', DROP, [[0, 0.3, 3.6, 3.6], [1, 0.3, 6, 2.6]]), combo('Cold Snap', ['light', 'light', 'light', 'signature'], [[0, 2.2, 5, 0.3], [1, 1.5, 5.5, 0.8]])],
+    volt: [combo('Thunderhead', ['light', 'launcher', 'air', 'air', 'air', 'slam'], [[0, -0.6, 4, -0.4], [1, 0.6, 7, 1.6]]), combo('Live Wire', ['light', 'light', 'smash', 'ranged'], [[0, 1.9, 3.4, 0.5], [1, -1.9, 4.4, 0.7]])],
+    nova: [combo('Meteor Fall', DROP, [[0, 1.2, 5.5, -0.5], [1, 1.4, 8, 3]]), combo('Event Horizon', ['light', 'launcher', 'signature'], [[0, 0, 7, 4], [1, 0.8, 4.5, 1]])],
+    verdant: [combo('Treefall', RISE, [[0, -1.4, 5, 0], [1, -0.7, 6.5, 2.2]]), combo('Harvest', ['light', 'light', 'smash'], [[0, 1.6, 4.5, 1.8], [1, 2.4, 5, 0.6]])],
+    shadow: [combo('Night Drop', DROP, [[0, 3, 4.2, 1.6], [1, 2.2, 6, 0.8]]), combo('Unseen', ['light', 'light', 'signature', 'light'], [[0, -2.8, 3.6, 0.3], [1, -1.6, 5, 1.4]])],
+    lumen: [combo('Falling Star', RISE, [[0, 0.8, 3.8, 0], [1, 0.4, 7, 3.4]]), combo('Sunlance', ['light', 'light', 'signature', 'heavy'], [[0, -1.2, 6, 0.4], [1, -0.4, 4.6, 0.9]])],
+};
 
 export const ACTIONS = [
     ['up', 'Move up', ['KeyW', 'ArrowUp']], ['down', 'Move down', ['KeyS', 'ArrowDown']],

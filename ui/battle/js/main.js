@@ -5,8 +5,11 @@ import { createMatch, emptyInput } from './sim.js';
 import { createRival } from './ai.js';
 import { buildLumi } from './lumi-model.js';
 import { SKINS, resolveLook } from './skins.js';
+import { TIERS, skinName } from './battle-skins.js';
+import { createStage, createPortraits, signature, SIGN } from './stage.js';
 import { buildArena } from './arena.js';
 import { createFx } from './fx.js';
+import { createEfx } from './efx.js';
 import { createDirector } from './camera.js';
 import { createInput, defaultKeys, keyName } from './input.js';
 import { createHud } from './hud.js';
@@ -31,7 +34,7 @@ function load() {
     if (!FIGHTERS[out.fighter]) out.fighter = 'ember';
     if (!DIFFICULTY[out.difficulty]) out.difficulty = 'normal';
     if (saved.ownLook === true && !saved.look) out.look = 'mine';
-    if (!['own', 'mine'].includes(out.look) && !SKINS.some(s => s.id === out.look)) out.look = 'own';
+    if (!['own', 'mine', ...TIERS.map(t => t[0])].includes(out.look) && !SKINS.some(s => s.id === out.look)) out.look = 'own';
     if (out.rival !== 'random' && !FIGHTERS[out.rival]) out.rival = 'random';
     return out;
 }
@@ -44,12 +47,19 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 260);
 const arena = buildArena(scene);
-const fx = createFx(scene, settings);
+const efx = createEfx(renderer, settings);
+const fx = createFx(scene, settings, camera, efx);
+scene.userData.viewer = camera;
 const director = createDirector(camera, settings);
 const input = createInput(canvas, settings);
 const hud = createHud(settings);
 const audio = createAudio(settings);
-const touch = createTouch(input, settings, { onTap: () => { skipIntro(); director.skip(); } });
+const touch = createTouch(input, settings, { onTap: () => director.skip() });
+const stage = createStage(scene, fx, settings);
+const portraits = createPortraits(renderer);
+const lookNow = () => resolveLook(settings.look, FIGHTERS[settings.fighter].element);
+// A legendary skin recolours its wearer's effects
+const dress = () => fx.dress(settings.look === 'legend' ? FIGHTERS[settings.fighter].element : null);
 const touching = () => settings.touch === 'on' || settings.touch === 'auto' && onPhone;
 const upright = matchMedia('(orientation: portrait)');
 const sideways = matchMedia('(max-height: 500px) and (orientation: landscape) and (pointer: coarse)');
@@ -94,7 +104,14 @@ let acc = 0, last = performance.now(), time = 0, overAt = 0, hurtFlash = [0, 0],
 let squash = [0, 0], punch = 0, slowFor = 0;  // hit reactions: a body squashes, the view pushes in, a knock out slows
 const idle = emptyInput();
 
-function clearModels() { models.forEach(m => scene.remove(m.root)); models = []; }
+function clearModels() {
+    for (const m of models) {
+        scene.remove(m.root);
+        // Materials are not disposed, only let go: their shaders stay built for the next fighter
+        m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const material of [].concat(o.material || [])) if (material.map) material.map.dispose(); });
+    }
+    models = [];
+}
 function addModel(def, look) { const m = buildLumi(def, look); scene.add(m.root); models.push(m); return m; }
 const viewOf = (f, extra) => ({ shield: f.shield, boost: f.boost, holdKind: f.holdKind, state: f.state, t: f.t, move: f.move, moveKey: f.moveKey, chain: f.chain, charged: f.charged, face: f.face, vel: f.vel, grounded: f.body.grounded, guard: f.guard, hurtFlash: 0, won: false, ...extra });
 
@@ -107,66 +124,117 @@ function rivalId() {
 async function startMatch(difficulty, again) {
     if (starting) return;
     starting = true;
+    const training = difficulty === 'training';
+    const mine = settings.fighter, theirs = again && match ? match.fighters[1].def.id : rivalId();
+    // A first fight loads behind the versus screen; training and rematches go straight in
+    const show_ = !training && !again;
     try {
+        const look = lookNow();
+        if (show_) { mode = 'versus'; versus.open(FIGHTERS[mine], FIGHTERS[theirs]); }
+        const told = async (part, note) => { if (show_) await versus.progress(part, note); };
+        await told(0.1, 'Waking the arena…');
         const next = await createPhysics();
         if (physics) physics.destroy();
         physics = next;
-        const mine = settings.fighter, theirs = again && match ? match.fighters[1].def.id : rivalId();
         match = createMatch(physics, [mine, theirs]);
         rival = createRival(difficulty, Math.random);
+        await told(0.3, 'Building the fighters…');
         clearModels();
-        const look = resolveLook(settings.look);
-        addModel(match.fighters[0].def, look);
+        addModel(match.fighters[0].def, look).tuck();
         addModel(match.fighters[1].def, null);
         match.fighters.forEach((f, i) => models[i].snap(f.face));
         previous = match.fighters.map(f => ({ ...f.pos }));
+        if (show_) versus.pictures(match.fighters.map(f => f.def), [look, null]);
+        await told(0.55, 'Painting the effects…');
+        stage.hide();
         director.reset();
+        fx.clear();
+        dress();
+        await efx.ready;
+        await told(0.75, 'Warming up…');
+        warm();
         input.clear();
         locked = true; acc = 0; overAt = 0; squash = [0, 0]; punch = slowFor = 0;
-        const training = difficulty === 'training';
         hud.start(match, [look ? look.color : match.fighters[0].def.color, match.fighters[1].def.color],
             training ? `Training: the rival will not attack. ${touching() ? 'Tap II' : 'Press Esc'} for the move list.` : 'Empty the rival’s health. Mind the edge: below is lava.');
         match.training = training;
+        if (training) hud.practise(match.fighters[0].def);
         touch.start(match.fighters[0].def);
         // A phone in a browser: use the whole screen, held sideways, where the browser allows it
         if (touching() && onPhone && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
         show(null);
-        // Each fighter gets an entrance, unless cutscenes are off
-        if (settings.cinematics && !settings.reducedMotion && !again) { mode = 'intro'; introT = 0; introShown = -1; }
-        else fightNow();
+        if (show_) await versus.done(settings.cinematics && !settings.reducedMotion);
+        fightNow();
         canvas.focus();
-    } finally { starting = false; }
+    } catch (error) { if (show_) { versus.close(); match = null; mode = 'menu'; preview(); show('pick'); } throw error; }
+    finally { starting = false; }
+}
+
+// Everything a first attack needs is made ready now, so nothing stutters later
+function warm() {
+    fx.warm(renderer);
+    director.update(0.5, match.fighters, true, physics, camera.aspect, null);
+    models.forEach((m, i) => m.root.position.copy(match.fighters[i].pos));
+    renderer.compile(scene, camera);
+    renderer.render(scene, camera);
+    efx.warm(camera);
 }
 
 function fightNow() {
     mode = 'fight';
     input.clear();
-    models.forEach(m => { m.root.position.y = 0; });
+    versus.close();
     hud.banner(match.training ? 'Training' : 'Ready… fight!', 1.4);
 }
-const INTRO = 1.6;  // seconds each
-let introT = 0, introShown = -1;
-function intro(dt) {
-    introT += dt;
-    const who = Math.min(1, Math.floor(introT / INTRO)), f = match.fighters[who], t = (introT - who * INTRO) / INTRO;
-    if (who !== introShown) { introShown = who; hud.banner(f.def.name, INTRO * 0.9); audio.on({ type: 'blink', element: f.def.element }, match); }
-    match.fighters.forEach((g, i) => {
-        const drop = i === who ? Math.max(0, 1 - t / 0.25) : i > who ? 9 : 0;
-        models[i].root.position.set(g.pos.x, g.pos.y + drop * drop * 4, g.pos.z);
-        models[i].root.visible = i <= who;
-        models[i].animate(viewOf(g, { state: 'free', grounded: drop === 0, react: i === who && t > 0.25 ? { kind: g.def.react, t: (t - 0.25) / 0.75 } : null }), dt, time);
-    });
-    const a = f.face + 0.5 - t * 0.5, d = (8 - t * 1.6) * Math.max(1, 1.1 / camera.aspect);
-    camera.position.set(f.pos.x + Math.sin(a) * d, f.pos.y + 2.2, f.pos.z + Math.cos(a) * d);
-    camera.lookAt(f.pos.x, f.pos.y + 0.9, f.pos.z);
-    if (t > 0.25) fx.flourish(f.def.react, f.pos, (t - 0.25) / 0.75);
-    if (introT >= INTRO * 2) fightNow();
-}
-function skipIntro() {
-    if (mode !== 'intro') return;
-    models.forEach((m, i) => { m.root.visible = true; m.root.position.copy(match.fighters[i].pos); });
-    fightNow();
-}
+
+// --- the versus screen: both fighters in their poses while the match is really being made ready ----------------
+const nextFrame = () => new Promise(done => requestAnimationFrame(() => done()));
+const hex = (color, shade = 1) => '#' + new THREE.Color(color).multiplyScalar(shade).getHexString();
+const versus = (() => {
+    const root = $('versus'), halves = root.querySelectorAll('.half'), bar = root.querySelector('.track i'), track = root.querySelector('.track');
+    let ready = false, skip = null;
+    const set = part => { bar.style.width = `${Math.round(part * 100)}%`; track.setAttribute('aria-valuenow', Math.round(part * 100)); };
+    return {
+        get ready() { return ready; },
+        open(a, b) {
+            ready = false;
+            [a, b].forEach((def, i) => {
+                const half = halves[i];
+                half.style.setProperty('--face', hex(def.color, 0.85));
+                half.style.setProperty('--tone', hex(def.accent, 0.45));
+                half.querySelector('h2').textContent = def.name;
+                half.querySelector('p').textContent = def.title;
+                half.querySelector('img').removeAttribute('src');
+            });
+            set(0);
+            stage.hide();
+            show(null);
+            root.hidden = false;
+            document.activeElement && document.activeElement.blur();
+            audio.on({ type: 'signature', part: 'surge' });
+        },
+        pictures(defs, looks) {
+            const w = Math.round(Math.min(720, innerWidth * 0.44)), h = Math.round(Math.min(720, innerHeight * 0.7));
+            defs.forEach((def, i) => { halves[i].querySelector('img').src = portraits(def, looks[i], w, h, { pose: { pose: true }, turn: i ? -0.35 : 0.35, reach: 4.6 }); });
+        },
+        // Lets the bar be seen before the next piece of work holds the page
+        async progress(part, note) { set(part); $('versusNote').textContent = note; await nextFrame(); await nextFrame(); },
+        // Everything is loaded: hold for the picture unless skipped, or go at once when cutscenes are off
+        async done(linger) {
+            set(1); ready = true;
+            audio.on({ type: 'signature', part: 'pose' });
+            if (!linger) return;
+            $('versusNote').textContent = touching() ? 'Ready. Tap to fight' : 'Ready. Press any key to fight';
+            await new Promise(go => { skip = go; setTimeout(go, 2400); });
+            skip = null;
+        },
+        skip() { if (skip) skip(); },
+        close() { root.hidden = true; },
+    };
+})();
+$('versus').addEventListener('pointerdown', () => versus.skip());
+// Nothing typed while loading may reach the menu behind
+addEventListener('keydown', e => { if (mode !== 'versus') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) versus.skip(); }, true);
 
 // --- move demos: the real combat rules against a practice partner ----------------------------------------------
 let demo = null;
@@ -186,11 +254,15 @@ async function startDemo(key) {
         placeFighter(q, gap / 2, -Math.PI / 2);
         p.ult = 100;
         clearModels();
-        addModel(p.def, resolveLook(settings.look));
+        stage.hide();
+        addModel(p.def, lookNow()).tuck();
         addModel(q.def, null);
         match.fighters.forEach((f, i) => models[i].snap(f.face));
         previous = match.fighters.map(f => ({ ...f.pos }));
         director.reset();
+        fx.clear();
+        dress();
+        warm();
         demo = { key, t: 0, idle: 0 };
         acc = 0; mode = 'demo';
         $('pick').hidden = true; $('demo').hidden = false;
@@ -215,6 +287,7 @@ function endDemo() {
     show('pick');
 }
 
+const REACTIONS = { shatter: 'Shatter', uproot: 'Uprooted', overload: 'Overload', nightfall: 'Nightfall' };
 function handle(events) {
     for (const e of events) {
         fx.on(e, match);
@@ -231,7 +304,18 @@ function handle(events) {
         if (e.type === 'parry') hud.banner('Perfect block', 0.8);
         if (e.type === 'guardbreak') hud.banner('Guard break', 0.8);
         if (e.type === 'ringout') { hud.banner('Splash!', 0.9); director.kick(0.3); }
-        if (e.type === 'cast' && e.key === 'ultimate') { director.hero(match.fighters[e.who]); hud.banner(e.name, 1.2); }
+        if (e.type === 'cast' && e.key === 'ultimate') {
+            if (e.over) { director.hero(match.fighters[e.who], 2.4); hud.finisher(e.name, 'Overdrive finisher', 2); }
+            else { director.hero(match.fighters[e.who]); hud.banner(e.name, 1.2); }
+        }
+        if (e.type === 'finisher') {  // the combo's own shot, looking between the two
+            const f = match.fighters[e.who], g = match.fighters[e.target];
+            const between = { x: (f.pos.x + g.pos.x) / 2, y: (f.pos.y + g.pos.y) / 2, z: (f.pos.z + g.pos.z) / 2 };
+            director.hero({ pos: between, face: f.face, def: f.def }, 0.9, e.cam, true);
+            hud.finisher(e.name, 'Power combo');
+            director.kick(0.45); punch = 1;
+        }
+        if (REACTIONS[e.type]) hud.banner(REACTIONS[e.type], 0.7);
         if (e.type === 'release' && (e.kind === 'burst' || e.kind === 'wave')) director.kick(0.45);
         if (e.type === 'denied' && e.who === 0) hud.banner(e.why === 'energy' ? 'Not enough energy' : e.why === 'ultimate' ? 'Ultimate not charged' : 'Still cooling down', 0.6);
         if (e.type === 'slam') director.kick(0.3);
@@ -252,6 +336,7 @@ function pause() {
         row.append(name, key);
         $('moves').append(row);
     }
+    $('routes').replaceChildren(...hud.routes(me));
     audio.stop();
     show('pause');
     $('resume').focus();
@@ -283,20 +368,29 @@ const still = { x: 0, y: 0, z: 0 };
 function preview() {
     clearModels();
     fx.clear();
-    addModel(FIGHTERS[settings.fighter], resolveLook(settings.look)).snap(0);
-    previewT = 0; spin = 0; spinV = 0;
+    dress();
+    addModel(FIGHTERS[settings.fighter], lookNow()).snap(0);
+    previewT = 0; spin = 0; spinV = 0; signed = '';
 }
-// The chosen fighter performs when picked, then again every so often
+// The chosen fighter performs when picked, then stands at ease. Picking another cuts it short
+let signed = '';
+function sound(part, element) { if (signed !== part) { signed = part; audio.on({ type: 'signature', part, element }); } }
 function showOff(dt) {
     previewT += dt;
     const f = FIGHTERS[settings.fighter], m = models[0];
     if (!m) return;
     if (!dragging) { spin += spinV; spinV *= Math.pow(0.02, dt); }
-    const phase = (previewT + 6.6) % 7;  // the first one starts 0.4 s after picking
-    const react = !settings.reducedMotion && phase < 2.3 ? { kind: f.react, t: phase / 2.3 } : null;
+    const act = settings.reducedMotion ? { pose: previewT < SIGN.end } : signature(f, previewT);
+    if (act.react) sound('moment', f.element);
+    if (act.surge !== undefined) {
+        if (act.surge < 0.45) { if (signed === 'moment') sound('surge', f.element); }
+        else if (signed === 'surge') { sound('burst', f.element); fx.surge(f, still); }
+    }
+    if (act.pose && signed === 'burst') sound('pose', f.element);
+    stage.update(dt, f);
     m.root.position.set(0, 0, 0);
-    m.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: spin + Math.sin(time * 0.4) * 0.2, vel: still, grounded: true, guard: 100, hurtFlash: 0, won: false, react }, dt, time);
-    if (react) fx.flourish(react.kind, still, react.t);
+    m.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: spin + Math.sin(time * 0.4) * 0.2, vel: still, grounded: true, guard: 100, hurtFlash: 0, won: false, ...act }, dt, time);
+    if (act.react) fx.flourish(act.react.kind, still, act.react.t);
     // A phone held sideways has the menu on the right, so your fighter stands on the left
     if (sideways.matches) {
         const d = Math.max(9, 7 / camera.aspect) * zoom * 1.15;
@@ -308,7 +402,7 @@ function showOff(dt) {
     // Fit the fighter into the space the menu leaves free: between the two side columns on a wide window,
     // above the cards on a narrow one
     const box = id => $(id).getBoundingClientRect(), wide = innerWidth >= 900;
-    const top = wide ? box('where').bottom : box('turnLeft').top - innerHeight * 0.3, bottom = wide ? box('look').top - 10 : box('turnLeft').top;
+    const top = wide ? box('where').bottom : box('turnLeft').top - innerHeight * 0.3, bottom = wide ? box('looks').top - 6 : box('turnLeft').top;
     const left = wide ? box('cards').right : 0, right = wide ? box('info').left : innerWidth;
     const free = Math.max(90, bottom - top), middle = bottom - free / 2;
     const d = Math.max(7, 2.9 * innerHeight / (0.65 * free), 5 * innerHeight / Math.max(200, right - left)) * zoom;
@@ -360,12 +454,27 @@ function describe() {
 function choose(id) {
     settings.fighter = id;
     save();
-    for (const card of $('cards').children) card.setAttribute('aria-checked', String(card.dataset.id === id));
+    check($('cards'), id);
     describe();
     if (match === null) preview();
+    drawLooks();
 }
 let physicsReady = false;
+// Arrow keys move within a group of choices; Tab steps past the group
+function check(group, id) {
+    for (const b of group.querySelectorAll('[role="radio"]')) { const on = b.dataset.id === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+}
+function arrows(group) {
+    group.addEventListener('keydown', e => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.code];
+        if (!step) return;
+        const all = [...group.querySelectorAll('[role="radio"]')], next = all[(all.indexOf(document.activeElement) + step + all.length) % all.length];
+        e.preventDefault(); next.focus(); next.click();
+    });
+}
+let grouped = '';
 for (const f of Object.values(FIGHTERS)) {
+    if ((f.group || 'Lumis') !== grouped) { const h = document.createElement('h3'); h.textContent = grouped = f.group || 'Lumis'; $('cards').append(h); }
     const card = document.createElement('button');
     card.type = 'button'; card.className = 'card'; card.dataset.id = f.id;
     card.setAttribute('role', 'radio');
@@ -384,18 +493,59 @@ $('rival').add(new Option('Surprise me', 'random'));
 for (const f of Object.values(FIGHTERS)) $('rival').add(new Option(f.name, f.id));
 $('rival').value = settings.rival;
 $('rival').addEventListener('change', e => { settings.rival = e.target.value; save(); describe(); });
-$('look').add(new Option('Fighter’s own', 'own'));
-$('look').add(new Option('My Lumi from the Nook', 'mine'));
-for (const s of SKINS) $('look').add(new Option(s.name, s.id));
-$('look').value = settings.look;
-$('look').addEventListener('change', e => { settings.look = e.target.value; save(); preview(); });
+arrows($('cards'));
+arrows($('looks'));
+
+// Every look as a picture of the fighter wearing it, drawn one a frame so the screen never stalls
+const pictured = new Map();
+let toPicture = [];
+function lookList() {
+    const e = FIGHTERS[settings.fighter].element;
+    return [['own', 'Own', 'Fighter’s own look'],
+        ...TIERS.map(([id, tier]) => [id, skinName(e, id), `${skinName(e, id)} · ${tier} battle skin${id === 'legend' ? ', recolours effects too' : ''}`]),
+        ['mine', 'My Lumi', 'My Lumi from the Nook'], ...SKINS.map(k => [k.id, k.name, `${k.name} skin`])];
+}
+function drawLooks() {
+    const def = FIGHTERS[settings.fighter];
+    toPicture = [];
+    $('looks').textContent = '';
+    for (const [id, name, long] of lookList()) {
+        const b = document.createElement('button'), img = document.createElement('img'), label = document.createElement('span');
+        b.type = 'button'; b.dataset.id = id; b.title = long;
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-label', long);
+        if (id === 'legend') b.className = 'legend';
+        img.alt = ''; label.textContent = name;
+        const key = id === 'own' || TIERS.some(t => t[0] === id) ? `${def.id}|${id}` : id;
+        if (pictured.has(key)) img.src = pictured.get(key); else toPicture.push({ def, id, key, img });
+        b.append(img, label);
+        b.addEventListener('click', () => { settings.look = id; save(); checkLook(); preview(); });
+        $('looks').append(b);
+    }
+    checkLook();
+}
+function checkLook() {
+    check($('looks'), settings.look);
+    const now = lookList().find(l => l[0] === settings.look);
+    $('lookName').textContent = now[2];
+    const b = $('looks').querySelector('[aria-checked="true"]');
+    $('looks').scrollLeft = b.offsetLeft - $('looks').offsetLeft - $('looks').clientWidth / 2 + b.offsetWidth / 2;
+}
+let picturedAt = 0;
+function pictureOne() {
+    if (performance.now() - picturedAt < 120) return;  // spaced out, so the performance stays smooth meanwhile
+    picturedAt = performance.now();
+    const next = toPicture.shift();
+    if (!next) return;
+    pictured.set(next.key, portraits(next.def, resolveLook(next.id, next.def.element), 112, 104, { reach: 3.9 }));
+    next.img.src = pictured.get(next.key);
+}
 
 // Drag to turn the fighter round, scroll or pinch buttons to come closer
 canvas.addEventListener('pointerdown', e => { if (mode === 'menu') { dragging = e.clientX; spinV = 0; canvas.setPointerCapture(e.pointerId); } });
 canvas.addEventListener('pointermove', e => { if (dragging === null) return; spinV = (e.clientX - dragging) * 0.012; spin += spinV; dragging = e.clientX; });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { dragging = null; });
 const zoomBy = step => { zoom = Math.min(1.25, Math.max(0.6, zoom + step)); };
-$('pick').addEventListener('wheel', e => { if (!e.target.closest('#info, #cards, select')) zoomBy(Math.sign(e.deltaY) * 0.08); }, { passive: true });
+$('pick').addEventListener('wheel', e => { if (e.target.closest('#looks')) { $('looks').scrollLeft += e.deltaY; return; } if (!e.target.closest('#info, #cards, select')) zoomBy(Math.sign(e.deltaY) * 0.08); }, { passive: true });
 canvas.addEventListener('wheel', e => { if (mode === 'menu') zoomBy(Math.sign(e.deltaY) * 0.08); }, { passive: true });
 $('turnLeft').addEventListener('click', () => { spin -= 0.6; });
 $('turnRight').addEventListener('click', () => { spin += 0.6; });
@@ -416,7 +566,9 @@ function drawSettings() {
         let box;
         if (type === 'select') { box = document.createElement('select'); for (const q of CHOICES[key]) box.add(new Option(q[0].toUpperCase() + q.slice(1), q)); box.value = settings[key]; }
         else { box = document.createElement('input'); box.type = type === 'check' ? 'checkbox' : 'range'; if (type === 'check') box.checked = settings[key]; else { box.min = low; box.max = high; box.step = 0.1; box.value = settings[key]; } }
-        box.addEventListener('change', () => { settings[key] = type === 'check' ? box.checked : type === 'range' ? Number(box.value) : box.value; save(); applyQuality(); });
+        box.addEventListener('change', () => { settings[key] = type === 'check' ? box.checked : type === 'range' ? Number(box.value) : box.value;
+            save(); applyQuality();
+        });
         row.append(name, box);
         $('options').append(row);
     }
@@ -452,7 +604,6 @@ $('resetKeys').addEventListener('click', () => { settings.keys = defaultKeys(); 
 
 // --- buttons --------------------------------------------------------------------------------------------------
 $('fight').addEventListener('click', () => startMatch(settings.difficulty));
-canvas.addEventListener('pointerdown', skipIntro);
 $('train').addEventListener('click', () => startMatch('training'));
 $('random').addEventListener('click', () => { const ids = Object.keys(FIGHTERS); choose(ids[Math.floor(Math.random() * ids.length)]); });
 $('resume').addEventListener('click', resume);
@@ -471,12 +622,30 @@ if (onPhone) {
 }
 canvas.addEventListener('pointerdown', () => director.skip());
 addEventListener('keydown', e => {
-    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { if (mode === 'intro') { e.preventDefault(); skipIntro(); return; } if (director.cinematic && e.code !== 'Escape') director.skip(); }
+    if ((e.code === 'Space' || e.code === 'Enter') && director.cinematic) director.skip();
     if (mode === 'demo') { if (e.code === 'Escape') endDemo(); return; }
     if (e.code === 'Escape') { if (!$('settings').hidden) $('closeSettings').click(); else if (mode === 'pause') resume(); else if (mode === 'fight' && e.target !== canvas) pause(); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => pause());
+
+// --- a controller in the menus: the pad or stick moves between buttons, A presses ------------------------------
+let padWas = [];
+function padMenu() {
+    const pad = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean);
+    if (!pad) return;
+    const b = i => !!(pad.buttons[i] && pad.buttons[i].pressed), x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+    const now = [b(14) || b(12) || x < -0.6 || y < -0.6, b(15) || b(13) || x > 0.6 || y > 0.6, b(0)];
+    const hit = now.map((on, i) => on && !padWas[i]);
+    padWas = now;
+    if (mode === 'versus') { if (hit[2]) versus.skip(); return; }
+    const screen = ['settings', 'pause', 'over', 'pick'].map($).find(s => !s.hidden);
+    if (!screen || !hit.some(Boolean)) return;
+    const all = [...screen.querySelectorAll('button, select, input')].filter(el => !el.disabled && el.offsetParent && el.tabIndex >= 0 || el.getAttribute('role') === 'radio');
+    const at = all.indexOf(document.activeElement);
+    if (hit[2]) { if (at >= 0) all[at].click(); else all[0].focus(); }
+    else all[(Math.max(at, hit[0] ? 0 : -1) + (hit[0] ? -1 : 1) + all.length) % all.length].focus();
+}
 
 // --- the loop -------------------------------------------------------------------------------------------------
 function frame(now) {
@@ -485,21 +654,18 @@ function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (document.hidden) return;
+    padMenu();
+    if (mode === 'versus') return;  // the screen covers the arena, which is being made ready
     if (mode === 'pause') { touch.show(false); return; }  // nothing moves, nothing is redrawn
     // Upright there is no room for the controls: wait until the phone is turned
     if (mode === 'fight' && touching() && upright.matches) { pause(); return; }
-    touch.show(touching() && !!match && (mode === 'fight' || mode === 'intro'));
+    touch.show(touching() && !!match && mode === 'fight');
     if (match && mode !== 'demo') touch.update(match);
     time += dt;
     if (mode === 'fight') adapt(dt);
 
     if (match && camera.view) camera.clearViewOffset();
-    if (mode === 'intro') {
-        intro(dt);
-        hud.update(dt, match, camera, locked);
-        arena.update(time, physics.mover(), physics.crates.map(physics.crateState));
-        fx.update(dt, match, time);
-    } else if (match) {
+    if (match) {
         if (mode === 'demo' && !director.cinematic) demo.t++;
         const read = input.read(director.yaw);
         if (read.pause && mode === 'fight') { pause(); return; }
@@ -538,7 +704,7 @@ function frame(now) {
         arena.clearView(camera.position, match.fighters.map(f => f.pos));
         if (mode !== 'demo') hud.update(dt, match, camera, locked);
         arena.update(time, physics.mover(), physics.crates.map(physics.crateState));
-        fx.update(dt, match, time);
+        fx.update(dt, match, time, director.cinematic);
         audio.music(match, mode === 'fight');
         if (mode === 'fight' && overAt && time > overAt) finish();
         if (mode === 'demo') {
@@ -548,16 +714,20 @@ function frame(now) {
             if (demo.idle > 1.4) endDemo();
         }
     } else {
+        pictureOne();
         showOff(dt);
         arena.update(time, null, []);
         fx.update(dt, { fighters: [], shots: [], traps: [], patches: [], zones: [] }, time);
     }
     renderer.render(scene, camera);
+    efx.draw(camera);
 }
 
 // --- start ----------------------------------------------------------------------------------------------------
 applyQuality();
 choose(settings.fighter);
+// Build every effect's shaders now, so the first performance on this screen does not stall
+efx.ready.then(() => { if (mode !== 'menu') return; fx.warm(renderer); renderer.compile(scene, camera); efx.warm(camera); });
 for (const id of ['fight', 'train']) $(id).disabled = true;
 loadJolt().then(() => {
     $('loading').textContent = '';
@@ -573,5 +743,5 @@ requestAnimationFrame(frame);
 
 window.battleDebug = {
     get match() { return match; }, get mode() { return mode; }, settings, start: startMatch, pause, resume,
-    renderer, choose, get autoStep() { return step; },
+    renderer, choose, scene, camera, efx, get autoStep() { return step; },
 };
