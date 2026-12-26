@@ -178,6 +178,19 @@ class FocusManager:
         entries = [e for e in self._read() if e.get('date') == today]
         return {'minutes': sum(e.get('minutes', 0) for e in entries), 'sessions': sum(1 for e in entries if e.get('completed'))}
 
+    def day(self):
+        """Today's sessions for the dashboard's line of the day: when each ended ('HH:MM') and its minutes."""
+        today = date.today().isoformat()
+        return [{'end': e['time'], 'minutes': e.get('minutes', 0)} for e in self._read() if e.get('date') == today and e.get('time')]
+
+    def week(self):
+        """Minutes focused on each of the last seven days, oldest first; the last one is today."""
+        minutes = {}
+        for e in self._read():
+            minutes[e.get('date')] = minutes.get(e.get('date'), 0) + e.get('minutes', 0)
+        days = [date.today() - timedelta(days=n) for n in range(6, -1, -1)]
+        return [{'date': d.isoformat(), 'minutes': minutes.get(d.isoformat(), 0)} for d in days]
+
     def state(self):
-        return {'running': self.active, 'kind': self.kind, 'today': self.today(),
+        return {'week': self.week(), 'streak': self.streak(), 'running': self.active, 'kind': self.kind, 'today': self.today(),
                 'last_minutes': self.last_minutes, 'durations': DURATIONS, 'paused': self.paused}

@@ -193,7 +193,7 @@ export function createVerdant(scene, settings, camera, efx) {
         const view = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
         for (let i = 0; i < 14; i++) {
             const a = i / 14 * TAU, x = at.x + Math.sin(a) * (range - 0.35), z = at.z + Math.cos(a) * (range - 0.35);
-            if (Math.hypot(x, z) > ARENA.radius - 0.4) continue;  // none standing on the lava
+            if (Math.hypot(x, z) > (scene.userData.radius || ARENA.radius) - 0.4) continue;  // none standing on the lava
             // Saplings on the side facing the viewer, so the fight inside stays in sight
             const near = Math.cos(a - view);
             tree(x, at.y, z, (near > 0.4 ? 0.42 : near > -0.2 ? 0.8 : 1.35) * rand(0.85, 1.15), seconds - 0.25, 0.3 + (i % 5) * 0.06);

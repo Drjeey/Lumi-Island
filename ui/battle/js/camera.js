@@ -35,7 +35,7 @@ export function createDirector(camera, settings) {
                 k2 = k2 * k2 * (3 - 2 * k2);
                 const mix = n => from[n] + (to[n] - from[n]) * k2;
                 // A shot of the pair stands further back, so two bodies never fill the screen
-                const a = f.face + mix(1), d = mix(2) * (cine.both ? 1.35 : 1) * Math.max(1, 1.2 / aspect);
+                const a = f.face + mix(1), d = mix(2) * (cine.both ? 1.35 : 1) * Math.max(1, 1.2 / aspect) * (f.def.body.radius / 0.55) ** 0.7;
                 camera.position.set(f.pos.x + Math.sin(a) * d, Math.max(f.pos.y + 0.15, f.pos.y + 0.75 + mix(3)), f.pos.z + Math.cos(a) * d);
                 // Never behind a platform or pillar: come in as far as whatever is in the way
                 const middle = target.set(f.pos.x, f.pos.y + 1, f.pos.z), wall = physics.cast(middle, camera.position);
@@ -48,7 +48,7 @@ export function createDirector(camera, settings) {
             const dx = foe.pos.x - me.pos.x, dz = foe.pos.z - me.pos.z, apart = Math.hypot(dx, dz);
             if (won) { target.set(won.pos.x, won.pos.y + 1, won.pos.z); turn(won.face + (settings.reducedMotion ? 0 : Math.sin(performance.now() / 2600) * 0.5), k * 0.6); }
             else {
-                target.set((me.pos.x + foe.pos.x) / 2, Math.max(-1, (me.pos.y + foe.pos.y) / 2) + 1, (me.pos.z + foe.pos.z) / 2);
+                target.set((me.pos.x + foe.pos.x) / 2, Math.max(-2, (me.pos.y + foe.pos.y) / 2) + 1 + Math.min(0.5, Math.abs(foe.pos.y - me.pos.y) * 0.18), (me.pos.z + foe.pos.z) / 2);
                 // Locked on: ease round to see the two side by side, your fighter a little nearer
                 if (locked && orbit <= 0 && apart > 1.5) {
                     const behind = Math.atan2(-dx, -dz);
@@ -57,9 +57,16 @@ export function createDirector(camera, settings) {
                     turn(gap(sides[0]) < gap(sides[1]) ? sides[0] : sides[1], k * 0.22);
                 }
             }
+            // Where something huge fills one side, the camera keeps to the other
+            const court = physics.arena;
+            if (court.yawLimit) yaw = Math.max(-court.yawLimit, Math.min(court.yawLimit, Math.atan2(Math.sin(yaw), Math.cos(yaw))));
             const narrow = Math.max(1, 1.5 / aspect);
-            const far = won ? 6 : Math.min(27, (8.5 + apart * 0.8) * narrow);
-            const high = won ? 1.8 : 3.4 + apart * 0.22 + Math.abs(foe.pos.y - me.pos.y) * 0.2;
+            // A big body needs the camera further off
+            const big = 1 + Math.max(0, me.def.body.radius + foe.def.body.radius - 1.1) * 0.25;
+            // Height counts as distance too, so a fighter in the air stays in the picture
+            const spread = Math.hypot(apart, (foe.pos.y - me.pos.y) * 2.3);
+            const far = won ? 6 * big : Math.min(34, Math.max(court.stand || 0, (8.5 + spread * 0.8) * narrow * big));
+            const high = won ? 1.8 : 3.4 + apart * 0.22;
             look.lerp(target, k);
             want.set(look.x + Math.sin(yaw) * far, look.y + high, look.z + Math.cos(yaw) * far);
             const hit = physics.cast(look, want);

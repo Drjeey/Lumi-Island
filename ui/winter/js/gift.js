@@ -1,6 +1,6 @@
 // A gift is a link. Everything in it (who it is from, who it is for, a short message, how Lumi looks) is written after the
 // # of the address, which browsers never send to a server: only somebody holding the link can read it. No drawing here.
-export const SITE = 'https://lumi-winterlight.netlify.app/';   // the public copy, built by design/make_winter_site.py
+export const SITE = 'https://winterlight-realms.pages.dev/';   // the public copy, built by design/make_winter_site.py
 const LIMIT = { t: 24, f: 24, m: 160 };
 const tidy = (v, n) => [...String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+/g, ' ').trim()].slice(0, n).join('');
 export function clean(raw) {

@@ -6,7 +6,7 @@ const dom = {
     batVal: $('bat-val'), batLabel: $('bat-label'), netIcon: $('net-icon'), netVal: $('net-val'),
     statusUi: $('status-ui'), statusIcon: $('status-icon'), statusText: $('status-text'),
     toastText: $('toast-text'), volumeIcon: $('volume-icon'), volumeBar: $('volume-bar'), volumeVal: $('volume-val'),
-    focusTime: $('focus-timer'), focusLabel: $('focus-label'), focusBar: $('focus-progress-bar'), 
+    focusTime: $('focus-timer'), focusLabel: $('focus-label'), 
     mediaArt: $('media-art'), mediaTitle: $('media-title'), mediaEq: $('media-eq'),
     musicUi: $('music-ui'), albumArt: $('album-art'), trackTitle: $('track-title'), trackSub: $('track-sub'),
     btnPlay: $('btn-play'), playIcon: $('play-icon'),
@@ -32,7 +32,7 @@ const TEXT_PANELS = ['notes', 'command', 'chat', 'agents', 'permission', 'action
 // Panels whose height is set here from what's in them; the others have theirs in island.css
 const SIZED_PANELS = ['command', 'chat', 'agents', ...TOOL_PANELS];
 // Where Lumi sits under each island size (the command bar's and chat's heights vary, see lumiTop)
-const LUMI_TOP = { idle: 60, dashboard: 130, music: 176, notes: 206, menu: 90, focus: 166 };
+const LUMI_TOP = { idle: 60, dashboard: 214, music: 170, notes: 206, menu: 90, focus: 222 };
 
 let state = 'idle';
 let prefs = { motion: 'system', lumi_visible: true, scroll_volume: true, hotkey: 'Win+Alt+Space' };
@@ -405,10 +405,13 @@ function onLevel(d) {
     clearTimeout(levelTimers[kind + '-pulse']);
     if (d.end || intensity === 'off') {
         delete dom.lumi.dataset[kind];
+        dom.statusUi.classList.remove('hears');
         dom.lumi.style.setProperty(prop, 0);
         return;
     }
     dom.lumi.dataset[kind] = '';
+    dom.statusUi.style.setProperty('--level', d.value);
+    dom.statusUi.classList.add('hears');
     dom.lumi.style.setProperty(prop, d.value);
     // A word starting opens the mouth; it nearly closes again until the next word
     if (d.pulse) levelTimers[kind + '-pulse'] = setTimeout(() => dom.lumi.style.setProperty(prop, 0.15), 140);
@@ -644,6 +647,8 @@ function setSkin(name) {
 // --- STATE ENGINE ---
 function lumiTop(st) {
     if (peeking && st === 'idle') return peekTop();
+    if (st === 'music' && !$('seek').hidden) return LUMI_TOP.music + 30;
+    if (st === 'focus' && focusRunning) return LUMI_TOP.focus - 44;
     if (st === 'action') return dom.island.offsetTop + (dom.island.classList.contains('tall') ? 330 : 200) + 16;
     if (st === 'permission') return dom.island.offsetTop + 238 + 16;
     if (SIZED_PANELS.includes(st)) return dom.island.offsetTop + parseFloat(dom.island.style.height || 300) + 16;
@@ -705,6 +710,9 @@ function renderCompact() {
     else if (agent) act = 'agent';
     else if (focusRunning) act = 'focus';
     else if (stopwatchRunning()) act = 'stopwatch';
+    else if (nextReminder() && minutesTo(nextReminder()) <= 15) act = 'next';
+    else if (media.active && media.playing) act = 'media';
+    else if (nextReminder()) act = 'next';
     else if (media.active) act = 'media';
     else if (nextDeadline()) act = 'due';  // only when nothing live needs the space
     const badge = act === 'focus' && !!agent && agent.status === 'running';
@@ -714,7 +722,8 @@ function renderCompact() {
         + (act === 'status' && currentRun ? ' can-stop' : '') + (act === 'status' && liveVoice ? ' can-mute' : '') + (act === 'agent' && agent.status !== 'running' ? ' agent-' + (agent.status === 'done' ? 'done' : 'failed') : '')
         + (!act && notices.unread ? ' unread' : '') + ' pywebview-drag-region';
     if (act === 'stopwatch') tickStopwatch();
-    if (!act || act === 'media' || act === 'due') queueMicrotask(showWaitingNotice);
+    if (act === 'next') renderNext();
+    if (!act || ['media', 'due', 'next'].includes(act)) queueMicrotask(showWaitingNotice);
     if (act === 'agent') renderAgentPill(agent);
     if (act === 'due') {
         const next = nextDeadline();
@@ -725,11 +734,15 @@ function renderCompact() {
     if (act === 'status') fitStatus();
     // What a screen reader hears, and what Enter will open
     else dom.island.setAttribute('aria-label', compactLabel(act));
+    syncCompactWidth(act);
+    renderMini(act);
 }
 function compactLabel(act) {
     if (act === 'media') return `Now playing: ${media.title || 'music'}${media.artist ? ' by ' + media.artist : ''}. Press Enter for the player`;
     if (act === 'focus') return `${focusKind === 'break' ? 'Break' : 'Focus'}, ${dom.focusTime.textContent} left${dom.focusAgent.hidden ? '' : ', and an agent is working'}. Press Enter for the timer`;
     if (act === 'toast') return dom.toastText.textContent;
+    if (act === 'battery') return `${$('bt-text').textContent}, ${power.level} percent`;
+    if (act === 'next') return `${nextReminder().text}, ${inWords(nextReminder())}. Press Enter for your reminders`;
     if (act === 'notice') return `${notice.app}: ${notice.title}. Press Enter to see your notifications`;
     if (act === 'stopwatch') return 'Stopwatch running. Press Enter to open it';
     if (!act && notices.unread) return `Lumi Island, ${notices.unread} unread ${notices.unread === 1 ? 'notification' : 'notifications'}. Press Enter to open the dashboard`;
@@ -769,8 +782,9 @@ function renderMedia() {
     dom.albumArt.style.backgroundImage = m.art ? `url("${m.art}")` : '';
     dom.albumArt.classList.toggle('has-art', !!m.art);
     dom.albumArt.classList.toggle('paused', m.active && !m.playing);
+    tintFromArt();
+    renderSong();
     dom.playIcon.setAttribute('href', m.playing ? '#i-pause' : '#i-play');
-    dom.playIcon.parentElement.classList.toggle('solid', !m.playing);
     dom.btnPlay.setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
     if (state === 'idle') renderCompact();
 }
@@ -778,13 +792,15 @@ function renderMedia() {
 function renderStats(data) {
     // bat is null on machines without a battery
     const onAC = data.bat === null;
-    dom.ramRing.style.setProperty('--pct', data.ram + '%');
+    dom.ramRing.style.setProperty('--v', data.ram / 100);
     dom.ramRing.classList.toggle('high', !!data.ram_high);
     dom.ramVal.textContent = data.ram + '%';
     dom.ramLabel.textContent = data.ram_high ? 'Memory high' : 'Memory';
-    dom.batRing.style.setProperty('--pct', (onAC ? 100 : data.bat) + '%');
+    dom.batRing.style.setProperty('--v', (onAC ? 100 : data.bat) / 100);
+    dom.batRing.classList.toggle('low', !onAC && !data.charging && data.bat <= 20);
     dom.batVal.textContent = onAC ? 'AC' : data.bat + '%';
-    dom.batLabel.textContent = onAC ? 'Plugged in' : (data.charging ? 'Charging' : 'Battery');
+    dom.batLabel.textContent = onAC ? 'Plugged in' : data.charging ? 'Charging' : data.left ? spanWords(data.left).trim() : 'Battery';
+    dom.batLabel.parentElement.title = data.left ? `About ${spanWords(data.left).trim()} left` : '';
     dom.netVal.textContent = data.online === null ? 'Checking' : (data.online ? 'Online' : 'Offline');
     dom.netIcon.classList.toggle('online', data.online === true);
     dom.netIcon.classList.toggle('offline', data.online === false);
@@ -842,6 +858,8 @@ window.updateState = function(msg) {
         case 'bond_up': showBondUp(data); return;
         case 'snack': showSnack(data.snack); return;
         case 'reminder': showReminder(data); return;
+        case 'upcoming': setUpcoming(data.items); return;
+        case 'battery': showBattery(data); return;
         case 'notice': showNotice(data); return;
         case 'notice_summary': showNotice({ id: 0, app: 'While you were busy', title: `${data.count} ${data.count === 1 ? 'notification' : 'notifications'} came in`, body: '' }); return;
         case 'notices': setNotices(data); return;
@@ -858,7 +876,11 @@ window.updateState = function(msg) {
             dom.focusTime.textContent = dom.fpTime.textContent = data.timer;
             focusPaused = !!data.paused;
             dom.focusLabel.textContent = focusPaused ? 'Paused' : focusKind === 'break' ? 'Break' : 'Focus';
-            dom.focusBar.style.width = $('fp-bar').style.width = (100 * (1 - data.remaining / data.total)) + '%';
+            focusShare = data.remaining / data.total;
+            setPart($('focus-gauge'), focusShare);
+            drawScale(data.total, data.remaining);
+            focusEnd = focusEnds(data.remaining);
+            $('focus-ui').classList.toggle('named', focusPaused || focusKind === 'break');
             if (state === 'dashboard') renderDashNow();
             syncFocusButton();
             if (state === 'focus') renderFocusPanel();
@@ -874,6 +896,7 @@ window.updateState = function(msg) {
             focusRunning = false;
             focusPaused = false;
             if (data.today) focusInfo.today = data.today;
+            if (data.today && focusInfo.week) focusInfo.week.at(-1).minutes = data.today.minutes;
             if (state === 'dashboard') renderDashNow();
             syncFocusButton();
             if (state === 'focus') renderFocusPanel();
@@ -942,7 +965,11 @@ window.updateState = function(msg) {
         hideBubble();
     }
 
+    if (st === 'music') renderSong();
     if (st === 'dashboard' && 'ram' in data) {
+        dayDone = data.day || [];
+        upcoming = data.upcoming || upcoming;
+        renderDay();
         if (data.today) focusInfo.today = data.today;
         renderDashNow();
     }
@@ -973,6 +1000,7 @@ function fitStatus() {
     const label = Math.ceil(measureCtx.measureText(dom.statusText.textContent).width);
     const stop = (currentRun ? 30 : 0) + (liveVoice ? 30 : 0);  // the stop and mute buttons, each with the gap before it
     dom.island.style.setProperty('--status-w', Math.min(280, Math.max(140, 14 + 16 + 8 + label + stop + 14 + 4)) + 'px');
+    if (state === 'idle' && dom.island.classList.contains('act-status')) syncCompactWidth('status');
 }
 
 function syncFocusButton() {
@@ -983,19 +1011,23 @@ function syncFocusButton() {
 // --- FOCUS PANEL ---
 function renderFocusPanel() {
     const t = focusInfo.today || { minutes: 0, sessions: 0 };
-    dom.fpToday.textContent = `Today: ${t.minutes} min · ${t.sessions} ${t.sessions === 1 ? 'session' : 'sessions'}`;
+    $('fp-total').innerHTML = bigSpan(t.minutes);
+    dom.fpToday.textContent = focusInfo.streak > 1 ? `today, ${focusInfo.streak} days in a row` : 'today';
+    $('fp-kind').textContent = focusKind === 'break' ? 'Break' : 'Focus';
     dom.fpUi.classList.toggle('running', focusRunning);
     dom.fpUi.classList.toggle('on-break', focusRunning && focusKind === 'break');
     if (focusRunning) {
-        $('fp-note').textContent = `${focusPaused ? 'Paused' : focusKind === 'break' ? 'Break' : 'Focusing'} · ${t.minutes} min today`;
+        $('fp-note').textContent = focusPaused ? 'Paused' : focusEnd;
         $('fp-pause-icon').setAttribute('href', focusPaused ? '#i-play' : '#i-pause');
         $('fp-pause').setAttribute('aria-label', focusPaused ? 'Resume' : 'Pause');
         $('fp-pause').title = focusPaused ? 'Resume' : 'Pause';
     }
     dom.fpTitle.textContent = focusRunning && focusKind === 'break' ? 'Break' : 'Focus';
     dom.fpChips.innerHTML = (focusInfo.durations || [15, 25, 45, 60]).map(m =>
-        `<button class="fp-chip" type="button" role="radio" aria-checked="${m === focusMinutes}" tabindex="${m === focusMinutes ? 0 : -1}" data-min="${m}">${m} min</button>`).join('');
-    dom.fpStart.textContent = `Start ${focusMinutes} min`;
+        `<button type="button" role="radio" aria-checked="${m === focusMinutes}" tabindex="${m === focusMinutes ? 0 : -1}" data-min="${m}">${m}<small>min</small></button>`).join('');
+    dom.fpStart.setAttribute('aria-label', `Start ${focusMinutes} minutes of focus`);
+    dom.fpStart.title = `Start ${focusMinutes} min`;
+    renderWeek();
 }
 dom.fpChips.addEventListener('click', e => {
     const b = e.target.closest('[data-min]');
@@ -1016,11 +1048,15 @@ $('fp-stop').addEventListener('click', () => call('stop_focus'));
 $('fp-pause').addEventListener('click', () => call('toggle_focus_pause'));
 
 // The dashboard leads with what's happening; the PC's figures are behind their own button
-let focusPaused = false;
+let focusPaused = false, focusEnd = '';
 function renderDashNow() {
     const today = (focusInfo.today || {}).minutes || 0;
-    $('dash-big').textContent = focusRunning ? dom.focusTime.textContent : today;
-    $('dash-sub').textContent = focusRunning ? (focusPaused ? 'paused' : focusKind === 'break' ? 'left of your break' : 'left of your focus') : 'min focused today';
+    const soon = !focusRunning && nextReminder();  // what's coming matters more than what's been
+    $('dash-now').classList.toggle('coming', !!soon);
+    $('dash-big').textContent = focusRunning ? dom.focusTime.textContent : soon ? shortTo(soon) : '';
+    if (!focusRunning && !soon) $('dash-big').innerHTML = bigSpan(today);
+    $('dash-sub').textContent = soon ? soon.text : focusRunning ? (focusPaused ? 'paused' : focusKind === 'break' ? 'left of your break' : 'left of your focus') : 'focused today';
+    $('dash-now').classList.toggle('break', focusRunning && focusKind === 'break');
 }
 
 // When a session ends, offer the natural next step
@@ -1762,6 +1798,7 @@ function openFromCompact() {
     if (state !== 'idle') return;
     if (dom.island.classList.contains('act-notice')) { endNotice(); openTool('alerts'); }
     else if (dom.island.classList.contains('act-stopwatch')) openTool('stopwatch');
+    else if (dom.island.classList.contains('act-next')) openTool('remind');
     else if (dom.island.classList.contains('act-agent')) call('open_agents');
     else if (dom.island.classList.contains('act-media')) call('open_music');
     else if (dom.island.classList.contains('act-focus')) call('open_focus');
@@ -2058,6 +2095,8 @@ const hitTargets = [
     // The painted area must stay inside what's drawn, or it shows as a dark patch: the star needs a smaller oval
     { el: dom.lumiBody, inset: () => (dom.lumi.dataset.skin === 'star' ? 13 : 4), ellipse: true, moving: lumiCovered },
     { el: dom.mic, inset: 1, ellipse: true },
+    // The second activity: painted once it has arrived, never while it slides or grows
+    { el: $('island-mini'), inset: 2, ellipse: true, moving: () => $('island-mini').classList.contains('shown') && !$('island-mini').getAnimations().length ? null : 'none' },
     // A closing card stays on screen a moment longer than this paint (island.css), so the paint never shows by itself;
     // a card getting shorter does the same (showCard)
     { el: dom.card, inset: 2, shown: () => dom.card.classList.contains('visible'), height: () => cardShrinkingTo }
@@ -2144,6 +2183,7 @@ function init() {
         setNotices(info.notices);
         if (info.media) { media = info.media; renderMedia(); }
         setDeadlines(info.deadlines);
+        setUpcoming(info.upcoming);
         showSnack(info.snack);
         if (info.agents) onAgents(info.agents);
         if (info.permission_requests) onPermissionRequests(info.permission_requests);

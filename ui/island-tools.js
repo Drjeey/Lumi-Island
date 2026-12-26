@@ -48,7 +48,7 @@ function renderToolbox() {
         const on = choosingTools ? pins.includes(id) : id === 'quiet' && notices.quiet === 'asked';
         const count = id === 'alerts' && notices.unread ? `<b class="count">${notices.unread}</b>` : '';
         const pressed = choosingTools || id === 'quiet' ? ` aria-pressed="${on}"` : '';
-        return `<button type="button" class="tb-tool${on ? ' on' : ''}" data-tool="${id}"${pressed}>${iconSvg(icon)}<span>${label}</span>${count}</button>`;
+        return `<button type="button" class="tb-tool row-${name.toLowerCase()}${on ? ' on' : ''}" data-tool="${id}"${pressed}>${iconSvg(icon)}<span>${label}</span>${count}</button>`;
     }).join('')).join('');
 }
 $('tb-grid').addEventListener('click', e => {
@@ -84,7 +84,7 @@ function toggleQuiet() {
 }
 
 // --- opening one of these panels ---
-const PANEL_HEIGHT = { tools: 336, stopwatch: 104, controls: 252 };  // the others fit what's in them
+const PANEL_HEIGHT = { tools: 336, controls: 254 };  // the others fit what's in them
 function openTool(name) {
     if (permissionRequests.length) return;
     if (name === 'tools') { choosingTools = false; renderToolbox(); }
@@ -120,13 +120,14 @@ async function loadControls() {
     showVolumeRow(now.volume);
     showMicRow(now.mic);
     $('ct-brightness-row').hidden = now.brightness === null;
-    if (now.brightness !== null) $('ct-brightness').value = now.brightness;
-    if (state === 'controls') sizePanel(PANEL_HEIGHT.controls - (now.brightness === null ? 40 : 0));
+    if (now.brightness !== null) { $('ct-brightness').value = now.brightness; fillRange($('ct-brightness')); }
+    if (state === 'controls') sizePanel(PANEL_HEIGHT.controls - (now.brightness === null ? 50 : 0));
 }
 function showVolumeRow(volume) {
     $('ct-volume').disabled = $('ct-mute').disabled = !volume;
     if (!volume) return;
     $('ct-volume').value = volume.level;
+    fillRange($('ct-volume'));
     $('ct-mute').setAttribute('aria-pressed', volume.muted);
     $('ct-mute').setAttribute('aria-label', volume.muted ? 'Unmute sound' : 'Mute sound');
     $('ct-mute').querySelector('use').setAttribute('href', volume.muted ? '#i-mute' : '#i-volume');
@@ -136,7 +137,9 @@ function showMicRow(mic) {
     b.disabled = !mic;
     b.setAttribute('aria-pressed', !!(mic && mic.muted));
     b.querySelector('use').setAttribute('href', mic && mic.muted ? '#i-micoff' : '#i-mic');
-    b.querySelector('span').textContent = !mic ? 'No microphone' : mic.muted ? 'Microphone off for every app' : 'Microphone on';
+    b.querySelector('span').textContent = !mic ? 'No mic' : mic.muted ? 'Mic off' : 'Mic on';
+    b.setAttribute('aria-label', !mic ? 'No microphone' : mic.muted ? 'Microphone is off for every app. Turn it on' : 'Microphone is on. Turn it off for every app');
+    b.title = mic && mic.muted ? 'Off for every app' : '';
 }
 // While a slider moves, only the newest value is sent, one at a time
 function sendLatest(method, after) {
@@ -230,9 +233,9 @@ function renderStopwatch() {
     $('sw-go').textContent = running ? 'Pause' : ms ? 'Carry on' : 'Start';
     $('sw-lap').textContent = running ? 'Lap' : 'Reset';
     $('sw-lap').disabled = !ms;
-    const height = stopwatch.laps.length ? 128 : 104;
+    const height = 172;
     if (state === 'stopwatch' && dom.island.style.height !== height + 'px') sizePanel(height);
-    $('sw-laps').textContent = stopwatch.laps.slice(-3).map((lap, i, shown) => `Lap ${stopwatch.laps.length - shown.length + i + 1}  ${clockText(lap, true)}`).join('   ·   ');
+    renderLaps(ms);
 }
 // Ten times a second while its panel is open, once a second in the compact island, and not at all out of sight
 function tickStopwatch() {

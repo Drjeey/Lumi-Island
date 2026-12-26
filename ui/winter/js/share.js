@@ -4,6 +4,8 @@ import { wrap, home } from './gift.js';
 const inApp = () => { try { const p = window.parent; return p !== window && p.pywebview && p.pywebview.api && p.pywebview.api.winter_photo ? p.pywebview.api : null; } catch (e) { return null; } };
 const link = () => home(location), date = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
+export async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = 0; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} t.remove(); return ok; } }
+
 export function createShare({ $, settings, canvas, redraw, where, show, back, audio, note, save }) {
     let card = null, url = '';
     // --- the postcard ---
@@ -34,7 +36,6 @@ export function createShare({ $, settings, canvas, redraw, where, show, back, au
     function ready() { const ok = !!link() && !!($('giftFrom').value.trim() || $('giftText').value.trim()); $('giftCopy').disabled = $('giftSend').disabled = !ok; $('giftSaid').textContent = link() ? '' : 'Gifts need the web version of Winterlight.'; }
     for (const id of ['giftTo', 'giftFrom', 'giftText']) $(id).addEventListener('input', ready);
     function sent() { if (!settings.log.includes('wrapped')) settings.log.push('wrapped'); save(); audio.play('cups'); }
-    async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = 0; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} t.remove(); return ok; } }
     $('giftCopy').addEventListener('click', async () => { const ok = await copy(address()); $('giftSaid').textContent = ok ? 'Copied. Paste it to your friend: the gift will be waiting under the tree.' : 'Copying was refused. Here it is: ' + address(); if (ok) sent(); });
     $('giftSend').addEventListener('click', async () => { const w = words(); try { await navigator.share({ title: 'A gift from Winterlight', text: `${w.from.trim() || 'Somebody'} left you a gift under the tree in Winterlight.`, url: address() }); sent(); $('giftSaid').textContent = 'On its way.'; } catch (e) { if (e.name !== 'AbortError') $('giftSaid').textContent = 'Sharing did not work here. Copy the link instead.'; } });
     $('giftDone').addEventListener('click', back);

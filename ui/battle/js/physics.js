@@ -1,6 +1,6 @@
 // Jolt wrapper: the static arena, a moving platform, breakable crates and the two fighters' CharacterVirtuals.
 import initJolt from '../vendor/jolt-physics.wasm-compat.js';
-import { ARENA, RULES, TICK } from './data.js';
+import { ARENA, RULES, BODY, TICK } from './data.js';
 
 let ready = null;
 export const loadJolt = () => ready || (ready = initJolt());
@@ -9,7 +9,7 @@ export async function joltMemory() { const J = await loadJolt(), i = J.JoltInter
 
 const STILL = 0, MOVING = 1;
 
-export async function createPhysics() {
+export async function createPhysics(arena = ARENA) {
     const J = await loadJolt();
     const settings = new J.JoltSettings();
     const pairs = new J.ObjectLayerPairFilterTable(2);
@@ -46,12 +46,19 @@ export async function createPhysics() {
     }
     const box = (hx, hy, hz) => new J.BoxShape(v3(hx, hy, hz), 0.05, null);
 
-    add(new J.CylinderShape(1, ARENA.radius, 0.05, null), 0, -1, 0, J.EMotionType_Static, 'stone');
-    for (const l of ARENA.ledges) add(box(l.hx, l.hy, l.hz), l.x, l.y, l.z, J.EMotionType_Static, 'metal');
-    for (const p of ARENA.pillars) add(new J.CylinderShape(p.h / 2, p.r, 0.05, null), p.x, p.h / 2, p.z, J.EMotionType_Static, 'stone');
-    const m = ARENA.mover;
-    const mover = add(box(m.hx, m.hy, m.hz), m.x, m.y, m.z, J.EMotionType_Kinematic, 'metal');
-    const crates = ARENA.crates.map(c => ({ body: add(box(0.55, 0.55, 0.55), c.x, 0.56, c.z, J.EMotionType_Dynamic, 'wood'), alive: true }));
+    const floorY = arena.floorY || 0;
+    const slab = radius => add(new J.CylinderShape(1, radius, 0.05, null), 0, floorY - 1, 0, J.EMotionType_Static, 'stone');
+    let floor = arena.open ? null : slab(arena.radius);
+    // Stone standing up from the pool bed, its top level with the old floor
+    if (arena.island) add(new J.CylinderShape(-floorY / 2, arena.island.r, 0.05, null), 0, floorY / 2, 0, J.EMotionType_Static, 'stone');
+    for (const b of arena.blocks || []) add(box(b.hx, -floorY / 2, b.hz), b.x, floorY / 2, b.z, J.EMotionType_Static, 'stone');
+    for (const l of arena.ledges) add(box(l.hx, l.hy, l.hz), l.x, l.y, l.z, J.EMotionType_Static, 'metal');
+    const pillars = arena.pillars.map(p => add(new J.CylinderShape(p.h / 2, p.r, 0.05, null), p.x, floorY + p.h / 2, p.z, J.EMotionType_Static, 'stone'));
+    let level = arena.water ? arena.water.low : 0;  // where the water stands, for what floats on it
+    const spot = (m, t) => { const u = Math.sin(t * Math.PI * 2 / m.period + m.phase); return [m.x + m.swing[0] * u, (m.float ? level : m.y) + m.swing[1] * u, m.z + m.swing[2] * u]; };
+    const movers = arena.movers.map(m => ({ m, body: add(box(m.hx, m.hy, m.hz), ...spot(m, 0), J.EMotionType_Kinematic, 'metal') }));
+    const floes = new Set();  // rafts of ice, made and melted as the fight goes
+    const crates = arena.crates.map(c => ({ body: add(box(0.55, 0.55, 0.55), c.x, 0.56, c.z, J.EMotionType_Dynamic, 'wood'), alive: true }));
 
     const bpFilter = new J.DefaultBroadPhaseLayerFilter(jolt.GetObjectVsBroadPhaseLayerFilter(), MOVING);
     const layerFilter = new J.DefaultObjectLayerFilter(jolt.GetObjectLayerPairFilter(), MOVING);
@@ -59,8 +66,8 @@ export async function createPhysics() {
     const update = new J.ExtendedUpdateSettings();
     const characters = [];
 
-    function character(x, y, z) {
-        const half = 0.3, radius = RULES.radius;
+    function character(x, y, z, size = BODY) {
+        const { half, radius } = size;
         const s = new J.CharacterVirtualSettings();
         const capsule = new J.CapsuleShapeSettings(half, radius);
         const lift = new J.RotatedTranslatedShapeSettings(v3(0, half + radius, 0), quat, capsule);
@@ -104,6 +111,12 @@ export async function createPhysics() {
         return collector.HadHit() ? collector.mHit.mFraction : null;
     }
 
+    function drop(body) {
+        all.splice(all.indexOf(body), 1);
+        bodies.RemoveBody(body.GetID());
+        bodies.DestroyBody(body.GetID());
+    }
+
     let clock = 0;
     const read = body => {
         const p = body.GetPosition(), q = body.GetRotation();
@@ -118,14 +131,36 @@ export async function createPhysics() {
     }
 
     return {
-        character, cast, crates, removeCrate,
-        step() {
+        arena, character, cast, crates, removeCrate,
+        // The floor cut back to a smaller circle: whatever stood outside it falls
+        setFloor(radius) {
+            drop(floor);
+            floor = slab(radius);
+            for (const c of crates) if (c.alive) bodies.ActivateBody(c.body.GetID());
+        },
+        // Stone that appears and goes during a fight: the Colossus's ledges
+        addBlock: b => add(box(b.hx, b.hy, b.hz), b.x, b.y, b.z, J.EMotionType_Static, 'stone'),
+        removeBlock: body => drop(body),
+        removePillar(i) { if (pillars[i]) { drop(pillars[i]); pillars[i] = null; } },
+        addFloe(x, z, half) {
+            const floe = { x, z, body: add(box(half, 0.16, half), x, level - 0.1, z, J.EMotionType_Kinematic, 'ice') };
+            floes.add(floe);
+            return floe;
+        },
+        removeFloe(floe) {
+            if (!floes.delete(floe)) return;
+            all.splice(all.indexOf(floe.body), 1);
+            bodies.RemoveBody(floe.body.GetID());
+            bodies.DestroyBody(floe.body.GetID());
+        },
+        step(water) {
             clock += TICK;
-            const x = m.x + Math.sin(clock * Math.PI * 2 / m.period) * m.swing;
-            mover.MoveKinematic(r3(x, m.y, m.z), quat, TICK);
+            if (water !== undefined && water !== null) level = water;
+            for (const { m, body } of movers) body.MoveKinematic(r3(...spot(m, clock)), quat, TICK);
+            for (const f of floes) f.body.MoveKinematic(r3(f.x, level - 0.1, f.z), quat, TICK);
             jolt.Step(TICK, 1);
         },
-        mover: () => read(mover),
+        movers: () => movers.map(({ body }) => read(body)),
         crateState: crate => (crate.alive ? read(crate.body) : null),
         pushCrate(crate, x, y, z) { if (crate.alive) { bodies.ActivateBody(crate.body.GetID()); bodies.AddImpulse(crate.body.GetID(), v3(x, y, z)); } },
         destroy() {

@@ -3788,6 +3788,193 @@ Waiting for the user to approve the look before it is repeated for other fighter
 - Checked: 21 battle tests (every skin changes the outline and leaves both eyes visible); in a real window, all seven performances and legendaries, 22 fights with memory level, loads about 0.5 s, ultimates 53-57 fps with the processor free (35-45 fps when other programs held it at 100%, stage 3's build likewise); desktop, phone portrait and landscape layouts; arrow keys; key skip.
 - Not checked: the sounds by ear, a real controller, a real phone, Low quality, screen reader, the reduced-motion screen by eye.
 
+### Battle Realm stage 5: creatures (25 Dec)
+
+- Three creature fighters, also rivals, under a "Creatures" heading: Gargoyle (Wing Gust, Dive Slam, Stone Skin, Cathedral of Spires), Dragon (tail sweep, Cinder Spit, Wing Leap, Long Breath, Skyfire) and Abyss Beast (Devouring Orb, Grasping Deep, Burrow, The Maw). Each has two power combos.
+- Body size is now fighter data (`BODY` in `js/data.js`) and is used by physics, melee, shots, traps, pushing apart, blinks, the rival, camera and health markers. The Lumis' numbers are unchanged.
+- New move kinds in `sim.js`: `leap`, `line`, `burrow`.
+- Bodies in `js/creatures.js` behind `buildFighter`, the same interface as a Lumi. The Dragon is the Dragon Realms rig, copied into `js/dragon/` by `design/make_battle_dragon.py` (run it again after changing the rig). Effects in `js/creature-fx.js`; a synthesised voice each.
+- Creatures have no battle skins or wardrobe looks: the strip is hidden for them.
+- Fixed on the way: finished fighter bodies now free their textures and skeletons (the Dragon leaked about 4 textures a match); the first pick of the Dragon froze the screen for 2 s (now warmed while the screen loads, worst frame 67 ms); the ten-card list overlapped the title.
+- Balance, Hard rival v Hard rival, 450 matches each: 46% to 54%. `power`: ember 1.28, frost 1.21, volt 0.58, nova 1.17, verdant 0.86, shadow 0.78, lumen 1.11, gargoyle 1.21, dragon 1.6, abyss 0.92.
+- Checked: 25 battle tests; all 18 creature moves (light, heavy and four others each) in a real window with pictures (`design/effekseer/stage5-*.jpg`), no script errors; ultimates 60 fps at Medium; scene shapes and textures level over 20 matches.
+- Not checked: sounds by ear, hand play, Low quality, a real phone, hit reaction, dizzy and victory poses by eye, air moves and the slam, the move demos on the selection screen, the 20-match run was not repeated after the last small changes (crack brightness, portrait distance, Dragon power). Two window captures stalled once each and did not on rerun; cause not proven (the window losing focus is the likely one).
+
+### Battle Realm: creature redesign and four arenas (25 Dec)
+
+- **Gargoyle** is now a dark plated golem: gold light in the cracks and joints, carved signs, heavy fists, moss, stone wings and horns. **Dragon** has elder colours, two great horns, a glow that swells before it breathes. **Abyss Beast** is rebuilt: hooded mantle, one great eye with lesser ones, two rings of teeth, eight tentacles with suckers, crown of spines. Moves and numbers unchanged.
+- **Arenas**, picked beside Rival and Difficulty and remembered: Ember Colosseum (lava), Mossgate Ruins (jungle, water), Frostpeak Summit (snow, aurora, cloud sea), Astral Sanctum (runes, floating stones, nebula). One shared layout, so rules and balance do not change. Each has its own painted floor and sky, lighting, drifting particles and colour grade (grade off on Low and high contrast). Reduced motion holds the scenery still.
+- Everything is painted and shaped in code (`js/textures.js`, `js/arena-themes.js`, `js/arena.js`). No downloads.
+- Fixed on the way: the selection screen showed a creature far off (its camera measured a strip that creatures do not have).
+- For speed: still pieces are welded (`weld` in `textures.js`), teeth and suckers are drawn as batches, small parts cast no shadow, only play surfaces catch shadows, the arena uses a lighter material and shadows use the harder-edged kind.
+- **Speed, on this PC's Intel graphics, real window:** frame work for Ember v Frost 19 ms against 17 ms before this change; creature v creature 25 to 26 ms. On Auto, Ember v Frost held 55 fps (same as before) at 85% resolution (before: full), and Dragon v Abyss Beast 47 fps at 65% with shadows off. Fixed at Medium, the last run over all four arenas gave 25 to 34 fps with two creatures and 39 to 42 fps for Ember v Frost in Astral Sanctum. **The 60 fps Medium target is not met.** Visiting an arena for the first time pauses the selection screen for about 1.2 to 1.9 s while it is painted. No script errors; shapes and textures did not grow over 20 matches. Figures on this PC swung widely between runs.
+- Checked: 25 battle tests; the four arenas and three bodies by eye in stills and window captures.
+- Not checked: hand play, every creature move since the redesign by eye, hit, dizzy and victory poses, Low quality, a real phone, arena picker by keyboard or controller.
+
+### Battle Realm next evolution, stage 0: speed and footing (25 Dec)
+
+Plan: `design/lumi-next-evolution-plan.md` (approved 25 Dec). Not committed.
+
+Changed:
+- Floor, rock and wood are painted on a background thread (`ui/battle/js/arena-painter.js`). All four places are
+  painted one after another after the screen opens; a fight waits if its place is not ready.
+- A place already visited is kept built, so going back to it is instant.
+- Only big creature parts cast shadows: about 50 fewer draws in a creature fight (299 to 248 in one measured pair).
+- `design/measure_battle.py` measures the arena-switch freeze and three match-ups in a real window at Medium.
+
+Speed on this PC (Intel Iris Xe, mains power, 1266 wide):
+- Switching arena: the screen stood still about 1.6 to 2 s before (painting alone, timed in Node); now 0.25 to
+  0.9 s on first build and under 0.1 s going back.
+- Fights: **60 fps is not shown yet.** Quietest run, before the shadow change: Ember v Frost 46, Dragon v Abyss 29,
+  Gargoyle v Dragon 33 fps. Last run, with the processor busy at the start: 29, 26, 39 fps. The graphics card's
+  work per frame was 9 to 15 ms and the game's code 8 to 10 ms, both under the 16.7 ms of a 60 fps frame.
+- The pre-change copy did not finish a clean run, so there is no like-for-like fps comparison.
+- Readings swing widely: other programs (tests from another project, Chrome, headless Edge) kept loading the PC.
+
+Tests: 25/25 battle tests. Browser check: every arena switches, Low and back to Medium, no script errors.
+
+Not done or not checked: simpler creature bodies at a distance (not built); a run with other programs closed;
+the background painting in the packaged app and on a phone; playing by hand.
+
+### Battle Realm next evolution, stage 1: flight and the Sky arena (26 Dec)
+
+Not committed.
+
+Flight and air combat (all arenas):
+- Hold Jump after the double jump to fly: about 3 s of stamina (a fourth bar), refills on the ground. A hit ends
+  the flight until Jump is pressed again.
+- The air dodge goes further and stays level.
+- Juggled, press Dodge after the third hit to break away: once per time in the air, costs stamina.
+
+Sky arena (Frostpeak Summit):
+- Deck of radius 8 (was 13), four moving platforms, the launch pad. No ledges, pillars or crates.
+- A gust every 11 s, warned 1.4 s ahead, pushing harder in the air. Streaks, map arrow and sound show it.
+- Three lives: each fall takes one and no health. The other arenas are unchanged.
+
+Under it:
+- Each arena now has its own layout in `data.js` (`ARENAS`), used by physics, rules, rival, camera, map and scenery.
+- The rival recovers from over the drop, chases upward, stays off platform edges and sometimes breaks juggles.
+- The camera frames height. Sliders for effects, music, and wind and place volume. New sounds for flying, escape,
+  gusts, falls, and air, launcher and slam hits.
+
+Tests: 31/31 battle tests, including flight, escape, lives, wind, platforms and a rival v rival match in the sky.
+Browser check: flying by key, a Hard rival fight with a gust and falls, back to Ember, the three sliders; no script
+errors (the 404s are sound files the particle effects name but were never shipped).
+
+Not checked: playing by hand, the sounds by ear, touch and controller, the move demo in the sky, speed, the web
+copy. Balance (`power`) not retuned for the smaller deck or flight.
+
+### Battle Realm next evolution, stage 2: water (26 Dec)
+
+Not committed. Mossgate Ruins is now flooded.
+
+- Layout: a middle island, four side blocks, two ledges and a floating platform in a pool 3.6 m deep.
+- Tide: every 26 s the water rises 2.2 m over 4 s (warned 2 s ahead), stays 8 s and falls. At high tide the islands
+  are under 0.9 m: you wade.
+- Swimming: in deep water you float. Jump at the surface to leap out (with the air jumps back), hold Jump to
+  swim up, hold Block to dive, Heavy bursts upward. Falling in is not a knock-out.
+- Elements: water weakens fire (x0.65) and puts fire shots out; lightning does x1.35 and a volt special loosed in
+  the water reaches a rival in it within 7 m; frost shots and specials leave ice rafts (4 at most, 7 s).
+- The rival swims, dives after you and leaps out.
+- Picture and sound: water surface and ice rafts, splashes, map, camera follows below the surface; sounds for
+  splashes, tide, fizzle, ice and spread; everything is muffled while you are under.
+
+Tests: 37/37 battle tests (6 new: tide, swim and leap, fire and lightning, rafts, burst, rival v rival).
+Browser check: swimming, a frost raft holding the rival, the tide warning, switching the three arenas; no script
+errors.
+
+Not checked: playing by hand, the sounds by ear (underwater muffle included), diving on screen, lightning spread
+on screen, touch and controller, speed (the water is new transparent drawing), the web copy. The camera can sit
+close when a pillar is in the way. Fighters were not rebalanced; fire is weaker here.
+
+### Battle Realm next evolution, stage 3: changing ground (26 Dec)
+
+Not committed. The Ember Colosseum now gives way as the fight goes.
+
+- The outer floor drops off in two steps (radius 13 to 10.6 to 8.2). A step comes when either fighter is down to
+  two thirds, then one third, of health, or after 35 s and 70 s. Warned 3 s ahead: the ring about to fall
+  pulses, with a banner and cracking sound.
+- The three pillars break under attacks and shots (45 damage each) and leave rubble. The far one falls with the
+  second step, as do crates, lamps and the launch pad.
+- The rival walks off a ring that is about to go and keeps to the floor that is left.
+- Each match starts whole again.
+
+Tests: 41/41 battle tests (4 new: two-step fall, early fall on low health, breaking cover, rival v rival).
+Browser check: warning, both falls, rubble, a rematch starting whole; no script errors.
+
+Not checked: playing by hand, the sounds by ear, the fall animation frame by frame, touch and controller, speed,
+the web copy. The warning tint is soft against the lava. Rubble has no collision. Elements have no new effect
+here.
+
+### Battle Realm next evolution, stage 4: open air (26 Dec)
+
+Not committed. The Astral Sanctum has no floor.
+
+- You hang in the air. Hold Jump to rise, Block to sink (it still guards). Rising costs stamina; with none you
+  drift down. Six drifting crystals give back 60 and return after 8 s.
+- Three lives: falling below costs one. The edge (radius 12) pushes you back; the ceiling stops you at 11.
+- Hovering counts as standing for attacks. After a launcher, Jump follows up; air hits work, and the slam dives
+  onto the rival and spikes them downward.
+- The rival flies to meet you, guards, dodges and goes for crystals when spent.
+- To read height: hoops mark the edge, rings lie far below, and a line drops from each fighter. Crystals show on
+  the map. The camera pulls back further when the two are far apart in height (all arenas).
+
+Tests: 46/46 battle tests (5 new: hover, stamina/crystal/fall, edge, launcher-to-slam, two rival v rival).
+Browser check: rising by key, a Hard rival fight, both fighters in view 10 m apart, about 59 fps in training on
+Medium with the pane shown; no script errors.
+
+Not checked: playing by hand, the sounds by ear, touch and controller, speed in a real fight, the web copy.
+Power combos and leap or burrow moves were not each tried in open air. No floor ice from Frost's wave here.
+
+### Battle Realm next evolution, stage 5: the first boss, the Gate Warden (26 Dec, Claude Code)
+
+**Play it:** choose a fighter, then "Boss: Gate Warden" on the selection screen. Difficulty changes how hard it hits (Easy 0.65, Normal 1, Hard 1.3).
+
+- **The boss:** a new body (tall stone guardian in verdigris armour, door-shaped shield, long hammer) on a moonlit court, "The Old Gate". 360 health; yours is 140. It never flinches.
+- **Two warnings:** gold with a solid rim can be blocked or perfect-blocked; red with a hatched fill and toothed rim must be dodged. Each has its own sound. The marked shape is the one the rules test.
+- **Attacks:** Shield Sweep, Gate Hammer, Wall Charge (phase 1); Ground Break, Homing Shield (thrown out and back) and falling stones (phase 2); Falling Gate leap (phase 3, about 15% faster). Ground Break and Falling Gate miss you if you are high enough.
+- **Balance bar:** hits and perfect blocks fill it. Full, the Warden kneels; the first heavy, launcher or slam is the Gatebreaker finisher.
+- **Phases:** at 240 and 120 health, with a short cutscene any press skips; you get 25 health back. Phase 3 breaks away the outer floor. Losing restarts at the phase reached; "Start over" goes back to phase 1.
+- **Sound:** synthesised in code: warnings, blows, falling stones, stagger, phase change and its own march that gathers pace.
+- **Code:** `js/boss.js` (rules), `js/boss-view.js` (marks, shield, gate, cracks); small changes to `sim.js`, `data.js`, `creatures.js`, `arena-themes.js`, `audio.js`, `hud.js`, `main.js`, `index.html`, `battle.css`.
+
+**Checked:** 52/52 battle tests, six of them new (each attack hurts inside its mark and not outside; blocking; balance and finisher; checkpoints; a scripted player who reads the marks wins in 45 s with 61 health; one who stands still loses in 14 s). In the browser pane: gold, red and line marks, falling stones, thrown shield, phases 2 and 3, kneeling, the retry screen, back to a normal fight, an 844x390 view (57 fps on Medium, one five-second reading).
+
+**Not checked:** played by hand; whether the difficulty feels fair; the sounds and music by ear; touch and controller; the web copy; frame rate through a whole fight; the cutscene camera as it moves; the finisher shot; other fighters than in the tests (the scripted player used Ember).
+
+### Battle Realm next evolution, stage 6: the Stone Colossus (26 Dec, Claude Code)
+
+**Play it:** choose a fighter, then "Boss: Stone Colossus" on the selection screen. Difficulty changes how hard it hits.
+
+- **The boss:** a giant filling the far edge of a new dusk court, "The Sleeping Mountain". It is hurt only at glowing weak points; a white ring marks the one you are aimed at.
+- **Phase 1:** it slams its fists (red circle). A fist stays stuck in the floor for about 4.5 s: break both.
+- **Phase 2:** stone ledges climb its arms. Break the core on each shoulder. Double jump or fly; each step is 1.7 m. Earthshake shakes the whole floor, so be on a ledge or in the air. Stones fall, and Rune Glare (gold) finds you at any height.
+- **Phase 3:** the chest plate falls away. Ledges lead up the middle to the heart.
+- **Also:** Arm Sweep (gold strip, can be blocked or jumped), balance bar and finisher, checkpoints, skippable cutscenes, camera kept on the near side.
+- **Code:** `js/colossus.js` (rules), `js/colossus-view.js` (giant, ledges, weak points); `physics.js` gained `addBlock`/`removeBlock`.
+
+**Checked:** 57/57 battle tests, five new (hurt only at a weak point in reach; blows hit inside their marks and not outside; Earthshake misses those on ledges; every ledge route climbed by double jumps; a scripted player breaks every point, one who stands still loses). That winning script could not be hurt, so it shows the points can be broken, not that the fight is fair. In the browser pane: all three phases, the slam, a mark on a ledge, the versus picture, the victory screen and the return to the menu.
+
+**Not checked:** played by hand; difficulty; sounds by ear (it reuses the Warden's warnings and march); touch and controller; frame rate (the session was not on screen, so the pane was throttled); cutscene camera in motion; the finisher; a narrow window during the fight.
+
+### Battle Realm next evolution, stage 7: the Tide Serpent (26 Dec, Claude Code)
+
+**Play it:** choose a fighter, then "Boss: Tide Serpent" on the selection screen.
+
+- **The arena:** "The Deep Lagoon", a round stone island under a night sky. The water stands higher each phase: dry, awash, then deep under.
+- **The boss:** a sea serpent rising at the far side, hurt only at its glowing scales.
+- **Phase 1:** its head lunges onto the island (red circle) and stays stuck a few seconds. Strike the scale on its brow.
+- **Phase 2:** coils surface as ledges. Climb them and break the two coil scales. Tidal Wave sweeps everything low, so be up on a coil.
+- **Phase 3:** jump out of the water from coil to coil up to the scale on its throat.
+- **Also:** Tail Lash (gold strip), Water Spout (gold circle), falling water, balance bar and finisher, checkpoints.
+- **Code:** `js/serpent.js` (what is different), `js/serpent-view.js`. `js/colossus.js` now runs both giants from a spec; boss fights hold the water level in place of the arena's tide.
+
+**Checked:** 61/61 battle tests, four new (water per phase and checkpoints; blows hit inside their marks only, dry or afloat; coils climbed out of the water and clear of the wave; a scripted player breaks every scale in 53 s, one standing still loses). That player could not be hurt, so this does not show the fight is fair. In the browser pane: all three phases, the win screen, the return to the menu, the versus picture, and the Colossus still drawing as before.
+
+**Not checked:** played by hand; difficulty; sounds by ear (it reuses the other bosses' warnings and music; neither giant has its own yet, which the plan asks for); touch and controller; frame rate; cutscene camera in motion; ice floes and lightning-through-water during this fight.
+
+**Redesign (27 Dec), from two reference pictures the user sent:** the Serpent is now one smooth body with pale belly plates, rows of blade scales, glowing crystals and runes, a sigil on its brow, fangs and a forked tongue, rising from its own coils with a ring of runes behind. The art is our own, built in code; nothing from the pictures is used. Also fixed: a hit in this fight raised an error (its effect colours were missing), now covered by a test. 62/62 battle tests. Seen in the browser pane: the three phases and the versus picture. The user has not judged the new look yet; frame rate unchecked.
+
 ### Winterlight Realms: the whole world, phone controls and a web link (25 Dec, Claude Code)
 
 - **Eight new regions** in `ui/winter/js/realm/`: Frostpine Forest, Snowfall Harbor, Gingerbread Hollow, Crystal Frost Kingdom, Northstar Mountains, Hidden Workshop, Aurora Skylands, Forgotten Winter Kingdom. Each has its own story steps, people, a hidden ten-note song and things to find. `lands.js` is data, `sim.js` the rules, `phys.js` Jolt (walking, carrying, throwing, boat, flying sleigh), `view.js` and `models.js` the drawing, `trip.js` the travelling.
@@ -3800,3 +3987,62 @@ Waiting for the user to approve the look before it is repeated for other fighter
 - Speed: not settled. The PC was on battery with the processor at 100% from other programs: 12 to 20 fps at Medium. In the same minutes the last commit's village gave the same (67 ms a frame; now 67 to 83), and no region was slower than the village. Measure again on mains power.
 - Not checked: a real phone or iPhone, sound by ear, playing the whole story by hand in one sitting (tests play each region), Low and Ultra by eye in the regions, the in-app postcard save in the real window.
 - Known: `tests/test_battle_app.py` `test_realm_cannot_go_online...` fails because the committed Battle Realm page says `connect-src 'self'`. Not from this work, left alone.
+
+### Winterlight Realms: showing newcomers the way (25 Dec, Claude Code)
+
+- **First tips** (`js/guide.js`): walk, look, follow the light, use, map and journal. One at a time, each goes when it is done; "Skip tips" ends them and settings can bring them back. Separate words for keyboard and touch. People with an older save see none.
+- **The way:** a gold light goes ahead of Lumi in the village as well (before, only in the regions), a column of light stands over the next step, and the objective card has an arrow and a distance. After about 40 seconds without getting nearer a line says which way to turn; in the bauble hunt the light then shows the nearest one. "Show the way" in settings turns it all off.
+- **Map:** one place is marked "Go here next". A finished region points at its signpost. Compass and round map now also on PC.
+- **Fixed on the way:** hints that named keys on phones; the light stood inside the great tree's trunk; a failed start left "Waiting for the snow" up for ever (`js/boot.js` now says what to do).
+- **Loading:** a progress bar, and the web copy asks for all scripts at once. Automatic picture quality steps down faster on slow devices.
+- Checked: 44 Winterlight Node tests, among them a bot that wakes the great tree by only following the light and pressing the offered button. In an emulated phone a run by touch alone, following the arrow, reached Tove and got the next task. Python: 99 tests, only the known Battle Realm one fails.
+- **Not live:** Netlify refused the deploy because the account's credits are used up.
+- Not checked: a real phone, sound by ear, frame rate on mains power, the whole story in one sitting.
+
+### Winterlight Realms: credits and support (25 Dec, Claude Code)
+
+- A "Credits and support" screen (`js/thanks.js`): made by Jeremy Kasule, the two mobile money numbers with Copy buttons, and Three.js and Jolt Physics named. Opened from the title screen, the pause menu and the end of the story; it never appears by itself, and giving unlocks nothing.
+- Name from `LICENSE`, numbers from `SUPPORT.md`. A test fails if they ever differ from `lumi/api.py`.
+- Checked: opening, copying, Back and Escape on an emulated phone and a desktop size. No money was sent to either number as a test.
+- **Smallest amounts raised (25 Dec):** now 500 KES and 10,000 UGX in Winterlight, Lumi's Settings, the room's support card, README, SUPPORT.md and the funding plan. "Any amount" wording removed, since it clashed with a minimum. A test checks that the amounts agree. Older entries above keep the old amounts as history.
+- **Kenya number changed (25 Dec):** M-Pesa is now +254115915556 everywhere (Winterlight, Settings, `lumi/api.py`, the room card, README, SUPPORT.md). Uganda is unchanged.
+
+### Winterlight Realms: moved to Cloudflare Pages (25 Dec, Claude Code)
+
+- Netlify kept refusing uploads over credits, so the user chose Cloudflare Pages on their personal account: https://lumi-winterlight.pages.dev. Gift links, postcards and the share preview now use that address (`js/gift.js`, `design/make_winter_site.py`).
+- `wrangler pages project create` hands over to Workers unless given `--force`. The sign-in was limited to `account:read user:read pages:write`.
+- The Netlify copy stays up with the earlier version. Progress is saved per address, so it does not carry over.
+- First upload had a broken front page: Cloudflare ignores a redirect to `/winter/index.html`, so `/` gave 404. It now points to `/winter/`, and is published.
+- Checked live: every file matches the build, gift link, first tips, travel to the forest, Copy on the support screen; no script errors.
+- **Open problem:** the address resolves to 104.21.16.1 and 104.21.32.1, and neither answers from the user's network, while the same site answers on 104.21.48.1 to 104.21.112.1. The live checks were run through 104.21.64.1. Needs a try from other networks (mobile data) before sharing.
+- **Solved by a new address:** the first link did not open for the user either, so a second Pages project was made: **https://winterlight-realms.pages.dev**. It was given other network addresses (172.66.x) and opens normally. Game links, postcards and the share preview use it. All 50 files match the build; gift link, tips, map, forest and Copy passed on the live link with no detour and no script errors. 44 Node tests pass. Not yet tried on a real phone.
+
+### Winterlight Realms: full screen (25 Dec, Claude Code)
+
+- "Walk in" now fills the whole screen, on phones and computers (`js/full.js`). A "Full screen" switch is on the title screen and in settings, and is remembered. Leaving with Esc or the phone's back gesture pauses the game and is not undone by going on. Inside Lumi the switch is hidden.
+- iPhones do not allow it for a web page, so they get a line about Add to Home Screen. The web copy has a manifest and icons (`design/winterlight-icon-*.png`), so that from the home screen it should open without the browser's bars.
+- Checked in a real Chrome window: the game goes from the window's size to the whole screen, pauses on leaving, and the switch works both ways. `tests/winter-full.test.mjs` (4 tests). Not checked: a real Android phone or iPhone. For anyone testing: a browser refuses full screen unless the test tab is in front (`Page.bringToFront`).
+- Published to https://winterlight-realms.pages.dev on 25 Dec with the user's go-ahead.
+- The user looked at it on their phone and says it looks good (25 Dec).
+
+### Island live views (26 Dec, Claude Code)
+
+The user sent Dynamic Island references and asked for a more premium look, features and UX, guided by research. Rules and sources: `design/island-live-views.md`. New file `ui/island-live.js`.
+
+- **Compact:** picture left, number right, no coloured outlines. Focus is a ring that empties; "Paused" and "Break" keep their words.
+- **Second activity:** a small bubble to the right of the island (focus, stopwatch, reminder or music) that opens its panel.
+- **Music:** place in the song, seeking where the app allows it, and a colour taken from the cover.
+- **Focus:** the last seven days as bars, streak, one tick per minute while running, and when it ends.
+- **Reminders:** count down on the island in their last hour.
+- **Dashboard:** today as one line with focus sessions, reminders and now.
+- **Power:** plugged in, unplugged, and low at 20% and 10%. Shown for a few seconds.
+- **Controls** have full-size sliders, **stopwatch** has lap bars, **listening** has a waveform from the real microphone level. Smallest buttons are now 24 px.
+- **Tested:** the real app with a throwaway profile, every view looked at; song position and seeking against a real (silent) Windows player. 12 new Python tests, 5 new Node tests.
+- **Known:** Windows can report a jump in a song several seconds late; the panel holds the new place meanwhile.
+- **Not tested:** real music apps, a real charger or low battery, real speech, other display scales, the installer.
+
+### Island live views: new look (26 Dec, Claude Code)
+
+- The user found the first version boring and cheap and allowed copying the references. Every main card and pill was rebuilt from one of them; the list is in `design/island-live-views.md`.
+- Focus is a burning-down ruler while it runs, and a seven-day heat chart with one bar of lengths before it. The dashboard's day is a strip of sky. Music is lit by the cover. Controls has thick sliders and gauges. Stopwatch is a lap sheet. The toolbox is coloured by row.
+- Looked at in the real app with a throwaway profile.

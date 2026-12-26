@@ -1,5 +1,5 @@
 // The fight's interface: health, energy, ultimate, abilities, combo, rival marker and a small map.
-import { RULES, ARENA, ROUTES } from './data.js';
+import { RULES, ROUTES } from './data.js';
 import { progress, STEP_BUTTON } from './sim.js';
 import { keyName } from './input.js';
 
@@ -62,7 +62,7 @@ export function createHud(settings) {
             root.textContent = '';
             const face = el('div', 'face'); face.style.background = hex(colors[i]);
             const name = el('div', 'name'); name.append(el('span', '', f.def.name + (i ? ' (rival)' : '')), el('span'));
-            const bars = ['hp', 'energy', 'ult'].map(kind => { const b = el('div', 'bar ' + kind); b.append(el('i')); b.setAttribute('aria-label', kind); return b; });
+            const bars = ['hp', 'energy', 'ult', 'air'].map(kind => { const b = el('div', 'bar ' + kind); b.append(el('i')); b.setAttribute('aria-label', kind === 'air' ? 'flying stamina' : kind); return b; });
             root.append(face, name, ...bars);
             return { name, bars };
         });
@@ -77,6 +77,8 @@ export function createHud(settings) {
         $('bars').textContent = '';
         foeBar = el('div', 'bar hp foe'); foeBar.append(el('i')); $('bars').append(foeBar);
         $('goal').textContent = goal;
+        $('bossBar').hidden = !match.boss;
+        $('side1').hidden = !!match.boss;
         $('combo').hidden = true;
         practice = null;
         $('practice').hidden = true;
@@ -119,14 +121,17 @@ export function createHud(settings) {
         if ((comboTimer -= dt) <= 0) $('combo').hidden = true;
         if ((finisherTimer -= dt) <= 0) $('finisher').classList.remove('show');
         match.fighters.forEach((f, i) => {
-            const [hp, energy, ult] = sides[i].bars;
+            const [hp, energy, ult, air] = sides[i].bars;
+            air.firstChild.style.transform = `scaleX(${f.stamina / RULES.flight.stamina})`;
+            air.classList.toggle('low', f.stamina < RULES.escape.cost);
             hp.firstChild.style.transform = `scaleX(${f.hp / RULES.hp})`;
             hp.classList.toggle('low', f.hp < 30);
             energy.firstChild.style.transform = `scaleX(${f.energy / RULES.energy})`;
             ult.firstChild.style.transform = `scaleX(${f.ult / RULES.ult})`;
             ult.classList.toggle('full', f.ult >= RULES.ult);
             const status = f.shield > 0 ? 'Shield  ' : f.boost > 0 ? 'Overdrive  ' : '';
-            sides[i].name.lastChild.textContent = status + Math.ceil(f.hp);
+            const lives = match.arena.lives ? '●'.repeat(Math.max(0, f.lives)) + '○'.repeat(match.arena.lives - Math.max(0, f.lives)) + '  ' : '';
+            sides[i].name.lastChild.textContent = status + lives + Math.ceil(f.hp);
         });
         const me = match.fighters[0], foe = match.fighters[1];
         if (practice) lightUp(dt, match);
@@ -137,18 +142,42 @@ export function createHud(settings) {
             s.box.classList.toggle('off', !!move.energy && me.energy < move.energy);
             s.box.classList.toggle('ready', s.key === 'ultimate' && me.ult >= RULES.ult);
         }
-        const head = screen(foe.pos, 2.55, camera);
-        foeBar.hidden = !head;
+        const head = screen(foe.pos, foe.def.body.head, camera);
+        foeBar.hidden = !head || !!match.boss;
+        if (match.boss) {
+            const box = $('bossBar'), [life, balance] = box.querySelectorAll('.bar');
+            box.querySelector('b').textContent = foe.def.name;
+            box.querySelector('span').textContent = `Phase ${match.boss.phase} of 3 · ${Math.ceil(foe.hp)}`;
+            life.firstChild.style.transform = `scaleX(${foe.hp / foe.maxHp})`;
+            balance.firstChild.style.transform = `scaleX(${match.boss.staggered ? 1 : match.boss.stagger / 100})`;
+            balance.classList.toggle('full', match.boss.staggered);
+        }
         if (head) { foeBar.style.left = head.x + 'px'; foeBar.style.top = head.y + 'px'; foeBar.firstChild.style.transform = `scaleX(${foe.hp / RULES.hp})`; }
-        const marker = screen(foe.pos, 3.1, camera);
-        $('marker').hidden = !marker || !locked || foe.state === 'ko';
+        const marker = screen(foe.pos, foe.def.body.head + 0.55, camera);
+        $('marker').hidden = !marker || !locked || !!match.boss || foe.state === 'ko';
         if (marker) { $('marker').style.left = marker.x + 'px'; $('marker').style.top = marker.y + 'px'; }
 
-        const s = 50 / (ARENA.radius + 3);
+        const place = match.arena, s = 50 / (place.radius + 3);
         map.clearRect(0, 0, 112, 112);
-        map.strokeStyle = '#FFC27A'; map.lineWidth = 2; map.beginPath(); map.arc(56, 56, ARENA.radius * s, 0, 7); map.stroke();
-        map.fillStyle = '#8E7FA8'; for (const l of ARENA.ledges) map.fillRect(56 + (l.x - l.hx) * s, 56 + (l.z - l.hz) * s, l.hx * 2 * s, l.hz * 2 * s);
-        map.fillStyle = '#7FE9E2'; map.beginPath(); map.arc(56, 56 + ARENA.pad.z * s, 3, 0, 7); map.fill();
+        map.strokeStyle = '#FFC27A'; map.lineWidth = 2; map.beginPath(); map.arc(56, 56, match.safeRadius * s, 0, 7); map.stroke();
+        if (place.island) {  // stone standing out of the water
+            map.fillStyle = 'rgba(70,190,190,.35)'; map.beginPath(); map.arc(56, 56, place.radius * s, 0, 7); map.fill();
+            map.fillStyle = '#C9CCB0'; map.beginPath(); map.arc(56, 56, place.island.r * s, 0, 7); map.fill();
+            for (const b of place.blocks) map.fillRect(56 + (b.x - b.hx) * s, 56 + (b.z - b.hz) * s, b.hx * 2 * s, b.hz * 2 * s);
+            map.fillStyle = '#E8F8FF'; for (const f of match.floes) map.fillRect(56 + (f.x - 1.3) * s, 56 + (f.z - 1.3) * s, 2.6 * s, 2.6 * s);
+        }
+        map.fillStyle = '#6AFFE8'; for (const c of match.crystals) if (!c.away) map.fillRect(56 + c.x * s - 2, 56 + c.z * s - 2, 4, 4);
+        map.fillStyle = '#8E7FA8'; for (const l of place.ledges) map.fillRect(56 + (l.x - l.hx) * s, 56 + (l.z - l.hz) * s, l.hx * 2 * s, l.hz * 2 * s);
+        match.movers().forEach((m, i) => { const { hx, hz } = place.movers[i]; map.fillRect(56 + (m.x - hx) * s, 56 + (m.z - hz) * s, hx * 2 * s, hz * 2 * s); });
+        const wind = match.wind;
+        if (wind) {  // which way the gust goes
+            map.strokeStyle = wind.warning ? 'rgba(234,246,255,.5)' : '#EAF6FF'; map.lineWidth = 3;
+            const ex = 56 + wind.x * 20, ey = 56 + wind.z * 20;
+            map.beginPath(); map.moveTo(56 - wind.x * 20, 56 - wind.z * 20); map.lineTo(ex, ey);
+            for (const turn of [2.5, -2.5]) { map.moveTo(ex, ey); map.lineTo(ex + Math.sin(wind.angle + turn) * 9, ey + Math.cos(wind.angle + turn) * 9); }
+            map.stroke();
+        }
+        map.fillStyle = '#7FE9E2'; map.beginPath(); map.arc(56, 56 + place.pad.z * s, 3, 0, 7); map.fill();
         match.fighters.forEach((f, i) => { map.fillStyle = i ? '#FF5A6E' : '#fff'; map.beginPath(); map.arc(56 + f.pos.x * s, 56 + f.pos.z * s, 4.5, 0, 7); map.fill(); });
     }
 

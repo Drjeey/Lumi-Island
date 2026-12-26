@@ -1,6 +1,7 @@
 // The map of the realms: an old paper map with a road drawn between the places. The same map lies wide on a PC and stands
 // tall on a phone. Places that are not open yet say what opens them.
 import { ORDER, LANDS, OPENS, open, shards } from './realm/lands.js';
+import { nextPlace } from './guide.js';
 const NS = 'http://www.w3.org/2000/svg';
 // place: [x, y lying down, x, y standing up], in percent
 const AT = { village: [48, 47, 50, 44], forest: [31, 30, 22, 31], harbor: [13, 56, 20, 58], hollow: [33, 72, 42, 76], frost: [67, 70, 78, 68], peaks: [57, 13, 52, 20], workshop: [78, 38, 80, 38], sky: [87, 11, 82, 9], lost: [14, 11, 22, 8] };
@@ -23,10 +24,10 @@ export function createMap({ settings, $, go, close, save }) {
     }
     addEventListener('resize', () => { if (!$('map').hidden) roads(); });
     function fill(here) {
-        roads(); const n = shards(settings); $('shards').textContent = settings.log.includes('home') ? 'The Winterlight is home.' : settings.log.includes('lost-shard') ? 'You are carrying the Winterlight Heart. Take it to the village tree.' : `Star Fragments: ${n} of 7`;
+        roads(); const next = nextPlace(settings), n = shards(settings); $('shards').textContent = settings.log.includes('home') ? 'The Winterlight is home.' : settings.log.includes('lost-shard') ? 'You are carrying the Winterlight Heart. Take it to the village tree.' : `Star Fragments: ${n} of 7`;
         for (const id in nodes) {
-            const { b, s } = nodes[id], can = open(id, settings), hidden = id === 'lost' && !can, done = settings.log.includes(id + '-shard'), L = LANDS[id]; b.hidden = hidden; b.className = 'place' + (can ? '' : ' shut') + (done ? ' done' : '') + (id === here ? ' here' : '');
-            const notes = L ? L.notes.filter((_, i) => settings.log.includes(`${id}-n${i}`)).length : 0; s.textContent = id === here ? 'You are here' : !can ? OPENS[id][1] : id === 'village' ? 'The lamps are lit' : done ? (notes === 10 ? 'All found, song and all' : `Light found, ${notes} of 10 notes`) : settings.log.includes(id + '-seen') ? 'Not finished yet' : 'New';
+            const { b, s } = nodes[id], can = open(id, settings), hidden = id === 'lost' && !can, done = settings.log.includes(id + '-shard'), L = LANDS[id]; b.hidden = hidden; b.className = 'place' + (can ? '' : ' shut') + (done ? ' done' : '') + (id === here ? ' here' : '') + (id === next && id !== here ? ' next' : '');
+            const notes = L ? L.notes.filter((_, i) => settings.log.includes(`${id}-n${i}`)).length : 0; s.textContent = id === here ? (id === next && id !== 'village' ? 'You are here. Its light is still hidden' : 'You are here') : id === next ? 'Go here next' : !can ? OPENS[id][1] : id === 'village' ? 'The lamps are lit' : done ? (notes === 10 ? 'All found, song and all' : `Light found, ${notes} of 10 notes`) : settings.log.includes(id + '-seen') ? 'Not finished yet' : 'New';
         }
         $('roam').checked = settings.roam;
     }

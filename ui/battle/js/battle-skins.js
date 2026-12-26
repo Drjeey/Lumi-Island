@@ -281,7 +281,7 @@ const SKINS = {
     },
 };
 
-export const skinName = (element, tier) => SKINS[element][tier][0];
+export const skinName = (element, tier) => SKINS[element][tier][0];  // Lumi fighters only
 
 // What buildLumi needs: the body's colour and a fresh set of parts. null if there is no such skin
 export function battleLook(element, tier) {

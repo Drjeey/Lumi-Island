@@ -95,7 +95,7 @@ export function createFrost(scene, settings, camera, efx) {
             const n = many(Math.round(r * 2.6)), shift = rand(0, TAU);
             for (let i = 0; i < n; i++) {
                 const a = shift + i / n * TAU, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
-                if (Math.hypot(x, z) > ARENA.radius - 0.3) continue;  // none standing on the lava
+                if (Math.hypot(x, z) > (scene.userData.radius || ARENA.radius) - 0.3) continue;  // none standing on the lava
                 crystal(x, at.y, z, rand(0.7, 1.3), { facing: a, lean: 0.55, life: 0.4, wait: r / range * 0.6 });
             }
         }
@@ -103,7 +103,7 @@ export function createFrost(scene, settings, camera, efx) {
         const view = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
         for (let i = 0; i < 9; i++) {
             const a = view + PI + (i - 4) * 0.42, r = 4.2 + (i % 2) * 0.8, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
-            if (Math.hypot(x, z) > ARENA.radius - 0.5) continue;
+            if (Math.hypot(x, z) > (scene.userData.radius || ARENA.radius) - 0.5) continue;
             const h = 5.4 - Math.abs(i - 4) * 0.55 + rand(-0.3, 0.3), wait = 0.18 + Math.abs(i - 4) * 0.05;
             crystal(x, at.y, z, h, { w: 1.05, facing: a + PI, lean: 0.16, life: 1.5, wait });
             for (const side of [-0.55, 0.55]) crystal(x + Math.cos(a) * side, at.y, z - Math.sin(a) * side, h * 0.45, { facing: a + PI + side, lean: 0.4, life: 1.4, wait: wait + 0.05 });

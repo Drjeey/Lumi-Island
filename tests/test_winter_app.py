@@ -67,7 +67,19 @@ class WinterlightRealms(unittest.TestCase):
         self.assertIn('battle/vendor/jolt-physics.wasm-compat.js', names)
         self.assertFalse([n for n in names if n.endswith(('.py', '.json', '.md', '.map')) or 'tmp' in n])
         self.assertIn('og:image', page)
+        self.assertIn("manifest-src 'self'", page)
+        self.assertTrue({'winter/app.webmanifest', 'winter/icon-180.png', 'winter/icon-512.png'} <= names)
         self.assertIn(site.SITE, (WINTER / 'js' / 'gift.js').read_text(encoding='utf-8'))
+
+    def test_the_support_numbers_and_name_match_the_rest_of_lumi(self):
+        from lumi.api import SUPPORT_NUMBERS
+        script = (WINTER / 'js' / 'thanks.js').read_text(encoding='utf-8')
+        self.assertEqual(sorted(re.findall(r"'(\+\d{9,})'", script)), sorted(SUPPORT_NUMBERS.values()))
+        for place in ('README.md', 'SUPPORT.md', 'ui/app.html', 'ui/room/js/support.js', 'ui/winter/js/thanks.js'):
+            text = (ROOT / place).read_text(encoding='utf-8')
+            self.assertEqual(set(re.findall(r'[\d,]+ (?:KES|UGX)', text)), {'500 KES', '10,000 UGX'}, place)
+        self.assertIn('Jeremy Kasule', (WINTER / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn('Jeremy Kasule', (ROOT / 'LICENSE').read_text(encoding='utf-8'))
 
     def test_home_offers_it(self):
         home = (UI / 'app.html').read_text(encoding='utf-8')

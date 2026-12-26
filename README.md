@@ -40,9 +40,9 @@ setx GEMINI_API_KEY "your-key-here"
 
 ## Using it
 
-- **Glance** at the island: while something is live it shows the focus or break countdown, what's playing, Lumi listening, thinking or speaking, or a short confirmation.
-- **Click** the island (or focus it and press Enter) to open the dashboard: your day, and up to four tools you choose. **More** opens the toolbox with all twenty. While music plays, clicking opens the player; while a timer runs, it opens the focus panel.
-- **Focus:** pick 15, 25, 45 or 60 minutes (or a 5-minute break). When a session ends Lumi offers a break, and today's total is shown in the panel.
+- **Glance** at the island: while something is live it shows the focus or break countdown, what's playing, a reminder in its last hour, Lumi listening, thinking or speaking, or a short confirmation. A second activity gets a small bubble beside the island; click it to open it. Plugging in, unplugging and a low battery show for a few seconds.
+- **Click** the island (or focus it and press Enter) to open the dashboard: your day, and up to four tools you choose. **More** opens the toolbox with all twenty. The line at the top is your day: focus sessions, reminders to come and now. While music plays, clicking opens the player, where you can also move through the song if the app allows it; while a timer runs, it opens the focus panel.
+- **Focus:** pick 15, 25, 45 or 60 minutes (or a 5-minute break). When a session ends Lumi offers a break, and the panel shows today's total and your last seven days.
 - **Click Lumi** to chat by typing. Ask questions, or ask Lumi to do things: "focus for 45 minutes", "add milk to my note", "pause the music", "open Calculator", "how's my battery?".
 - **Press Win+Alt+Space** anywhere to open the command bar: search and open apps, ask Lumi a question, `focus 45`, `break`, `note buy milk`, `chat`, `play`, `next`, `settings`, or search the web.
 - **Agents:** open **Agents** from the dashboard to give Claude Code or Codex a task in a folder (or type `claude <task>` / `codex <task>` in the command bar). Each step shows as a node: thinking, reading, editing, running a command, then done. Sessions you run yourself show up too, and Lumi puts on its reading glasses while any of them works.
@@ -92,15 +92,15 @@ Enable the two additional global shortcuts explicitly in Tools after reading the
 
 ## Support Lumi
 
-Lumi is free and made by one developer. If it helps you, please send any amount you can by mobile money. It is a gift: it unlocks nothing, and Lumi stays free either way. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you! See [SUPPORT.md](SUPPORT.md) for other ways to help.
+Lumi is free and made by one developer. If it helps you, you can send a gift by mobile money. It unlocks nothing, and Lumi stays free either way. It keeps me building, and helps pay for code-signing so Windows stops warning about the installer. Thank you! See [SUPPORT.md](SUPPORT.md) for other ways to help.
 
-**Kenya** · M-Pesa, from 50 KES
+**Kenya** · M-Pesa, from 500 KES
 
 ```
-+254707582239
++254115915556
 ```
 
-**Uganda** · Mobile Money, from 3,000 UGX
+**Uganda** · Mobile Money, from 10,000 UGX
 
 ```
 +256752634420

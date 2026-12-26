@@ -7,6 +7,7 @@ import { createNova } from './nova.js';
 import { createVerdant } from './verdant.js';
 import { createShadow } from './shadow.js';
 import { createLumen } from './lumen.js';
+import { createCreatureFx, CREATURE_ELEMENTS } from './creature-fx.js';
 import { LEGEND } from './battle-skins.js';
 
 const THREE = window.THREE;
@@ -20,6 +21,10 @@ export const PALETTE = {
     nature: { core: 0xF2FFD8, main: 0x8CE060, edge: 0xFF9CC4, gravity: -1, shape: 'leaf' },
     light: { core: 0xFFF8D8, main: 0xFFB81A, edge: 0xF08A00, gravity: -5, shape: 'star' },
     void: { core: 0xF0D8FF, main: 0xA048F0, edge: 0x2A0E50, gravity: -6, shape: 'dot', dark: true },
+    stone: { core: 0xFFF0D8, main: 0xF09A4A, edge: 0x8D8AA0, gravity: 9, shape: 'shard' },
+    drake: { core: 0xFFF3C4, main: 0xFF7A1E, edge: 0xC82A10, gravity: -3 },
+    tide: { core: 0xE8FFFF, main: 0x52F0FF, edge: 0x2A3A9A, gravity: 6, shape: 'shard' },  // the Tide Serpent's
+    abyss: { core: 0xD8FFF6, main: 0x2FD8C0, edge: 0x3B2A5C, gravity: -5, shape: 'dot', dark: true },
 };
 
 function sprite(shape) {
@@ -215,7 +220,7 @@ export function createFx(scene, settings, camera, efx) {
 
         // Charging, gathering and spinning happen around the fighter while the move lasts
         for (const f of match.fighters) {
-            if (f.state !== 'attack' || !f.move || ['fire', 'ice', 'volt', 'cosmic', 'nature', 'void', 'light'].includes(f.def.element)) continue;
+            if (f.state !== 'attack' || !f.move || ['fire', 'ice', 'volt', 'cosmic', 'nature', 'void', 'light', ...CREATURE_ELEMENTS].includes(f.def.element)) continue;
             const c = PALETTE[f.def.element], at = f.pos, move = f.move;
             if (f.moveKey === 'ultimate') {
                 if (f.t < move.windup) for (let i = 0; i < many(3); i++) {
@@ -234,13 +239,12 @@ export function createFx(scene, settings, camera, efx) {
                 spark({ x: at.x + Math.cos(a) * 1.2, y: at.y + 0.3 + (f.charged % 20) / 14, z: at.z + Math.sin(a) * 1.2 }, { color: c.main, vy: 1, life: 0.3, size: 0.3 });
             }
         }
-        for (const f of match.fighters) {
-        }
     }
 
-    // A few embers drifting up from the lava
     let emberWait = 0;
     function update(dt, match, time, held) {
+        // Flight leaves a trail of pale motes under the feet
+        for (const f of match.fighters) if (f.flying && Math.random() < dt * 30 * settings.particles) spark({ x: f.pos.x + Math.random() * 0.6 - 0.3, y: f.pos.y + 0.1, z: f.pos.z + Math.random() * 0.6 - 0.3 }, { color: 0xBFF4EC, vy: -1.6, life: 0.45, size: 0.3 });
         for (let i = echoes.length - 1; i >= 0; i--) {
             const echo = echoes[i], owner = match.fighters[echo.who];
             if (!owner) { echoes.splice(i, 1); continue; }
@@ -255,6 +259,7 @@ export function createFx(scene, settings, camera, efx) {
         verdant.update(dt, match, time);
         shadow.update(dt, match, time);
         lumen.update(dt, match, time);
+        creatures.update(dt, match, time);
         efx.update(dt);
         if ((emberWait -= dt) < 0) {
             emberWait = 0.07 / Math.max(0.2, settings.particles);
@@ -298,9 +303,11 @@ export function createFx(scene, settings, camera, efx) {
         for (const l of lights) l.intensity *= Math.pow(0.012, dt);
     }
 
+    const creatures = createCreatureFx(scene, settings, { spark, ring, dust, flash, palette: e => PALETTE[e] });
+
     // What each match event looks like
     // A power combo ends with its fighter's own shapes bursting where the rival stands
-    const MODULES = { fire: ember, ice: frost, volt, cosmic: nova, nature: verdant, void: shadow, light: lumen };
+    const MODULES = { fire: ember, ice: frost, volt, cosmic: nova, nature: verdant, void: shadow, light: lumen, stone: creatures, drake: creatures, abyss: creatures };
     const echoes = [];
     function burstOn(who, target, element, range, match) {
         MODULES[element].on({ type: 'slam', who, element, at: { ...match.fighters[target].pos }, range }, match);
@@ -322,6 +329,8 @@ export function createFx(scene, settings, camera, efx) {
         }
         const fighter = e.who !== undefined ? match.fighters[e.who] : null;
         const element = e.element || (fighter && fighter.def.element);
+        // The creatures add their own shapes, and where those say it all the generic ones are left out
+        if (creatures.on(e, match)) return;
         if (element === 'fire' && ['hit', 'release', 'slam', 'burst', 'cast'].includes(e.type)) {
             ember.on(e, match);
             if (e.type === 'hit') flash(e.at, 0xFF8A2A, e.big ? 3 : 1.4);
@@ -418,10 +427,36 @@ export function createFx(scene, settings, camera, efx) {
         if (e.type === 'burst') burst(e.at, e.element, 10, 3.5, 0.35);
         if (e.type === 'melt') for (let i = 0; i < many(8); i++) spark({ x: e.at.x + Math.random() - 0.5, y: 0.2, z: e.at.z + Math.random() - 0.5 }, { color: 0xE8E4F0, solid: true, vy: 1.4, life: 0.8, size: 0.6, grow: 1 });
         if (e.type === 'jump' || e.type === 'dodge') dust(fighter.pos, e.air ? 6 : 9);
+        if (e.type === 'fly') ring(e.at, 0xBFF4EC, 0.3, 1.4, 0.35);
+        if (e.type === 'splashin' || e.type === 'splashout') {
+            const count = e.hard ? 34 : e.type === 'splashout' ? 26 : 16;
+            for (let i = 0; i < many(count); i++) spark(e.at, { color: i % 3 ? 0x8AE8E0 : 0xFFFFFF, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * (e.hard ? 8 : 5), vz: (Math.random() - 0.5) * 6, gravity: 16, life: 0.7, size: 0.35 });
+            ring(e.at, 0xDFFFFA, 0.4, e.hard ? 3.2 : 2, 0.55);
+        }
+        if (e.type === 'rubble') for (let i = 0; i < many(30); i++) spark({ x: e.at.x + Math.random() - 0.5, y: Math.random() * e.h, z: e.at.z + Math.random() - 0.5 }, { color: i % 3 ? 0x8A7A72 : 0xC8B8A8, solid: true, vx: (Math.random() - 0.5) * 7, vy: Math.random() * 5, vz: (Math.random() - 0.5) * 7, gravity: 16, life: 0.9, size: 0.4 });
+        if (e.type === 'collapse' || e.type === 'crack') for (let i = 0; i < many(e.type === 'collapse' ? 60 : 24); i++) {
+            const a = Math.random() * Math.PI * 2, r = e.radius + Math.random() * (e.from - e.radius);
+            spark({ x: Math.cos(a) * r, y: 0.1, z: Math.sin(a) * r }, { color: e.type === 'crack' ? 0xFF8A30 : 0xB89A90, solid: e.type === 'collapse', vy: 1 + Math.random() * 3, gravity: e.type === 'collapse' ? 9 : 0, life: 0.9, size: e.type === 'collapse' ? 0.55 : 0.2 });
+        }
+        if (e.type === 'crystal') {
+            ring(e.at, 0x6AFFE8, 0.3, 2.4, 0.45);
+            for (let i = 0; i < many(18); i++) spark(e.at, { color: i % 2 ? 0x6AFFE8 : 0xFFFFFF, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, life: 0.55, size: 0.3 });
+        }
+        if (e.type === 'fizzle') for (let i = 0; i < many(9); i++) spark({ x: e.at.x + Math.random() - 0.5, y: e.at.y + Math.random() * 0.4, z: e.at.z + Math.random() - 0.5 }, { color: 0xE8E4F0, solid: true, vy: 1.6, life: 0.8, size: 0.5, grow: 1 });
+        if (e.type === 'floe') ring(e.at, 0xE8FAFF, 0.3, 2.2, 0.4);
+        if (e.type === 'spread') { for (let i = 0; i < 3; i++) arc(e.at, e.to, 0xFFE93C, 0.3, 0.8); ring(e.at, 0xFFE93C, 0.5, 7, 0.45); }
+        if (e.type === 'escape') { ring(e.at, 0xFFFFFF, 0.4, 2.4, 0.3); flash({ x: e.at.x, y: e.at.y + 1, z: e.at.z }, 0xBFF4EC, 2.5); }
         if (e.type === 'land') { dust(e.at, e.hard ? 18 : 9); if (e.hard) ring(e.at, 0xD9B8A8, 0.3, 2.4, 0.35); }
         if (e.type === 'pad') ring(e.at, 0x7FE9E2, 0.5, 2.6, 0.5);
         if (e.type === 'crate') for (let i = 0; i < many(22); i++) { const a = Math.random() * PI * 2; spark(e.at, { color: i % 2 ? 0xC98F63 : 0x8A5A3A, solid: true, vx: Math.cos(a) * 5 * Math.random(), vz: Math.sin(a) * 5 * Math.random(), vy: 2 + Math.random() * 5, gravity: 18, life: 0.8, size: 0.35, shard: true }); }
-        if (e.type === 'ringout') { burst({ x: e.at.x, y: e.at.y + 0.5, z: e.at.z }, 'fire', 45, 11, 0.9); flash(e.at, 0xFF6A1E, 3); }
+        if (e.type === 'ringout') {
+            const splash = scene.userData.splash;
+            if (!splash) { burst({ x: e.at.x, y: e.at.y + 0.5, z: e.at.z }, 'fire', 45, 11, 0.9); flash(e.at, 0xFF6A1E, 3); }
+            else {  // water, snow or starlight thrown up, by where the fight is
+                for (let i = 0; i < many(45); i++) spark({ x: e.at.x, y: e.at.y + 0.5, z: e.at.z }, { color: i % 3 ? splash : 0xffffff, vx: (Math.random() - 0.5) * 9, vy: 4 + Math.random() * 9, vz: (Math.random() - 0.5) * 9, gravity: 14, life: 0.9, size: 0.6 });
+                flash(e.at, splash, 3);
+            }
+        }
         if (e.type === 'recover') ring(fighter.pos, 0xffffff, 0.3, 1.8, 0.3);
         if (e.type === 'release') {
             const c = PALETTE[e.element], at = e.at, mid = { x: at.x, y: at.y + 1, z: at.z };
@@ -466,6 +501,7 @@ export function createFx(scene, settings, camera, efx) {
         verdant.clear();
         shadow.clear();
         lumen.clear();
+        creatures.clear();
         efx.clear();
         for (const s of slashes) { scene.remove(s.turn); s.m.material.dispose(); }
         slashes.length = 0;
@@ -507,5 +543,5 @@ export function createFx(scene, settings, camera, efx) {
         if (kind === 'shadow' && t < 0.7) spark(around({ x: at.x, y: 0.05, z: at.z }, Math.random() * 1.3), { color: t < 0.55 ? 0x2A0E50 : 0xA048F0, solid: true, vy: 0.9, life: 0.6, size: 0.6 });
     }
 
-    return { update, on, flourish, surge, dress, spark, clear, warm: renderer => { frost.warm(); volt.warm(); nova.warm(); verdant.warm(); shadow.warm(); lumen.warm(); ember.warm(renderer); } };
+    return { update, on, flourish, surge, dress, spark, clear, warm: renderer => { creatures.warm(renderer, camera); frost.warm(); volt.warm(); nova.warm(); verdant.warm(); shadow.warm(); lumen.warm(); ember.warm(renderer); } };
 }

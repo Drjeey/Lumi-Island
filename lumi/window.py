@@ -33,7 +33,7 @@ from .media import MediaWatcher
 from .notifications import NotificationCentre, WindowsNotifications, clean_clock
 from .pcwatch import PcWatcher
 from .reminders import Reminders
-from .system import MONITORINFO, SystemHelpers, Volume, battery_saver_on, list_monitors
+from .system import MONITORINFO, BatteryWatch, SystemHelpers, Volume, battery_saver_on, list_monitors
 
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
 # A private copy of user32: declaring argument types on the shared ctypes.windll.user32 would change
@@ -94,6 +94,7 @@ class IslandController:
         self.clips = ClipboardHistory(self.config, self.push)
         self._reminder_noted = None
         self.reminders = Reminders(REMINDERS_PATH, self._push_reminder)
+        self.reminders.on_change = lambda: self.push('upcoming', {'items': self.reminders.upcoming()})
         self.weather = weather.Weather(self.config, lambda: self.push('prefs', self.prefs()))
         self.activity = ActivityBus(self.push)  # what Lumi is doing, as events for the page
         self.agents = AgentManager(self)  # Claude Code and Codex sessions, run here or followed
@@ -632,6 +633,7 @@ class IslandController:
         hidden = False
         away = False
         tick = 0
+        battery = BatteryWatch()
         while True:
             # Lumi gets sleepy after 10 minutes without any keyboard or mouse input, and wakes when you're back
             idle = _seconds_since_input()
@@ -654,6 +656,10 @@ class IslandController:
             if tick % 10 == 0 and battery_saver_on() != self.saver:
                 self.saver = not self.saver
                 self.push('power', {'saver': self.saver})
+            if tick % 2 == 0:
+                level, plugged, left = SystemHelpers.battery()
+                event = battery.update(level, plugged)
+                if event: self.push('battery', {'event': event, 'level': level, 'left': left})
             tick += 1
             if tick % 5 == 0 and not hidden:
                 self._snap()

@@ -27,7 +27,13 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Uncommitted, not in 1.2.0:** fewer first-run pop-ups, deadline countdown, quiz me, recall cards, the single Lumi window that replaces the Tools and Settings windows, snacks plus a daily check-in, and an island redesign with focus pause (11 Dec, see PHASES.md). The window's home is now Lumi's room, offline (`ui/room/`, built by `design/make_room.py`).
 - **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
 
-## Core app overhaul (25 Dec 2026, Claude Code, uncommitted)
+## Island live views (26 Dec 2026, Claude Code, committed, not released)
+
+- New compact and expanded island views: `ui/island-live.js`, plus edits in `ui/island.html/.css/.js`, `ui/island-tools.js`, `lumi/media.py`, `focus.py`, `reminders.py`, `system.py`, `window.py`, `api.py`. Tests: `tests/test_live_views.py`, `tests/island-live.test.mjs`.
+- Follow `design/island-live-views.md` when adding a view: one accent, real data only, once-a-second steps. `#island-mini` must stay after `#island` in the HTML, and compact widths live in `COMPACT_WIDTH`, not the CSS.
+- Details and what's untested: end of `PHASES.md`.
+
+## Core app overhaul (25 Dec 2026, Claude Code, committed in 7a701de)
 - **Done:** toolbox, controls, recent copies, reminders, stopwatch, notification history and previews, tray icon, talk shortcut, microphone choice, live mute, idle CPU savings. Details, figures and limits are in PHASES.md. Worlds untouched.
 - New files: `lumi/{notifications,clipboard,microphone,tray}.py`, `ui/island-tools.js`, `tests/test_core_tools.py`.
 - `gaze` pushes are now an eye offset in CSS px (worked out in `_watch_gaze`), not a cursor position; the page asks for them with `watch_gaze`.
@@ -46,6 +52,11 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Lumen Lumi added (24 Dec):** seventh fighter (`light`), `js/lumen.js`, power 1.1. Stage 2 is complete. Sounds not heard by ear; Low, phone and hand play not checked. Next in the brief: stage 3 (power combos). Stills: `design/effekseer/lumen-*.jpg`.
 - **Stage 3, power combos (24 Dec):** done, see PHASES.md. Routes are `ROUTES` in `js/data.js`; `routePress` in `js/ai.js` plays them (rival and tests). Watch for a black screen (seen once in a capture run, not reproduced). Timing by hand, sounds, Low and a real phone not checked. 
 - **Stage 4, selection, skins, performances, versus screen (25 Dec):** done, see PHASES.md. Skins in `js/battle-skins.js`, floor circle, poses timing and portraits in `js/stage.js`. Stills `design/effekseer/stage4-*.jpg`. Next: stage 5 (three creatures; body size moves into fighter data). The phone site has not been rebuilt since stage 1.
+
+- **Stage 5, creatures (25 Dec, uncommitted):** Gargoyle, Dragon and Abyss Beast are in, see PHASES.md. `js/dragon/` is generated: edit `ui/dragons/js/` and run `design/make_battle_dragon.py`. Next: stage 6 (one giant boss), which needs a short plan approved by the user first. Uncommitted changes under `ui/winter/` are another session's work: leave them out of a Battle commit. The phone site has not been rebuilt since stage 1.
+- **Creature redesign and arenas (25 Dec, uncommitted):** new Gargoyle and Abyss Beast, richer Dragon, four arenas (`js/arena.js`, `js/arena-themes.js`, `js/textures.js`), see PHASES.md. Open: under the 60 fps target (two creatures about 47 on Auto, 25 to 34 fixed at Medium), and a 1 to 2 s pause on the first visit to an arena. When adding a still mesh that must move later, list it in the `weld(...)` keep set or it freezes (this once removed the Abyss Beast's tentacles).
+- **Next evolution (26 Dec):** plan `design/lumi-next-evolution-plan.md`. Stages 0-7 built, uncommitted (see PHASES.md): flight, Sky (Frostpeak), flooded Ruins, falling floor (Colosseum), open air (Sanctum), three bosses. Stage 5 is the Gate Warden boss (`js/boss.js`, `js/boss-view.js`, menu button "Boss: Gate Warden"). Stage 6 is the Stone Colossus (`js/colossus.js`, `js/colossus-view.js`, button "Boss: Stone Colossus"). Stage 7 is the Tide Serpent (`js/serpent.js`, `js/serpent-view.js`; `js/colossus.js` runs both giants from a spec). 62/62 battle tests (Serpent redesigned 27 Dec from user references). User has not played stages 1-7 yet. Next: stage 8, polish (includes each giant's own music and sounds).
+
 
 - **Done:** Ember's moves rebuilt with painted flame shapes, new Solar Burst, impact frames with a Full/Soft/Off setting, new sounds. Details in `PHASES.md`. Files: `ui/battle/js/{paint,ember,impact,impact-rules}.js` (new) and edits to `main.js`, `fx.js`, `audio.js`, `data.js` (Solar Burst camera), `camera.js`, `lumi-model.js` (sun pose), `index.html`, `battle.css`, `tests/battle.test.mjs`. `lumi-model.js` also holds Aqua's uncommitted `parts` export.
 - **Tested:** battle tests 15/15; every move captured in a real window; speed compared with the last commit.
@@ -103,8 +114,10 @@ Two agents take turns on this project. This file is how they talk. The user swit
 ## Winterlight Realms: complete, and on the web (25 Dec 2026, Claude Code)
 
 - All nine places, the story, the ending, postcards, gift links and phone controls are built. The village and sleigh came in commit 7a701de, the rest in the commit after it on `release-1.1.1` (not pushed).
-- Live: https://lumi-winterlight.netlify.app. After changing the game: `python design/make_winter_site.py`, then deploy (Netlify project `lumi-winterlight`). Ask before deploying again.
-- Tests: `node --test tests/winter*.test.mjs`. Not tried on a real phone; speed needs measuring on mains power. Details and gaps in `PHASES.md`.
+- **Web copy: https://winterlight-realms.pages.dev** (Cloudflare Pages, project `winterlight-realms`, the user's PERSONAL account; the Cloudflare connector in the app is a work account, never use it for this). After changing the game: `python design/make_winter_site.py`, copy `design/netlify-winter` out of the repo, then `npx wrangler pages deploy <copy> --project-name winterlight-realms --branch main`. Ask before deploying again. A first project, `lumi-winterlight`, is left over: its address does not open from the user's network, so do not share it.
+- The old link, https://lumi-winterlight.netlify.app, still opens an earlier version; Netlify refuses deploys (account credits used up).
+- **Guidance for newcomers and "Credits and support" (25 Dec, not committed, live):** `js/guide.js`, `js/boot.js`, `js/thanks.js`, `js/full.js` (full screen).
+- Tests: `node --test tests/winter*.test.mjs`. The user has seen it full screen on their phone; speed needs measuring on mains power. Details and gaps in `PHASES.md`.
 
 ## Winterlight Realms, first part (23 Dec 2026, Claude Code, committed in 7a701de)
 

@@ -16,7 +16,7 @@ test('a broken, empty or oversized link is no gift, and never an error', () => {
     assert.equal(clean({ m: 'a\u202eb\nc' }).text, 'a b c');
 });
 test('links lead to the web page itself, or to the public copy from inside the app', () => {
-    assert.equal(home({ protocol: 'https:', origin: 'https://example.test' }), 'https://example.test/'); assert.match(home({ protocol: 'http:', origin: 'http://localhost' }), /^https:\/\/[a-z-]+\.netlify\.app\/$/);
+    assert.equal(home({ protocol: 'https:', origin: 'https://example.test' }), 'https://example.test/'); assert.match(home({ protocol: 'http:', origin: 'http://localhost' }), /^https:\/\/[a-z-]+\.pages\.dev\/$/);
 });
 test('the compass: north is -z, and it turns with the camera', () => {
     const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);

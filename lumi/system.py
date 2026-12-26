@@ -79,11 +79,44 @@ class SystemHelpers:
             charging = p.AC == 1
         except Exception:
             bat, charging = None, False
-        return {'ram': ram, 'ram_high': ram_high, 'bat': bat, 'charging': charging, 'online': SystemHelpers._online}
+        return {'ram': ram, 'ram_high': ram_high, 'bat': bat, 'charging': charging, 'online': SystemHelpers._online,
+                'left': SystemHelpers.battery()[2]}
+
+    @staticmethod
+    def battery():
+        """(percent or None, plugged in, minutes left or None when Windows doesn't know)."""
+        p = POWER()
+        if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(p)) or p.Percent == 255 or p.Flag & 128:
+            return None, True, None
+        left = None if p.AC == 1 or p.L == 0xFFFFFFFF else p.L // 60
+        return p.Percent, p.AC == 1, left
 
     @staticmethod
     def send_key(vk):
         ctypes.windll.user32.keybd_event(vk, 0, 0, 0); ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+
+
+class BatteryWatch:
+    """Turns battery readings into the few moments worth showing: plugged in, unplugged, and running low."""
+    LOW = (20, 10)
+
+    def __init__(self):
+        self._plugged = None
+        self._warned = None  # the lowest warning already given on this discharge
+
+    def update(self, level, plugged):
+        """Returns 'plugged', 'unplugged', 'low' or None. The first reading only sets the scene, unless it's already low."""
+        if level is None:
+            return None
+        before, self._plugged = self._plugged, plugged
+        if plugged:
+            self._warned = None
+            return 'plugged' if before is False else None
+        warn = next((at for at in reversed(self.LOW) if level <= at), None)
+        if warn is not None and (self._warned is None or warn < self._warned):
+            self._warned = warn
+            return 'low'
+        return 'unplugged' if before is True else None
 
 
 class Volume:

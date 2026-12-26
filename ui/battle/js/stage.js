@@ -1,6 +1,6 @@
 // The selection screen around the chosen fighter: a floor circle of its element, drifting pieces and tinted light.
 // Also each fighter's signature performance, and portraits of fighters as pictures.
-import { buildLumi } from './lumi-model.js';
+import { buildFighter, freeFighter } from './creatures.js';
 import { PALETTE } from './fx.js';
 
 const THREE = window.THREE;
@@ -76,7 +76,7 @@ export function createPortraits(renderer) {
 
     // width and height in pixels; reach is how much of the world fits from top to bottom
     return function portrait(def, look, width, height, { pose = null, turn = 0.15, reach = 4.2 } = {}) {
-        const model = buildLumi(def, look);
+        const model = buildFighter(def, look);
         scene.add(model.root);
         model.snap(turn);
         const view = { state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: turn, vel: still, grounded: true, guard: 100, hurtFlash: 0, won: false, ...pose };
@@ -84,7 +84,8 @@ export function createPortraits(renderer) {
         const w = width * 2, h = height * 2;  // drawn large, then shrunk, so edges stay smooth
         camera.aspect = w / h; camera.updateProjectionMatrix();
         const d = reach / 2 / Math.tan(camera.fov * PI / 360);
-        camera.position.set(0, 1.35 + d * 0.1, d); camera.lookAt(0, 1.35, 0);
+        const eye = 1.35 * (def.group ? 1.1 : 1), far = d * (def.group ? 1.2 : 1);
+        camera.position.set(0, eye + far * 0.1, far); camera.lookAt(0, eye, 0);
         target.setSize(w, h);
         const colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
         renderer.setRenderTarget(target);
@@ -96,9 +97,7 @@ export function createPortraits(renderer) {
         renderer.setRenderTarget(null);
         renderer.setClearColor(colour, alpha);
         scene.remove(model.root);
-        // The materials are left to be collected: disposing them would throw their shaders away, to be built again next time
-        model.root.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) if (m.map) m.map.dispose(); });
-
+        freeFighter(model.root);
         const big = document.createElement('canvas'), small = document.createElement('canvas'), image = new ImageData(w, h);
         big.width = w; big.height = h; small.width = width; small.height = height;
         for (let y = 0; y < h; y++) image.data.set(pixels.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);  // bottom row first

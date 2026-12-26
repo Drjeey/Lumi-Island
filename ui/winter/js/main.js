@@ -24,8 +24,11 @@ import { ORDER, LANDS, SONGS, open as isOpen, shards } from './realm/lands.js';
 import { createTouch } from './touch.js';
 import { createRadar } from './radar.js';
 import { createMap } from './map.js';
+import { createTips, createNudge, createBeacon, goalAt, turnTo, side as sideOf, forThumbs } from './guide.js';
 import { createHome } from './home.js';
 import { createShare } from './share.js';
+import { createThanks } from './thanks.js';
+import { createFull } from './full.js';
 import { unwrap } from './gift.js';
 
 const THREE = window.THREE, $ = id => document.getElementById(id), SAVE = 'lumiWinter', PI = Math.PI;
@@ -81,7 +84,7 @@ function resize() {
 function adapt(dt) {
     if (settings.quality !== 'auto' || dt > 0.2 || mode !== 'play' || auto === STEPS_DOWN.length - 1) return;
     frames++; spent += dt; if (spent < 3) return;
-    slow = spent / frames > 1 / 42 ? slow + 1 : 0; if (slow > 1) { auto++; slow = 0; applyQuality(); } frames = spent = 0;
+    slow = spent / frames > 1 / 24 ? 2 : spent / frames > 1 / 42 ? slow + 1 : 0; if (slow > 1) { auto++; slow = 0; applyQuality(); } frames = spent = 0;
 }
 addEventListener('resize', () => resize());
 
@@ -100,7 +103,7 @@ const discs = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-P
 
 const view = { yaw: 0, pitch: 0.24, dist: 8.6 }, eye = new THREE.Vector3(), look = new THREE.Vector3();
 let lumi = null, sim = createSim(settings), mode = 'menu', time = 0;
-const trip = createTrip({ settings, scene, sky, fx, snowfall, trails, audio, lamps, discs, renderer, camera, view, eye, look, M, tex, post, needles: trees.kit, far: mountains, heart: heartMat, lumi: () => lumi, quality: () => Q, height: () => height, frame: dt => frame(dt), cover: (a, b) => cover(a, b), uncover: () => uncover(), arrived: l => arrived(l), note: (t, n) => note(t, n), roll: (a, b) => roll(a, b), save, speak: (a, b) => speak(a, b), openMap: () => openMap(), openWrap: () => share.wrap(), dragging: () => !!drag, touching: () => fingers, moving: () => !!stick || on('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') });
+const beacon = createBeacon(scene), trip = createTrip({ settings, scene, sky, fx, snowfall, trails, audio, lamps, discs, renderer, camera, view, eye, look, M, tex, post, needles: trees.kit, far: mountains, heart: heartMat, lumi: () => lumi, quality: () => Q, beacon, shine: (dt, me) => shine(dt, me, false), height: () => height, frame: dt => frame(dt), cover: (a, b) => cover(a, b), uncover: () => uncover(), arrived: l => arrived(l), note: (t, n) => note(t, n), roll: (a, b) => roll(a, b), save, speak: (a, b) => speak(a, b), openMap: () => openMap(), openWrap: () => share.wrap(), dragging: () => !!drag, touching: () => fingers, moving: () => !!stick || on('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') });
 function makeLumi(skin) {
     const lumi = buildLumi({ element: 'nature', color: 0xFFD9C4, accent: 0xFFB067, glow: 0xFFD9A0 }, resolveLook(skin));
     // the shared Lumi was coloured for screens that work without linear light: convert each material once
@@ -126,7 +129,7 @@ function lightUp(dt) {
 // --- input ----------------------------------------------------------------------------------------------------------------
 const held = new Set(), tapped = new Set(); let drag = null, stick = null;
 addEventListener('keydown', e => {
-    if (e.code === 'Escape' && !e.repeat) { if (mode === 'play') { if (film) endFilm(); else pause(); } else if (mode === 'pause') resume(); else if (['journal', 'tray', 'map', 'photo', 'postcard', 'wrap', 'open', 'end'].includes(mode)) back(); return; }
+    if (e.code === 'Escape' && !e.repeat) { if (mode === 'play') { if (film) endFilm(); else pause(); } else if (mode === 'pause') resume(); else if (mode === 'thanks') thanks.close(); else if (['journal', 'tray', 'map', 'photo', 'postcard', 'wrap', 'open', 'end'].includes(mode)) back(); return; }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (mode === 'journal' && e.code === 'KeyJ' || mode === 'map' && e.code === 'KeyM') { back(); return; }
     if (mode !== 'play' && mode !== 'tray') return;
@@ -154,11 +157,24 @@ const talking = () => (trip.on ? trip.R.talking : sim.talking);
 // the round map, the compass and the star on both
 const radar = createRadar({ map: $('radarMap'), strip: $('strip'), pips: $('pips') }), VILLAGE = { id: 'village', radius: RADIUS, heightAt, pathAt: streetAt, iceAt: onIce, houses: HOUSES, pines: PINES, tree: TREE };
 function scout(dt) {
-    if (!fingers || mode !== 'play' || film || trip.busy) return;
+    if (mode !== 'play' || film || trip.busy) return;
     const R = trip.on ? trip.R : null, at = R ? R.me : sim.sled.riding ? sim.sled : sim.lumi;
-    radar.draw(dt, { land: R ? trip.land : VILLAGE, me: { x: at.x, z: at.z, yaw: at.yaw }, look: view.yaw, to: R ? R.guide : guideOf(settings, sim.people), near: R ? R.people : sim.people, found: Math.min(7, shards(settings)) });
+    radar.draw(dt, { land: R ? trip.land : VILLAGE, me: { x: at.x, z: at.z, yaw: at.yaw }, look: view.yaw, to: settings.showWay ? target() : null, near: R ? R.people : sim.people, found: Math.min(7, shards(settings)) });
 }
 for (const [id, go] of [['radar', 'mapBtn'], ['badge', 'journalBtn']]) $(id).addEventListener('click', () => $(go).click());
+// where the next step is, which way that is, and the tips
+const tips = createTips(settings), nudge = createNudge(); let helped = '', farShown = '', tipShown = '';
+function target() { if (trip.on) return trip.R.guide; const l = sim.lumi, g = goalAt(settings, sim.people, l, helped === goalOf(settings)); return g && { x: g.x, y: groundAt(g.x, g.z), z: g.z }; }
+function lead(dt) {
+    const busy = mode !== 'play' || !!film || trip.busy, chatting = talking(), R = trip.on ? trip.R : null, me = R ? R.me : sim.lumi, riding = R ? !!R.ride : sim.sled.riding, to = busy ? null : target(), d = to ? Math.hypot(to.x - me.x, to.z - me.z) : 0;
+    if (!busy) {
+        if (!chatting && !riding) tips.step(dt, { me, look: view.yaw, near: !!to && d < 4.5, used: false }) && save(); else if (chatting) tips.step(0, { me, look: view.yaw, near: true, used: true });
+        const goal = R ? R.goal() : goalOf(settings); if (!chatting && settings.showWay && settings.taught >= 3 && nudge.step(dt, goal, to ? d : 999)) { if (to && d > 6) note(`The gold light is ${sideOf(turnTo(me, to, view.yaw))}.`, 5); else if (!to && !R && has(settings, 'shown') && !has(settings, 'home')) { helped = goal; note('The gold light will show you the nearest one.', 5); } }
+    }
+    const word = settings.showWay && to && d > 5 && !chatting ? String(Math.round(d / 5) * 5) + ' m' : ''; if (word !== farShown) { farShown = word; $('far').hidden = !word; $('far').querySelector('b').textContent = word; } if (word) $('far').querySelector('svg').style.transform = `rotate(${turnTo(me, to, view.yaw).toFixed(2)}rad)`;
+    const tip = busy || chatting || riding ? '' : tips.text(fingers); if (tip !== tipShown) { tipShown = tip; $('coach').hidden = !tip; if (tip) $('coach').querySelector('p').textContent = tip; }
+}
+$('coachSkip').addEventListener('click', () => { tips.skip(); save(); canvas.focus(); });
 function thumbs() {
     touch.show(fingers && mode === 'play' && !film && !talking() && !trip.busy); if (!touch.on) return; if (!trip.on) { const s = sim.sled.riding; touch.set(s ? { use: shown || 'Get off', drift: 'Slide', top: 'To the top' } : { jump: 'Jump', use: shown, toss: 'Throw' }); return; }
     const R = trip.R, ride = R.ride; touch.set(ride ? ride.kind === 'fly' ? { use: shown, up: 'Up', down: 'Down', fast: 'Fast' } : { use: shown } : { jump: 'Jump', use: shown, toss: 'Throw', slide: 'Slide' });
@@ -177,23 +193,23 @@ function readInput() {
 
 // --- words on screen --------------------------------------------------------------------------------------------------------
 let shown = '', goalShown = '', rideShown = '', noteTimer = 0, lines = [], speaker = '';
-function note(text, seconds = 4) { $('note').textContent = text; $('note').classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), seconds * 1000); }
+function note(text, seconds = 4) { $('note').textContent = fingers ? forThumbs(text) : text; $('note').classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), seconds * 1000); }
 const rideHud = on => { for (const id of ['rideText', 'topBtn', 'slideBtn']) $(id).hidden = !on; $('toss').hidden = on; };
 let tossShown = '';
 function hud() {
     if (trip.on) {
-        const w = trip.words(), label = film ? '' : w.label; if (label !== shown) { shown = label; $('use').hidden = !label; $('useText').textContent = label; } if (w.goal !== goalShown) { goalShown = w.goal; $('goal').textContent = w.goal; } if (w.ride !== rideShown) { rideShown = w.ride; $('rideText').textContent = w.ride; $('rideText').hidden = !w.ride; }
+        const w = trip.words(), label = film ? '' : w.label; if (label !== shown) { shown = label; $('use').hidden = !label; $('useText').textContent = label; } if (w.goal !== goalShown) { goalShown = w.goal; $('goalText').textContent = w.goal; } if (w.ride !== rideShown) { rideShown = w.ride; $('rideText').textContent = w.ride; $('rideText').hidden = !w.ride; }
         const t = trip.R.ride ? '' : trip.R.held ? 'Throw it' : 'Snowball'; if (t !== tossShown) { tossShown = t; $('toss').hidden = !t; $('tossText').textContent = t; } thumbs(); return;
     }
     if (sim.sled.riding) { const r = sim.race, n = r.lit.filter(Boolean).length, t = r.on ? `${clock2(r.t)}   ${n} of ${GATES.length} lanterns` : settings.run ? `Best run ${clock2(settings.run)}` : 'The run starts at the top of the hill'; if (t !== rideShown) { rideShown = t; $('rideText').textContent = t; } }
     const w = sim.talking || film ? null : sim.prompt(), label = w ? w.label : ''; if (label !== shown) { shown = label; $('use').hidden = !w; $('useText').textContent = label; }
-    const g = goalOf(settings); if (g !== goalShown) { goalShown = g; $('goal').textContent = g; }
+    const g = goalOf(settings); if (g !== goalShown) { goalShown = g; $('goalText').textContent = g; }
     thumbs();
 }
 function speak(who, said) { lines = said.slice(); speaker = who; const p = whoIs(who); $('sayWho').textContent = p.name; $('sayRole').textContent = p.role; $('say').hidden = false; $('actions').hidden = true; nextLine(); }
 function nextLine() {
     if (!lines.length) { $('say').hidden = true; $('actions').hidden = false; if (trip.on) trip.R.hush(); else sim.hush(); save(); canvas.focus(); return; }
-    const t = lines.shift(); $('sayText').textContent = t; $('sayNext').querySelector('span').textContent = lines.length ? 'Next' : 'Goodbye'; audio.voice(speaker, t);
+    const line = lines.shift(), t = fingers ? forThumbs(line) : line; $('sayText').textContent = t; $('sayNext').querySelector('span').textContent = lines.length ? 'Next' : 'Goodbye'; audio.voice(speaker, t);
 }
 $('sayNext').addEventListener('click', nextLine);
 $('use').addEventListener('click', () => { if (mode === 'play') { if (trip.on) trip.R.use(); else sim.use(); canvas.focus(); } });
@@ -375,6 +391,8 @@ function pose(l, dt) {
 }
 
 // --- the loop -----------------------------------------------------------------------------------------------------------------------------
+// the light over the next step, in the village and in the regions
+function shine(dt, me, village) { const to = settings.showWay && mode !== 'menu' && mode !== 'photo' && mode !== 'end' && !film && !(trip.on && (trip.R.shard || trip.R.ride && trip.R.ride.kind === 'fly')) ? target() : null; beacon.update(dt, time, me, to, { lead: village && !sim.sled.riding, low: trip.on && !!trip.land.indoors, fx }); }
 const TICK = 1 / 60, still = { x: 0, z: 0 }, ambient = new THREE.Color(), m4 = new THREE.Matrix4(); let acc = 0, last = performance.now(), saveIn = 8, puff = 0, spark = 0, story = 0, weather = 0, breathe = 0;
 function draw(dt) {
     if (!awake || trip.busy && dt) return;            // shaders are still being built
@@ -412,6 +430,7 @@ function draw(dt) {
     }
     if (treeNow > 0 && treeNow < 1) { if (Math.random() < dt * 22) fx.play('rise', TREE.x, treeNow * 10, TREE.z); }
     if ((id === 'hello' || id === 'ornament') && (story -= dt) < 0) { story = 45; trails.story(); }
+    shine(dt, l, true);
     trails.update(dt, fall); fx.update(dt, height);
 
     frame(dt); camera.updateMatrixWorld(); U.uEye.value.copy(camera.position);
@@ -425,8 +444,8 @@ const a3c = new THREE.Color();
 function advance(dt, input) { if (trip.busy) return; if (trip.on) { trip.advance(dt, input); return; } acc += dt; while (acc >= TICK) { sim.step(TICK, input); input.jump = false; acc -= TICK; } hearEvents(); }
 function loop(now) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; requestAnimationFrame(loop);
-    if (document.hidden || trip.busy || ['pause', 'journal', 'map', 'postcard', 'wrap'].includes(mode)) return;
-    if (mode === 'play') { adapt(dt); const i = readInput(); if (mode === 'play') { advance(dt, film ? { ...still } : i); hud(); scout(dt); } if ((saveIn -= dt) < 0) { saveIn = 8; save(); } }
+    if (document.hidden || trip.busy || ['pause', 'journal', 'map', 'postcard', 'wrap', 'thanks'].includes(mode)) return;
+    if (mode === 'play') { adapt(dt); const i = readInput(); if (mode === 'play') { advance(dt, film ? { ...still } : i); hud(); scout(dt); lead(dt); } if ((saveIn -= dt) < 0) { saveIn = 8; save(); } }
     else if (mode === 'photo') { posing(); advance(dt, { ...still }); }
     else if (mode === 'tray') { decorate(dt); advance(dt, { ...still }); }
     else { advance(dt, { ...still }); }
@@ -434,7 +453,7 @@ function loop(now) {
 }
 
 // --- screens ----------------------------------------------------------------------------------------------------------------------------------
-function show(which) { mode = which; for (const id of ['menu', 'pause', 'journal', 'tray', 'map', 'photo', 'postcard', 'wrap', 'open', 'end']) $(id).hidden = which !== id; $('hud').hidden = which !== 'play' || !!film; $('skip').hidden = !(film && which === 'play'); $('say').hidden = !(talking() && which === 'play'); if (which !== 'play') touch.show(false); held.clear(); tapped.clear(); drag = stick = null; last = performance.now(); }
+function show(which) { mode = which; for (const id of ['menu', 'pause', 'journal', 'tray', 'map', 'photo', 'postcard', 'wrap', 'open', 'end', 'thanks']) $(id).hidden = which !== id; $('hud').hidden = which !== 'play' || !!film; $('skip').hidden = !(film && which === 'play'); $('say').hidden = !(talking() && which === 'play'); if (which !== 'play') touch.show(false); held.clear(); tapped.clear(); drag = stick = null; last = performance.now(); }
 function back() { show('play'); canvas.focus(); }
 function play() {
     sim = createSim(settings); sim.gift = !!gift && !opened; if (drive) sim.drive = drive; rideHud(false); shown = goalShown = ''; $('use').hidden = true; $('actions').hidden = false; lumi.snap(sim.lumi.yaw); view.yaw = 0; view.pitch = 0.2; view.dist = 8.6; near = 1; player(0); film = null;
@@ -443,10 +462,11 @@ function play() {
     if (!settings.intro) arrival(); if (settings.intro || settings.reducedMotion) note('Evergreen Village.', 4); settings.intro = true; save();
 }
 function pause() { save(); show('pause'); audio.hush(); $('resume').focus(); }
-function resume() { if (!started) { show('menu'); return; } back(); audio.wake(); }
+function resume() { if (!started) { show('menu'); return; } full.enter(); back(); audio.wake(); }
+const full = createFull({ $, settings, save, lost: () => { if (mode === 'play') pause(); } });
 let started = false, awake = false;
 function leave() { save(); audio.hush(); if (window.parent !== window) window.parent.postMessage({ lumiWinter: 'leave' }, location.origin); else { started = false; show('menu'); } }
-$('start').addEventListener('click', () => { started = true; play(); }); $('resume').addEventListener('click', resume); $('options').addEventListener('click', () => { show('pause'); $('resume').textContent = 'Back'; });
+$('start').addEventListener('click', () => { full.enter(); started = true; play(); }); $('resume').addEventListener('click', resume); $('options').addEventListener('click', () => { show('pause'); $('resume').textContent = 'Back'; });
 $('title').addEventListener('click', () => { save(); trip.drop(); audio.hush(); film = null; started = false; show('menu'); }); $('leave').addEventListener('click', leave); $('leave').hidden = window.parent === window; $('quit').addEventListener('click', leave);
 $('start').addEventListener('click', () => { $('resume').textContent = 'Keep exploring'; });
 for (const id of ['mine', ...SKINS.map(s => s.id)]) $('skin').add(new Option(id === 'mine' ? 'My Lumi' : SKINS.find(s => s.id === id).name, id));
@@ -455,6 +475,7 @@ const soundBoxes = [$('sound'), $('sound2')]; soundBoxes.forEach(b => { b.checke
 $('calmMotion').checked = settings.reducedMotion; $('calmMotion').addEventListener('change', () => { settings.reducedMotion = $('calmMotion').checked; sky.calm(settings.reducedMotion); save(); });
 for (const k of ['time', 'quality']) { $(k).value = settings[k]; $(k).addEventListener('change', () => { settings[k] = $(k).value; if (k === 'quality') { auto = 0; applyQuality(); } else if (settings.time !== 'passes') clock = FIXED[settings.time]; save(); draw(0); }); }
 for (const k of ['snow', 'bright', 'look', 'music', 'ambience', 'effects']) { $(k).value = settings[k]; $(k).addEventListener('input', () => { settings[k] = Number($(k).value); save(); if (k === 'bright' || k === 'snow') draw(0); }); }
+$('showWay').checked = settings.showWay; $('showWay').addEventListener('change', () => { settings.showWay = $('showWay').checked; save(); }); $('tipsAgain').addEventListener('click', () => { settings.taught = 0; settings.showWay = $('showWay').checked = true; save(); if (started) resume(); });
 for (const [id, k] of [['touchSize', 'value'], ['leftHanded', 'checked']]) { $(id)[k] = settings[id]; $(id).addEventListener('input', () => { settings[id] = id === 'touchSize' ? Number($(id).value) : $(id).checked; touch.apply(); save(); }); }
 addEventListener('pagehide', save);
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); cover('The picture stopped', 'Your place is saved. Reload the page to go on.'); });
@@ -473,12 +494,13 @@ let poseKind = 0; const POSES = ['looks at you', 'cheers', 'as it stands']; $('p
 function posing() { const l = trip.on ? trip.R.me : sim.lumi, busy = trip.on ? trip.R.ride : sim.sled.riding || l.act === 'sit'; if (poseKind < 2 && !busy) { const d = Math.atan2(camera.position.x - l.x, camera.position.z - l.z) - l.yaw; l.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * 0.12; l.still = 1; } if (poseKind === 1 && !busy) { joy = 0.3; if (trip.on) trip.cheer(0.3); } }
 const gift = unwrap(location.hash); let opened = false, visitor = null; if (gift) { $('waiting').textContent = `${gift.from || 'Somebody'} left a gift for you under the tree.`; $('waiting').hidden = false; visitor = makeLumi(gift.skin && SKINS.some(s => s.id === gift.skin) ? gift.skin : SKINS[0].id); visitor.root.position.set(GIFT.x - 1.7, groundAt(GIFT.x - 1.7, GIFT.z + 0.7), GIFT.z + 0.7); scene.add(visitor.root); }
 const share = createShare({ $, settings, canvas, redraw: fine => { sharp = fine ? Math.max(PHONE ? 1.5 : 2, Q.ratio) : 0; resize(); if (fine) draw(0); }, where: () => (trip.on ? trip.land.name : 'Evergreen Village'), show, back, audio, note, save });
+const thanks = createThanks({ $, show, mode: () => mode, audio });
 $('openDone').addEventListener('click', () => { opened = true; back(); }); $('openBack').addEventListener('click', () => { opened = true; back(); share.wrap(); });
 const map = createMap({ settings, $, save, close: () => back(), go(id) { const here = trip.on ? trip.land.id : 'village'; back(); if (id === here) return; if (id === 'village') trip.leave(); else trip.enter(id); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(); else save(); } });
 
 sky.calm(settings.reducedMotion); dress(); applyQuality(); sky.set(clock); camera.updateMatrixWorld();
-await warmUp(renderer, scene, camera); awake = true; draw(0);
+$('loadBar').className = 'known'; await warmUp(renderer, scene, camera, k => { $('loadBar').firstElementChild.style.width = Math.round(12 + k * 88) + '%'; }); $('loadBar').hidden = true; awake = true; draw(0);
 $('start').disabled = false; $('loading').textContent = '';
 requestAnimationFrame(loop);
 

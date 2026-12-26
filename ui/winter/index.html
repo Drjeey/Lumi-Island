@@ -18,7 +18,8 @@
     <p id="pips" role="img" aria-label="0 of 7 Star Fragments"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
     <canvas id="strip" width="480" height="48" aria-hidden="true"></canvas>
     <button type="button" id="radar" aria-label="Open the map"><canvas id="radarMap" width="220" height="220"></canvas><span>N</span></button>
-    <p id="goal"></p>
+    <p id="goal"><span id="goalText"></span> <span id="far" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 17-7-4.500L5 20z"/></svg><b></b></span></p>
+    <div id="coach" role="status" hidden><p></p><button type="button" id="coachSkip">Skip tips</button></div>
     <div id="corner"><button type="button" id="mapBtn"><kbd>M</kbd> Map</button><button type="button" id="journalBtn"><kbd>J</kbd> Journal</button><button type="button" id="photoBtn"><kbd>P</kbd> <span>Photo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8h4L9 5h6l1.500 3h4v11h-17zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg></button><button type="button" id="pauseBtn" aria-label="Pause"><span>II</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button></div>
     <p id="note" aria-live="polite"></p>
     <p id="rideText" hidden></p>
@@ -31,21 +32,26 @@
 </section>
 
 <section id="tray" aria-label="Decorate the tree" hidden>
+    <p id="trayHelpTouch">Drag to turn the tree and look up and down. The ornament goes on the glowing spot.</p>
     <p id="trayHelp">Turn the tree with A and D, look up and down with W and S. E hangs the ornament on the glowing spot.</p>
     <div id="kinds" role="radiogroup" aria-label="Ornament"></div>
     <div class="row"><button type="button" id="hang" class="primary"><kbd>E</kbd> Hang it</button><button type="button" id="take">Take it down</button><button type="button" id="pattern">Lights: steady</button><button type="button" id="trayDone">Done</button></div>
 </section>
 
 <section id="menu" class="screen">
-    <div class="title"><h1>Winterlight<br>Realms</h1><p>Evergreen Village has lost its light.</p></div>
+    <div class="title"><h1>Winterlight<br>Realms</h1><p>Evergreen Village has lost its light. Find the seven pieces of a fallen star and carry them home.</p></div>
     <div class="stack">
         <button type="button" class="primary" id="start" disabled>Walk in</button>
         <label>Look <select id="skin"></select></label>
         <label class="check"><input type="checkbox" id="sound"> Sound</label>
+        <label class="check"><input type="checkbox" id="full"> Full screen</label>
+        <p id="fullHint" class="small" hidden>For full screen on iPhone, tap Share, then Add to Home Screen, and open it from there.</p>
         <button type="button" id="options">Settings</button>
+        <button type="button" id="thanksMenu">Credits and support</button>
         <button type="button" id="leave">Leave</button>
         <p id="waiting" hidden></p>
         <p id="loading" role="status">Waiting for the snow to settle…</p>
+        <div id="loadBar" aria-hidden="true"><i></i></div>
     </div>
 </section>
 
@@ -77,7 +83,13 @@
 
 <section id="end" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden>
     <div class="sheet letter"><h2 id="endTitle">The Winterlight is home</h2><p id="endText"></p><ul id="endList"></ul>
-        <div class="row"><button type="button" class="primary" id="endPhoto">Take a picture</button><button type="button" id="endGift">Send a gift</button><button type="button" id="endDone">Keep exploring</button></div></div>
+        <div class="row"><button type="button" class="primary" id="endPhoto">Take a picture</button><button type="button" id="endGift">Send a gift</button><button type="button" id="thanksEnd">Support the developer</button><button type="button" id="endDone">Keep exploring</button></div></div>
+</section>
+
+<section id="thanks" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="thanksTitle" hidden>
+    <div class="sheet"><h2 id="thanksTitle">Made by Jeremy Kasule</h2><p>Winterlight Realms is free and made by one developer. If it made you smile, you can send a gift to help Jeremy create more projects like this. It unlocks nothing, and the world stays free either way.</p>
+        <div id="ways"></div><p id="thanksSaid" role="status"></p><p>No money to spare? Sending the world to a friend helps just as much.</p><p class="small">Built with Three.js and Jolt Physics.</p>
+        <div class="row"><button type="button" class="primary" id="thanksDone">Back</button></div></div>
 </section>
 
 <div id="cover" hidden><div><h2 id="coverName"></h2><p id="coverLine"></p><i></i></div></div>
@@ -89,7 +101,7 @@
 <section id="pause" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
     <div class="page">
         <h2 id="pauseTitle">Resting</h2>
-        <div class="row"><button type="button" class="primary" id="resume">Keep exploring</button><button type="button" id="title">Title screen</button><button type="button" id="quit">Leave</button></div>
+        <div class="row"><button type="button" class="primary" id="resume">Keep exploring</button><button type="button" id="title">Title screen</button><button type="button" id="thanksPause">Credits and support</button><button type="button" id="quit">Leave</button></div>
         <div class="cols">
             <div class="set" id="settings">
                 <label>Time of day <select id="time"><option value="passes">Passes by itself</option><option value="sunset">Sunset</option><option value="night">Night</option><option value="morning">Morning</option></select></label>
@@ -101,7 +113,10 @@
                 <label>Ambience <input type="range" id="ambience" min="0" max="1" step="0.05"></label>
                 <label>Effects <input type="range" id="effects" min="0" max="1" step="0.05"></label>
                 <label class="check"><input type="checkbox" id="sound2"> Sound</label>
+                <label class="check"><input type="checkbox" id="full2"> Full screen</label>
                 <label class="check"><input type="checkbox" id="calmMotion"> Reduce motion</label>
+                <label class="check"><input type="checkbox" id="showWay"> Show the way</label>
+                <button type="button" id="tipsAgain">Show the first tips again</button>
                 <label class="touchOnly">Button size <input type="range" id="touchSize" min="0.7" max="1.35" step="0.05"></label>
                 <label class="check touchOnly"><input type="checkbox" id="leftHanded"> Left-handed controls</label>
             </div>
@@ -111,6 +126,7 @@
     </div>
 </section>
 
+<script src="js/boot.js"></script>
 <script src="../room/js/vendor/three.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>

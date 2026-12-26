@@ -63,9 +63,9 @@ export function createRealm(land, save, phys, { calm = false } = {}) {
         let top = -1; land.quest.forEach((q, i) => { if (q.id !== 'shard' && (R.did(q.id) || (q.done && q.done(R)))) top = i; });
         for (let i = 0; i <= top; i++) { const q = land.quest[i]; if ((i === top || (q.id === 'met' || (q.done && q.done(R)))) && add(`${land.id}-${q.id}`)) say('quest', { id: q.id }); }
         const s = step(); if (s && s.id === 'shard' && !R.shard) { R.shard = { x: land.shard.x, z: land.shard.z, y: land.shard.heart || land.shard.y > 6 ? land.shard.y : gy(land.shard.x, land.shard.z) + land.shard.y, heart: !!land.shard.heart, t: 0 }; say('shard-here', R.shard); }
-        let g = s ? (typeof s.at === 'function' ? s.at(R) : { x: s.at[0], z: s.at[1] }) : null; if (g && g.p) g = { x: g.p[0], y: g.p[1], z: g.p[2] }; R.guide = g && Number.isFinite(g.x) ? { x: g.x, y: g.y === undefined ? gy(g.x, g.z) : g.y, z: g.z } : null;
+        let g = s ? (typeof s.at === 'function' ? s.at(R) : { x: s.at[0], z: s.at[1] }) : null; if (g && g.p) g = { x: g.p[0], y: g.p[1], z: g.p[2] }; R.guide = g && Number.isFinite(g.x) ? { x: g.x, y: g.y === undefined ? gy(g.x, g.z) : g.y, z: g.z } : null; if (!s) { const p = R.things.find(t => t.to === 'map') || R.things.find(t => t.type === 'door'); R.guide = p ? { x: p.x, y: p.y, z: p.z } : null; }   // finished here: the way on
     }
-    R.goal = () => { const s = step(); return s ? s.goal + (s.n ? `  ${s.n(R)} of ${s.of}` : '') : R.did('song') ? 'All done here. Stay as long as you like.' : `${R.notes.filter(n => n.got).length} of 10 notes of an old song found here.`; };
+    R.goal = () => { const s = step(); return s ? s.goal + (s.n ? `  ${s.n(R)} of ${s.of}` : '') : R.did('song') ? 'All done here. The signpost opens the map.' : `The signpost opens the map. ${R.notes.filter(n => n.got).length} of 10 song notes found here.`; };
 
     // --- hands ---
     const front = d => [me.x + Math.sin(me.yaw) * d, me.z + Math.cos(me.yaw) * d];

@@ -16,12 +16,12 @@ Lumi is free, open source and made by one developer. If it helps you, here is ho
 
 ## Send money
 
-Any amount helps. It is a gift: it does not buy features, priority support or anything else.
+Every gift helps. It does not buy features, priority support or anything else.
 
 | Country | Method | Number | Smallest amount |
 |---|---|---|---|
-| Kenya | M-Pesa | +254707582239 | 50 KES |
-| Uganda | Mobile Money | +256752634420 | 3,000 UGX |
+| Kenya | M-Pesa | +254115915556 | 500 KES |
+| Uganda | Mobile Money | +256752634420 | 10,000 UGX |
 
 The same numbers are in Lumi under **Settings → About → Support Lumi**, with Copy buttons.
 

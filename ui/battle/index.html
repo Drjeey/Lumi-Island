@@ -11,10 +11,12 @@
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="Battle arena"></canvas>
+<div id="grade" aria-hidden="true"></div>
 
 <div id="hud" hidden>
     <div class="side" id="side0"></div>
     <div class="side right" id="side1"></div>
+    <div id="bossBar" hidden><p><b></b><span></span></p><div class="bar hp" aria-label="boss health"><i></i></div><div class="bar stag" aria-label="boss balance"><i></i></div></div>
     <button type="button" id="pauseBtn" class="chip" aria-label="Pause">II</button>
     <div id="combo" hidden><b></b><span></span></div>
     <div id="practice" hidden><button type="button" id="practiceNext" class="chip"></button><ol aria-label="Combo steps"></ol></div>
@@ -42,11 +44,15 @@
         <div class="row opts">
             <label>Rival <select id="rival"></select></label>
             <label>Difficulty <select id="difficulty"></select></label>
+            <label>Arena <select id="arena"></select></label>
         </div>
         <div class="row go">
             <button type="button" id="train">Training</button>
             <button type="button" class="primary" id="fight">Fight</button>
             <button type="button" id="random">Random fighter</button>
+            <button type="button" id="bossFight">Boss: Gate Warden</button>
+            <button type="button" id="titanFight">Boss: Stone Colossus</button>
+            <button type="button" id="serpentFight">Boss: Tide Serpent</button>
         </div>
         <p id="loading">Loading physics…</p>
     </div>
@@ -64,7 +70,7 @@
 <section id="pause" class="screen panel" hidden>
     <h2>Paused</h2>
     <p id="turn">Turn your phone sideways to fight.</p>
-    <p id="combos"><b>Combos</b> Light ×3 · Light, Heavy to launch, then Jump and keep hitting · Light ×2, Heavy to smash · In the air: Heavy to slam · After a hit, a skill follows at once</p>
+    <p id="combos"><b>Combos</b> Light ×3 · Light, Heavy to launch, then Jump and keep hitting · Light ×2, Heavy to smash · In the air: Heavy to slam · After a hit, a skill follows at once · Hold Jump after a double jump to fly · In the air: Dodge to dash, or to break out of a juggle after the third hit · In water: Jump at the surface to leap out, hold Block to dive, Heavy to burst upward · In open air: hold Jump to rise, Block to sink</p>
     <div id="routes"></div>
     <p class="note">Land every step for a finisher. Press Ultimate right after it for an overdrive.</p>
     <div id="moves"></div>
@@ -82,7 +88,7 @@
 <section id="over" class="screen panel" hidden>
     <h2 id="result"></h2>
     <p id="resultNote"></p>
-    <div class="row"><button type="button" class="primary" data-act="restart">Fight again</button><button type="button" data-act="quit">Change fighter</button></div>
+    <div class="row"><button type="button" class="primary" data-act="restart">Fight again</button><button type="button" id="startOver" hidden>Start over</button><button type="button" data-act="quit">Change fighter</button></div>
 </section>
 
 <script src="../room/js/vendor/three.min.js"></script>

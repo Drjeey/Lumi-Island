@@ -224,7 +224,7 @@ class IslandAPI:
         return {'bond_up': reached, 'prefs': c.prefs(), 'onboarding': not c.config.get('onboarding_done'), 'media': c.media.state, 'deadlines': deadlines.load(), 'agents': c.agents.state(), 'permission_requests': c.permissions.state(),
                 'hotkey_error': c.hotkey_error, 'greeting': self._daily_greeting(), 'snack': c.config.get('snack', ''),
                 'guides': self._guides_state(), 'offer_ai': self._offer_ai_setup(),
-                'notices': c.notices.state(), 'saver': c.saver}
+                'upcoming': c.reminders.upcoming(), 'notices': c.notices.state(), 'saver': c.saver}
 
     # --- snacks and the daily check-in ---
     def feed(self):
@@ -300,7 +300,8 @@ class IslandAPI:
     def watch_gaze(self, on, x=0, y=0): self._ctrl.watch_gaze(bool(on), x, y)
 
     # --- panels ---
-    def open_dashboard(self): self._ctrl.push('dashboard', dict(SystemHelpers.get_stats(), today=self._ctrl.focus.today()))
+    def open_dashboard(self): self._ctrl.push('dashboard', dict(
+        SystemHelpers.get_stats(), today=self._ctrl.focus.today(), day=self._ctrl.focus.day(), upcoming=self._ctrl.reminders.upcoming()))
     def open_menu(self): self._ctrl.push('menu', {})
     def open_page(self, name):
         """Opens one page of the Lumi window from the toolbox."""
@@ -456,6 +457,7 @@ class IslandAPI:
         """The music panel's buttons: its middle button is a play/pause toggle, shown with the right icon."""
         if action in ('toggle', 'play', 'pause', 'next', 'prev'):
             threading.Thread(target=self._ctrl.media.control, args=(action,), daemon=True).start()
+    def seek_media(self, seconds): return self._ctrl.media.seek(float(seconds))
     def start_focus(self, minutes): self._ctrl.focus.start(int(minutes))
     def start_break(self, minutes=5): self._ctrl.focus.start(int(minutes), kind='break')
     def stop_focus(self): self._ctrl.focus.stop()
@@ -762,7 +764,7 @@ PREVIEWS = {
 }
 
 # Mobile money numbers for "Support Lumi" in Settings > About (also in README.md)
-SUPPORT_NUMBERS = {'kenya': '+254707582239', 'uganda': '+256752634420'}
+SUPPORT_NUMBERS = {'kenya': '+254115915556', 'uganda': '+256752634420'}
 
 
 def _copy_to_clipboard(text):
