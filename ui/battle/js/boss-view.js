@@ -105,6 +105,8 @@ export function createBossView(scene) {
 
     // --- falling stones ---------------------------------------------------------------------------------------
     const stone = new THREE.MeshStandardMaterial({ color: 0x6A7280, roughness: 0.85, flatShading: true });
+    // In the lagoon what falls is water, not stone
+    const drop = new THREE.MeshStandardMaterial({ color: 0x7FE8FF, roughness: 0.15, metalness: 0.1, emissive: 0x0E5A78, transparent: true, opacity: 0.8, flatShading: true });
     const rocks = [0, 1].map(i => { const o = new THREE.Mesh(chunk(0.6, 0.55, 0.6, { seed: 200 + i, rough: 0.35, square: 0.6 }), stone); o.castShadow = true; o.visible = false; world.add(o); return o; });
 
     // --- the old gate, beyond the floor -----------------------------------------------------------------------
@@ -180,6 +182,7 @@ export function createBossView(scene) {
             rocks.forEach((rock, i) => {
                 const h = boss.hazards[i];
                 rock.visible = !!h;
+                rock.material = boss.kind === 'serpent' ? drop : stone;
                 if (h) { const u = h.at / h.of; rock.position.set(h.x, (h.y || 0) + 14 * (1 - u * u) + 0.4, h.z); rock.rotation.set(time * 2, time * 3, 0); }
             });
             flying.visible = !!boss.shield && !titan;

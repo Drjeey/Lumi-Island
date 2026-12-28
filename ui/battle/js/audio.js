@@ -84,25 +84,34 @@ export function createAudio(settings) {
 
     function on(e, match) {
         if (!ready()) return;
-        const f = e.who !== undefined ? match.fighters[e.who] : null;
+        // The selection screen's sounds come with no match
+        const f = e.who !== undefined && match ? match.fighters[e.who] : null;
         const ember = f && f.def.element === 'fire';
+        // Which boss this is, so each giant sounds like what it is made of
+        const boss = match && match.boss && match.fighters[1].def.id;
+        const splash = size => { hiss(0.5 * size, 2600, 200, 0.24, 0, 'lowpass', 0.03); for (let i = 0; i < 5; i++) tone(300 + Math.random() * 500, 900 + Math.random() * 600, 0.07, 'sine', 0.04, 0.05 + i * 0.05); };
         // Fire crackle: short sharp snaps scattered over a moment
         const crackle = (count, over, volume) => { for (let i = 0; i < count; i++) hiss(0.016, 3400 * vary(), 1800, volume, Math.random() * over, 'highpass'); };
         const sounds = {
             // The Warden's two warnings: a bright bell can be blocked, a low double horn must be dodged
             warn: () => {
+                // Under the bell or the horns (which say block or dodge): stone grinding, or a long hiss
+                if (boss === 'colossus') voices.stone(0.6);
+                if (boss === 'serpent') hiss(0.8, 3800, 7500, 0.09, 0, 'highpass', 0.5);
                 if (e.warn === 'block') { tone(1320, 1310, 0.35, 'sine', 0.12); tone(1980, 1970, 0.25, 'sine', 0.06); tone(660, 660, 0.2, 'triangle', 0.05); }
                 else for (const at of [0, 0.16]) { tone(150, 138, 0.14, 'sawtooth', 0.13, at); tone(226, 208, 0.14, 'square', 0.05, at); }
                 if (e.key === 'fall') hiss(0.9, 300, 2400, 0.07, 0.1, 'bandpass', 0.7); else hiss(0.5, 200, 900, 0.05, 0, 'lowpass', 0.3);
             },
             bossblow: () => {
+                if (boss === 'colossus') { voices.stone(1.3); tone(48, 26, 0.9, 'sine', 0.3); }
+                if (boss === 'serpent') { splash(1.2); tone(200 * vary(), 60, 0.4, 'sawtooth', 0.05); }
                 if (e.key === 'swipe' || e.key === 'throw') { hiss(0.35, 500, 2800, 0.22, 0, 'bandpass', 0.06); tone(180, 90, 0.2, 'triangle', 0.08); }
                 else if (e.key === 'charge' || e.key === 'leap') { hiss(0.6, 200, 1500, 0.22, 0, 'lowpass', 0.2); tone(80, 160, 0.4, 'sawtooth', 0.07); }
                 else { tone(95 * vary(), 30, 0.55, 'sine', 0.34); hiss(0.45, 1800, 90, 0.3); }
             },
-            rockfall: () => { tone((e.big ? 70 : 110) * vary(), 30, e.big ? 0.8 : 0.35, 'sine', e.big ? 0.36 : 0.2); for (let i = 0; i < (e.big ? 6 : 3); i++) hiss(0.12, 1400 * vary(), 200, 0.14, i * 0.05); },
+            rockfall: () => { if (boss === 'serpent') return splash(e.big ? 1.4 : 0.7); tone((e.big ? 70 : 110) * vary(), 30, e.big ? 0.8 : 0.35, 'sine', e.big ? 0.36 : 0.2); for (let i = 0; i < (e.big ? 6 : 3); i++) hiss(0.12, 1400 * vary(), 200, 0.14, i * 0.05); },
             stagger: () => { tone(520, 110, 0.9, 'sawtooth', 0.09); [784, 988, 1319].forEach((n, i) => tone(n, n, 0.5, 'sine', 0.07, 0.25 + i * 0.09)); },
-            phase: () => { tone(58, 40, 2.4, 'sawtooth', 0.11); [196, 233, 294].forEach((n, i) => tone(n, n * 0.995, 1.8, 'triangle', 0.07, 0.3 + i * 0.35)); hiss(2.2, 120, 700, 0.2, 0, 'lowpass', 1.2); },
+            phase: () => { if (boss === 'colossus') { voices.stone(1.6); boom(2, 0.5); } if (boss === 'serpent') { splash(2); hiss(3, 200, 1600, 0.18, 0.2, 'lowpass', 2); } tone(58, 40, 2.4, 'sawtooth', 0.11); [196, 233, 294].forEach((n, i) => tone(n, n * 0.995, 1.8, 'triangle', 0.07, 0.3 + i * 0.35)); hiss(2.2, 120, 700, 0.2, 0, 'lowpass', 1.2); },
             sceneEnd: () => { tone(440, 880, 0.18, 'triangle', 0.08); tone(65, 40, 0.5, 'sine', 0.2); },
             // The selection screen's performance, in three parts
             signature: () => {
@@ -199,7 +208,7 @@ export function createAudio(settings) {
     function music(match, running) {
         if (!running || !settings.music || !ready()) return;
         if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + 0.05;
-        if (match.boss) return wardenMusic(match.boss);
+        if (match.boss) return ({ colossus: mountainMusic, serpent: tideMusic }[match.fighters[1].def.id] || wardenMusic)(match.boss);
         const low = Math.min(...match.fighters.map(f => f.hp)) < 35;
         const step = low ? 0.19 : 0.235;
         const bass = [110, 110, 0, 110, 131, 0, 98, 0, 110, 110, 0, 110, 147, 0, 131, 98];
@@ -234,6 +243,42 @@ export function createAudio(settings) {
         out = fx;
     }
 
+    // The mountain: great slow drums, a low horn that swells, and grit that joins as it breaks
+    function mountainMusic(boss) {
+        const phase = boss.phase, step = [0, 0.36, 0.31, 0.27][phase];
+        const bass = [55, 0, 0, 55, 0, 0, 58, 0, 55, 0, 0, 55, 65, 0, 58, 0];
+        out = tunes;
+        while (nextBeat < ac.currentTime + 0.25) {
+            const at = nextBeat - ac.currentTime, i = beat++ % 16;
+            if (bass[i]) tone(bass[i], bass[i] * 0.97, step * 1.8, 'sawtooth', 0.045, at);
+            if (i % 8 === 0 || i % 8 === 3) { tone(80, 30, 0.5, 'sine', i % 8 ? 0.1 : 0.18, at); hiss(0.12, 500, 120, 0.06, at, 'lowpass'); }
+            // the horn: two notes a bar, held, silent while a scene plays
+            if (i % 8 === 4 && !boss.scene) { const note = [147, 156, 196, 175][(beat >> 3) % 4]; tone(note, note, step * 5, 'sawtooth', 0.016, at); tone(note * 1.5, note * 1.5, step * 5, 'triangle', 0.02, at); }
+            if (phase > 1 && i % 2 === 1) tone(110, 45, 0.1, 'sine', 0.06, at);
+            if (phase > 2 && i % 4 === 2) hiss(0.1, 2200, 700, 0.05, at);
+            nextBeat += step;
+        }
+        out = fx;
+    }
+
+    // The lagoon: a rolling arpeggio over a deep pulse, with the sea breathing, faster as the water climbs
+    function tideMusic(boss) {
+        const phase = boss.phase, step = [0, 0.22, 0.19, 0.165][phase];
+        const run = [262, 311, 392, 523, 392, 311, 247, 311, 392, 494, 392, 311];
+        const bass = [65, 0, 0, 0, 0, 0, 62, 0, 0, 58, 0, 0];
+        out = tunes;
+        while (nextBeat < ac.currentTime + 0.25) {
+            const at = nextBeat - ac.currentTime, n = beat++, i = n % 12;
+            if (!boss.scene) tone(run[i] * (phase > 2 && n % 24 >= 12 ? 1.335 : 1), run[i], step * 1.7, 'sine', 0.028, at);
+            if (bass[i]) tone(bass[i], bass[i] * 0.98, step * 3, 'triangle', 0.07, at);
+            if (i === 0) hiss(step * 10, 250, 900, 0.035, at, 'lowpass', step * 5);
+            if (phase > 1 && i % 6 === 0) tone(105, 38, 0.3, 'sine', 0.14, at);
+            if (phase > 2 && i % 3 === 2) hiss(0.06, 6000, 4000, 0.025, at, 'highpass');
+            nextBeat += step;
+        }
+        out = fx;
+    }
+
     // The sound of the place: moving air, louder in the sky, louder still in a gust or while flying
     function ambience(match, running, place) {
         if (running && settings.audio) ready();
@@ -247,10 +292,11 @@ export function createAudio(settings) {
         const me = match && match.fighters[0], wind = match && match.wind;
         const gust = wind ? (wind.warning ? 0.2 : wind.strength) : 0;
         const rush = me ? Math.min(1, Math.hypot(me.vel.x, me.vel.y, me.vel.z) / 14) * (me.body.grounded ? 0.2 : 1) : 0;
-        const base = { gate: 0.045, frost: 0.05, void: 0.03, ember: 0.025, ruins: 0.02 }[place] || 0.02;
+        const base = { titan: 0.042, lagoon: 0.034, gate: 0.045, frost: 0.05, void: 0.03, ember: 0.025, ruins: 0.02 }[place] || 0.02;
         const deep = !!(me && match.tide && me.swim && me.pos.y < match.tide.level - 1.5);
         muffle.frequency.setTargetAtTime(running && deep ? 650 : 20000, ac.currentTime, 0.08);
-        howl.gain.setTargetAtTime(running && settings.audio ? base + gust * 0.12 + rush * 0.06 : 0, ac.currentTime, 0.15);
+        const swell = place === 'lagoon' ? 1 + Math.sin(ac.currentTime * 0.9) * 0.55 : 1;  // the sea comes and goes
+        howl.gain.setTargetAtTime(running && settings.audio ? base * swell + gust * 0.12 + rush * 0.06 : 0, ac.currentTime, 0.15);
         blowTone.frequency.setTargetAtTime((place === 'ember' ? 220 : 420) + gust * 900 + rush * 1400, ac.currentTime, 0.2);
     }
 

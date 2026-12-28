@@ -3973,7 +3973,55 @@ Power combos and leap or burrow moves were not each tried in open air. No floor 
 
 **Not checked:** played by hand; difficulty; sounds by ear (it reuses the other bosses' warnings and music; neither giant has its own yet, which the plan asks for); touch and controller; frame rate; cutscene camera in motion; ice floes and lightning-through-water during this fight.
 
-**Redesign (27 Dec), from two reference pictures the user sent:** the Serpent is now one smooth body with pale belly plates, rows of blade scales, glowing crystals and runes, a sigil on its brow, fangs and a forked tongue, rising from its own coils with a ring of runes behind. The art is our own, built in code; nothing from the pictures is used. Also fixed: a hit in this fight raised an error (its effect colours were missing), now covered by a test. 62/62 battle tests. Seen in the browser pane: the three phases and the versus picture. The user has not judged the new look yet; frame rate unchecked.
+**Redesign (27 Dec), from two reference pictures the user sent:** the Serpent is now one smooth body with pale belly plates, rows of blade scales, glowing crystals and runes, a sigil on its brow, fangs and a forked tongue, rising from its own coils with a ring of runes behind. The art is our own, built in code; nothing from the pictures is used. Also fixed: a hit in this fight raised an error (its effect colours were missing), now covered by a test. 62/62 battle tests. Seen in the browser pane: the three phases and the versus picture. Frame rate unchecked.
+
+**Second pass (27 Dec), at the user's "keep refining":** leaf-shaped layered scales, a dark inked edge, more and brighter runes, slanted glowing eyes, a larger brow sign, a flicking tongue, armour fringes on the coil ledges, falling water that looks like water, and a scaled (not pale) heap of coils. Seen in the browser pane, close up and in all three phases. Not judged in motion at full speed.
+
+### Battle Realm next evolution, stage 8: polish (26 Dec, Claude Code)
+
+Changed:
+- The Stone Colossus and the Tide Serpent have their own synthesised music, warnings, blows, falls and
+  phase changes (`audio.js`); the two boss arenas have their own moving air. The Warden is unchanged.
+- The Serpent's small fixed pieces are welded into one mesh per material (`serpent-view.js`). In the browser
+  pane at 1280x720, phase 3 drew 146 calls after; the real window showed 343 to 415 before. The two were not
+  measured the same way, and the after figure is **not** confirmed in the real window.
+- `design/measure_battle.py` also measures the three bosses.
+- Fixed during this stage: the new sounds broke the selection screen (no match there) and stopped fights
+  starting. The test now covers it.
+
+Speed (Intel Iris Xe, real window, 1266 wide, **on battery**, so not the 60 fps target's conditions):
+- Ember v Frost 20 fps, Dragon v Abyss 12, Gargoyle v Dragon 13 to 14; Warden 19, Colossus 22, Serpent 10.
+- The last commit before this plan (5ee88d6) ran Ember v Frost at 29 to 32 fps on the same day. A plain fight
+  is **slower than before the plan** (code per frame about 9.5 to 12.5 ms, graphics 17 to 19.5 ms). The cause
+  is not found. Colour grade and panel blur account for only about 4 fps (training-mode A/B).
+- 60 fps is not met.
+- **Full run on mains (28 Dec), this replaces the battery figures above:** two clean runs of the new version
+  and one of 5ee88d6, real window at Medium.
+  | Scene | before plan | now, run 1 | now, run 2 |
+  |---|---|---|---|
+  | Ember v Frost | 41 | 47 | 49 |
+  | Dragon v Abyss | | 45 | 42 |
+  | Gargoyle v Dragon | | 32 | 29 |
+  | Gate Warden | | 44 | 32 |
+  | Stone Colossus | | 46 | 32 |
+  | Tide Serpent | | 45 | 38 |
+- The "slower than before the plan" finding was wrong: it came from running on battery. The Serpent's draw
+  calls are confirmed down in the real window (179 to 180).
+- A training scene (rival idle) held 57 to 60 fps with the processor quiet; removing the colour grade and
+  blur made no difference. **60 fps is not met in real fights** (29 to 49), and readings swing between runs.
+
+Balance (computer against computer, normal, every pairing, 540 matches per arena):
+- No arena favours a side or runs long: median 19 to 23 s, 3 of 2160 unfinished after 3 minutes.
+- Fighters are uneven: Volt wins 6 to 25%, Dragon 71 to 81%. Volt was already weak before the plan (15%).
+  No numbers were changed. Computer play is a rough guide to how people would do.
+
+Phone: selection screen at 390x844 and 844x390, and a boss fight with touch controls at 844x390, have no
+overlaps (browser pane, not a real phone).
+
+Tests: 63/63 battle tests.
+
+Not checked: any hand play, the sounds by ear, boss difficulty, a controller, the web copy.
+ So the plan's "done means" items are not yet confirmed.
 
 ### Winterlight Realms: the whole world, phone controls and a web link (25 Dec, Claude Code)
 

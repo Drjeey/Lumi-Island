@@ -1198,3 +1198,34 @@ test('every boss has colours for its blows, so a hit can be drawn', async () => 
     const fx = await (await import('node:fs/promises')).readFile(new URL('../ui/battle/js/fx.js', import.meta.url), 'utf8');
     for (const boss of Object.values(BOSSES)) assert.match(fx, new RegExp(`\\n    ${boss.element}: \\{ core:`), boss.name);
 });
+
+test('each boss has its own music, and its sounds play', async () => {
+    let notes = [];
+    const param = () => ({ value: 0, setValueAtTime(v) { this.value = v; }, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+    const node = () => ({ gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), attack: param(), release: param(), connect() {}, start() {}, stop() {} });
+    class Context {
+        currentTime = 0; sampleRate = 100; state = 'running'; destination = {};
+        createGain = node; createDynamicsCompressor = node; createBiquadFilter = node; createBufferSource = node;
+        createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
+        createOscillator() { const o = node(); o.start = () => notes.push(o.frequency.value); return o; }
+    }
+    const before = globalThis.window;
+    globalThis.window = { AudioContext: Context };
+    try {
+        const { createAudio } = await import('../ui/battle/js/audio.js');
+        const tunes = new Map();
+        for (const id of Object.keys(BOSSES)) {
+            const audio = createAudio({ audio: true, music: true, volume: 1, musicVolume: 1, ambienceVolume: 1 });
+            const match = { boss: { phase: 3, scene: 0 }, fighters: [{ def: FIGHTERS.ember }, { def: BOSSES[id] }] };
+            notes = [];
+            for (let i = 0; i < 1; i++) audio.music(match, true);
+            tunes.set(id, notes.join());
+            assert.ok(notes.length, id);
+            for (const e of [{ type: 'warn', warn: 'block', who: 1 }, { type: 'warn', warn: 'dodge', key: 'fall' }, { type: 'bossblow', key: 'swipe' }, { type: 'rockfall', big: true }, { type: 'phase' }, { type: 'stagger' }, { type: 'hit', who: 0, element: BOSSES[id].element }]) audio.on(e, match);
+        }
+        assert.equal(new Set(tunes.values()).size, tunes.size, 'no two alike');
+        // the selection screen plays sounds with no match at all
+        const menu = createAudio({ audio: true, music: true, volume: 1, musicVolume: 1, ambienceVolume: 1 });
+        for (const e of [{ type: 'signature', part: 'surge' }, { type: 'signature', part: 'pose', element: 'ice' }, { type: 'victory' }]) menu.on(e);
+    } finally { globalThis.window = before; }
+});

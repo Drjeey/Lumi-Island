@@ -120,6 +120,35 @@ function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
     return o;
 }
 
+// Welds a group's small fixed pieces into one mesh for each material, so that hundreds of scales and teeth
+// cost a handful of draws. A piece marked `loose` is moved on its own and is left as it is
+function weld(group) {
+    const sets = new Map();
+    for (const o of [...group.children]) {
+        if (!o.isMesh || o.isInstancedMesh || o.children.length || o.userData.loose) continue;
+        const key = o.material.uuid + o.castShadow;
+        if (!sets.has(key)) sets.set(key, []);
+        sets.get(key).push(o);
+    }
+    for (const pieces of sets.values()) {
+        if (pieces.length < 2) continue;
+        const names = ['position', 'normal', 'uv', 'color'].filter(n => pieces.every(o => o.geometry.attributes[n]));
+        const values = Object.fromEntries(names.map(n => [n, []]));
+        for (const o of pieces) {
+            const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+            o.updateMatrix();
+            g.applyMatrix4(o.matrix);
+            for (const n of names) for (const value of g.attributes[n].array) values[n].push(value);
+            g.dispose();
+            group.remove(o);
+        }
+        const whole = new THREE.BufferGeometry();
+        for (const n of names) whole.setAttribute(n, new THREE.Float32BufferAttribute(values[n], pieces[0].geometry.attributes[n].itemSize));
+        const one = mesh(group, whole, pieces[0].material);
+        one.castShadow = pieces[0].castShadow;
+    }
+}
+
 // A leaf of armour, root at the origin and point at y = 1: ridged down the middle, dark at the root and pale
 // at the tip so that each row reads against the one under it
 let shared = null;
@@ -310,6 +339,9 @@ function makeHead(s) {
         const path = new THREE.CatmullRomCurve3([v(0, -0.02, 1.6), v(0, -0.2, 2.35), v(side * 0.08, -0.6, 2.6), v(side * 0.3, -1.05, 2.55)]);
         forks.push(mesh(jaw, new THREE.TubeGeometry(path, 14, 0.06, 5), s.tongue));
     }
+    for (const t of forks) t.userData.loose = true;
+    weld(head);
+    weld(jaw);
     head.add(jaw);
     // the tongue darts out now and then
     const tongue = (time, still) => { const flick = still ? 0 : Math.max(0, Math.sin(time * 2.3)) ** 8; for (const t of forks) t.scale.set(1, 1 + flick * 0.25, 1 + flick * 0.3); };
@@ -362,7 +394,7 @@ export function createSerpentView(world, glowMap) {
 
     // --- the coils to stand on: a flat armoured plate carried by a loop of the body out of the water --------
     const lip = new THREE.MeshStandardMaterial({ color: 0x6FD8F0, roughness: 0.4, emissive: 0x0E5A70 });
-    const coils = new THREE.Group();
+    const coils = new THREE.Group(), rnd = random(77);
     all.add(coils);
     let built = 0;
     function shelve(phase, list) {
@@ -385,6 +417,7 @@ export function createSerpentView(world, glowMap) {
             }
             const top = l.y - l.hy - 0.45;
             body(g, s, { rings: 30, sides: 12, tiles: 3, belly: [0, -1, 0], radius: () => 0.62 })(new THREE.CubicBezierCurve3(v(l.x - side * 0.6, -4, l.z + 0.2), v(l.x - side * 1.1, top + 0.7, l.z), v(l.x + side * 1.1, top + 0.7, l.z - 0.4), v(l.x + side * 2, -4, l.z - 1)));
+            weld(g);
             coils.add(g);
         }
     }

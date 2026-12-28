@@ -61,6 +61,27 @@ try {
         out.matches[`${me} v ${them}`] = { work: drawn, fps: rate, script, calls: D.renderer.info.render.calls, width: D.renderer.domElement.width };
         document.querySelector('[data-act=quit]').click(); await wait(500);
     }
+    // the three bosses, each in its last phase, where the most is on screen
+    for (const [button, name] of [['bossFight', 'warden'], ['titanFight', 'colossus'], ['serpentFight', 'serpent']]) {
+        if (!$(button)) continue;
+        say(name);
+        $(button).click();
+        while (D.mode !== 'fight' || !D.match.boss) await wait(200);
+        const m = D.match, b = m.boss;
+        m.fighters[0].safe = 1e9;
+        for (const phase of [2, 3]) {
+            b.scene = 1; await wait(400);
+            if (b.points) b.points.forEach(p => { if (p.phase < phase) p.hp = 0; });
+            else m.fighters[1].hp = phase === 2 ? 239 : 119;
+            while (b.phase < phase) await wait(100);
+        }
+        b.scene = 1; await wait(3000);
+        const drawn = work();
+        spent = [];
+        const rate = await fps(4000), script = +(spent.reduce((a, c) => a + c, 0) / Math.max(1, spent.length)).toFixed(1);
+        out.matches[`boss ${name}`] = { work: drawn, fps: rate, script, calls: D.renderer.info.render.calls, width: D.renderer.domElement.width };
+        document.querySelector('[data-act=quit]').click(); await wait(800);
+    }
 } catch (error) { out.errors.push(String(error && error.stack || error)); }
 await pywebview.api.report(JSON.stringify(out));
 </script>'''
