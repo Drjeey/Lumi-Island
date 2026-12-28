@@ -15,7 +15,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Lumi Island:** a Windows "Dynamic Island" overlay with Lumi, a small AI pet. Python + pywebview, UI in HTML/CSS/JS. Repo: `Drjeey/Lumi-Island`.
 - **Run:** `pip install -r requirements.txt`, then `python island7.py`. An installed copy of Lumi may already be running on this PC.
 - **Code map:** see "Code layout" in `README.md`. Agent following is in `lumi/agents.py`.
-- **Version:** 1.4.0 is prepared (28 Dec 2026; check `git tag` to see whether it is published). 1.3.2 is released as `v1.3.2` (12 Dec 2026); 1.3.1 on 11 Dec; 1.3.0 was released on GitHub as `v1.3.0` on 11 Dec 2026 (1.2.0 was released 10 Dec 2026) at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
+- **Version:** 1.4.0 is released as `v1.4.0` (28 Dec 2026, with the Android app 0.2.0; confirm with `gh release view v1.4.0`). 1.3.2 is released as `v1.3.2` (12 Dec 2026); 1.3.1 on 11 Dec; 1.3.0 was released on GitHub as `v1.3.0` on 11 Dec 2026 (1.2.0 was released 10 Dec 2026) at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
 - **Web prototype (the island world):** `design/prototype/`, served with `python -m http.server 8765 --directory design/prototype`. It is meant as a tour of Lumi's features, with a soft, never-fail tone. Public deployment is postponed until the user says so.
 - **Licence:** code is MIT (© Jeremy Kasule). The Lumi name, character and artwork are not.
 
@@ -33,9 +33,10 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - The Phone page sends people to the releases page for the newest `.apk`, so keep an APK easy to find there.
 - `.runtime` had no `segno`: the packaged app could not have shown QR codes. Added, and `tests/verify_packaged_release.py` now checks for it. When `requirements.txt` changes, update `.runtime` too (Python 3.13).
 - `lumi/phone_link.py`: reading and writing the encrypted socket at once dropped the phone now and then. `_Phone` now makes them take turns.
+- `gh` can look signed out from the Claude app's own shell (it sees a private copy of AppData). Run it in the Terminal panel.
 - Details and what's untested: end of `PHASES.md`.
 
-## Lumi in the pill (28 Dec 2026, Claude Code, uncommitted)
+## Lumi in the pill (28 Dec 2026, Claude Code, in 1.4.0)
 
 - New layout choice in Settings, "Where Lumi sits" (`lumi_layout`: `under` is the default, or `pill`). Code: `ui/island-pill.js`, `ui/island-pill.css`; `inPill()` in `ui/island.js`. Tests: `tests/island-pill.test.mjs`, `tests/test_layout.py`.
 - The command bar has a mic too (Stop while Lumi is busy).
@@ -44,7 +45,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - Overlaps fixed and checked against Dynamic Island principles (`design/island-live-views.md`). Open question to the user: should the quiet pill tuck away at the screen edge?
 - Next, if the user wants: creating pictures. Details and what's untested: end of `PHASES.md`.
 
-## Lumi on mobile, connected to the PC (28 Dec 2026, Claude Code, uncommitted)
+## Lumi on mobile, connected to the PC (28 Dec 2026, Claude Code, in 1.4.0)
 
 - Brainstorm page with a clickable mock-up and four AI-made pictures: `design/mobile/index.html`.
 - Proposal: one Lumi that hops between PC and phone; pairing by QR; a relay that carries end-to-end encrypted messages; web page first, then agent approvals, Android, iPhone.
