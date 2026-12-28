@@ -59,7 +59,7 @@ export const FIGHTERS = {
         },
     },
     volt: {
-        id: 'volt', name: 'Volt Lumi', element: 'volt', title: 'Electricity · speed and combos', power: 0.58,
+        id: 'volt', name: 'Volt Lumi', element: 'volt', title: 'Electricity · speed and combos', power: 0.88,
         story: 'Cannot sit still. Has tried once.', strength: 'The fastest on the floor', weakness: 'Hits softly on its own',
         color: 0xFFF08A, accent: 0xF5B800, glow: 0xFFF6A0, speed: 6.8, weight: 0.88, stats: { Power: 2, Speed: 5, Defence: 2, Control: 3 }, react: 'spark',
         cine: [[0, 1.4, 5.5, 0.2], [0.2, -1.1, 5, 0.3], [0.4, 0.7, 4.4, 0.4], [0.7, 0, 3.8, 0.5], [1, 0, 10, 4]],
@@ -73,7 +73,7 @@ export const FIGHTERS = {
         },
     },
     nova: {
-        id: 'nova', name: 'Nova Lumi', element: 'cosmic', title: 'Cosmic · heavy area attacks', power: 1.17,
+        id: 'nova', name: 'Nova Lumi', element: 'cosmic', title: 'Cosmic · heavy area attacks', power: 1.09,
         story: 'Keeps a small star in one mitten.', strength: 'Wide, heavy attacks', weakness: 'Slow to wind up',
         color: 0xC9B8FF, accent: 0x7A5CF0, glow: 0xE2D6FF, speed: 5.9, weight: 1.2, stats: { Power: 5, Speed: 2, Defence: 3, Control: 3 }, react: 'float',
         cine: [[0, 0, 4, -0.2], [0.35, 1.2, 5, 1.2], [0.7, 2.6, 6.5, 2], [1, 3.4, 12, 7]],
@@ -101,7 +101,7 @@ export const FIGHTERS = {
         },
     },
     shadow: {
-        id: 'shadow', name: 'Shadow Lumi', element: 'void', title: 'Void · evasion and trickery', power: 0.78,
+        id: 'shadow', name: 'Shadow Lumi', element: 'void', title: 'Void · evasion and trickery', power: 0.92,
         story: 'Is behind you. Waves politely.', strength: 'Never where you aimed', weakness: 'Fragile when caught',
         color: 0x8E7FB8, accent: 0x9B4DE0, glow: 0xD0A0FF, speed: 6.6, weight: 0.86, stats: { Power: 3, Speed: 4, Defence: 1, Control: 4 }, react: 'shadow',
         cine: [[0, -2.6, 5, 1.8], [0.45, -0.9, 3.6, 0.2], [0.72, 0, 3.3, 0.35], [1, 0.2, 10, 5]],
@@ -145,7 +145,7 @@ export const FIGHTERS = {
         },
     },
     dragon: {
-        id: 'dragon', name: 'Dragon', group: 'Creatures', element: 'drake', title: 'Dragonfire · wide and sweeping', power: 1.6,
+        id: 'dragon', name: 'Dragon', group: 'Creatures', element: 'drake', title: 'Dragonfire · wide and sweeping', power: 1.3,
         story: 'Very proud. Bows only when nobody is looking.', strength: 'Long reach all round', weakness: 'A large target',
         color: 0x96492A, accent: 0xD8481E, glow: 0xFFA516, speed: 5.8, weight: 1.35, stats: { Power: 4, Speed: 3, Defence: 3, Control: 3 }, react: 'rear',
         body: { radius: 0.9, half: 0.35, top: 2.4, chest: 1.3, head: 3.2 },
@@ -160,7 +160,7 @@ export const FIGHTERS = {
         },
     },
     abyss: {
-        id: 'abyss', name: 'Abyss Beast', group: 'Creatures', element: 'abyss', title: 'The deep · many eyes, many arms', power: 0.92,
+        id: 'abyss', name: 'Abyss Beast', group: 'Creatures', element: 'abyss', title: 'The deep · many eyes, many arms', power: 1.02,
         story: 'Came up to see what the noise was.', strength: 'Reaches you wherever you stand', weakness: 'Its tricks take a moment',
         color: 0x3B2A5C, accent: 0x1FB8A8, glow: 0x7FFFE8, speed: 5.7, weight: 1.2, stats: { Power: 3, Speed: 3, Defence: 3, Control: 5 }, react: 'writhe',
         body: { radius: 0.85, half: 0.3, top: 2.2, chest: 1.1, head: 2.9 },

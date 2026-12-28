@@ -348,24 +348,42 @@ function makeHead(s) {
     return { head, jaw, tongue };
 }
 
+// A curve with a wave running along it, which is what makes the body slither: `wave(u, out)` shifts the point
+// at u along the curve. `run` is the clock the wave travels on
+function rippled(curve, wave) {
+    const c = new THREE.Curve(), shift = v(0, 0, 0);
+    c.getPoint = (u, out = v(0, 0, 0)) => {
+        curve.getPoint(u, out);
+        wave(u, shift.set(0, 0, 0));
+        return out.add(shift);
+    };
+    return c;
+}
+
 // The neck's thickness from the water to the back of the skull
 const neckRadius = u => 1.55 - u * 0.75 + Math.sin(u * PI) * 0.12;
 
-// The heap of coils it rises from, centred on the neck's foot
+// The heap of coils it rises from, centred on the neck's foot. `move(t)` slides the coils round and swells them
 function makeBase(s) {
     const g = new THREE.Group();
-    const spiral = Array.from({ length: 34 }, (_, i) => {
-        const u = i / 33, a = PI * 0.1 + u * TAU * 2.15, r = 3.5 - u * 1.75;
-        return v(Math.cos(a) * r, u * u * 1.9 - 0.15, Math.sin(a) * r * 0.62);
-    });
-    body(g, s, { rings: 110, sides: 14, tiles: 9, belly: [0, -1, 0], radius: u => 0.45 + Math.sin(Math.min(1, u * 1.4) * PI / 2) * 0.72 })(new THREE.CatmullRomCurve3(spiral));
-    return g;
+    const spiral = Array.from({ length: 34 }, () => v(0, 0, 0)), curve = new THREE.CatmullRomCurve3(spiral);
+    const shape = body(g, s, { rings: 110, sides: 14, tiles: 9, belly: [0, -1, 0], radius: u => 0.45 + Math.sin(Math.min(1, u * 1.4) * PI / 2) * 0.72 });
+    const move = t => {
+        spiral.forEach((p, i) => {
+            const u = i / 33, a = PI * 0.1 + u * TAU * 2.15 + Math.sin(t * 0.55) * 0.35;
+            const r = 3.5 - u * 1.75 + Math.sin(u * 17 - t * 2.1) * 0.22;
+            p.set(Math.cos(a) * r, u * u * 1.9 - 0.15 + Math.sin(u * 13 - t * 1.7) * 0.18, Math.sin(a) * r * 0.62);
+        });
+        shape(curve);
+    };
+    move(0);
+    return { g, move };
 }
 
 // The whole serpent standing still, for its picture on the versus screen
 export function buildSerpent() {
     const s = skins(), root = new THREE.Group();
-    const base = makeBase(s);
+    const base = makeBase(s).g;
     base.position.set(0, -0.2, -11.6);
     root.add(base);
     body(root, s, { rings: 60, tiles: 5, radius: neckRadius, crest: 1 })(new THREE.CubicBezierCurve3(v(0, 0.6, -11.8), v(-7.5, 3.5, -12), v(4.5, 11.5, -12.5), v(0.4, 7.6, -9.2)));
@@ -384,7 +402,7 @@ export function createSerpentView(world, glowMap) {
     world.add(all);
     const neck = body(all, s, { rings: 60, tiles: 5, radius: neckRadius, crest: 1 });
     const tail = body(all, s, { rings: 40, sides: 12, tiles: 4, radius: u => 0.95 - u * 0.83, crest: 0.8 });
-    const base = makeBase(s);
+    const { g: base, move: writhe } = makeBase(s);
     all.add(base);
     const { head, jaw, tongue } = makeHead(s);
     head.scale.setScalar(1.38);
@@ -396,10 +414,11 @@ export function createSerpentView(world, glowMap) {
     const lip = new THREE.MeshStandardMaterial({ color: 0x6FD8F0, roughness: 0.4, emissive: 0x0E5A70 });
     const coils = new THREE.Group(), rnd = random(77);
     all.add(coils);
-    let built = 0;
+    let built = 0, loops = [];
     function shelve(phase, list) {
         if (built === phase) return;
         built = phase;
+        loops = [];
         for (const o of [...coils.children]) { coils.remove(o); o.traverse(m => { if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose(); }); }
         for (const l of list) {
             const g = new THREE.Group(), side = Math.sign(l.x) || 1;
@@ -416,17 +435,33 @@ export function createSerpentView(world, glowMap) {
                 o.rotateX(PI);
             }
             const top = l.y - l.hy - 0.45;
-            body(g, s, { rings: 30, sides: 12, tiles: 3, belly: [0, -1, 0], radius: () => 0.62 })(new THREE.CubicBezierCurve3(v(l.x - side * 0.6, -4, l.z + 0.2), v(l.x - side * 1.1, top + 0.7, l.z), v(l.x + side * 1.1, top + 0.7, l.z - 0.4), v(l.x + side * 2, -4, l.z - 1)));
+            const shape = body(g, s, { rings: 30, sides: 12, tiles: 3, belly: [0, -1, 0], radius: () => 0.62 });
+            const arch = new THREE.CubicBezierCurve3(v(l.x - side * 0.6, -4, l.z + 0.2), v(l.x - side * 1.1, top + 0.7, l.z), v(l.x + side * 1.1, top + 0.7, l.z - 0.4), v(l.x + side * 2, -4, l.z - 1));
+            // it writhes under the plate, which stays put because it is stood on
+            const at = loops.length, curve = rippled(arch, (u, out) => out.set(Math.sin(u * 9 - clock * 2.4 + at) * 0.16, 0, Math.sin(u * 8 - clock * 2.4 + at * 2) * 0.42));
+            loops.push(() => shape(curve));
+            shape(curve);
             weld(g);
             coils.add(g);
         }
     }
 
+    // clock runs the waves and stops with reduced motion; loose is how freely the neck is waving
+    let clock = 0, last = 0, loose = 1;
+    const speed = v(0, 0, 0), pull = v(0, 0, 0);
     const scales = weakPoints(all, glowMap, SERPENT.points.length);
     const at = v(0, 7, -8), want = v(0, 7, -8), end = v(0, 0, 0), a = v(0, 0, 0), b = v(0, 0, 0), foot = v(0, 0, -11.8);
     const tip = v(9, 5, -9), mid = v(12, 3.5, -8.5), root = v(8.5, -4, -8.5);
-    const neckCurve = new THREE.CubicBezierCurve3(foot, a, b, end);
-    const tailCurve = new THREE.QuadraticBezierCurve3(root, mid, tip);
+    const tipWant = v(0, 0, 0), midWant = v(0, 0, 0), rootWant = v(0, 0, 0);
+    // The neck throws S-bends that travel up it, still at both ends so it meets the coils and the skull
+    const neckCurve = rippled(new THREE.CubicBezierCurve3(foot, a, b, end), (u, out) => {
+        const room = Math.sin(u * PI) * loose;
+        out.set(Math.sin(u * 8 - clock * 2.6) * 1.05 * room, 0, Math.sin(u * 7 - clock * 2.6 + 1.6) * 0.65 * room);
+    });
+    // The tail's wave grows toward its tip, as a whip's does
+    const tailCurve = rippled(new THREE.QuadraticBezierCurve3(root, mid, tip), (u, out) => {
+        out.set(Math.sin(u * 7 - clock * 3.4) * 1.1 * u, Math.sin(u * 8 - clock * 3.4 + 1.3) * 0.75 * u, Math.sin(u * 6 - clock * 3.4 + 2.2) * 0.9 * u);
+    });
 
     return {
         hide() { all.visible = false; },
@@ -434,18 +469,33 @@ export function createSerpentView(world, glowMap) {
             const boss = match.boss, self = match.fighters[1], hero = match.fighters[0];
             all.visible = true;
             shelve(boss.phase, boss.ledges);
-            const down = self.state === 'ko', f = boss.fists[0], struck = f.mode === 'down';
-            const sway = still ? 0 : Math.sin(time * 0.9), breathe = still ? 0 : Math.sin(time * 1.7) * 0.15;
+            const down = self.state === 'ko', f = boss.fists[0], struck = f.mode === 'down', aiming = f.mode === 'aim';
+            const dt = Math.min(0.05, Math.max(0, time - last));
+            last = time;
+            if (!still && !down) clock += dt * (boss.attack ? 1.6 : 1);  // quicker while it attacks
+            writhe(clock);
+            for (const loop of loops) loop();
+            // a struck or reeling snake stops weaving
+            loose += ((down ? 0.25 : struck ? 0.2 : boss.staggered ? 0.35 : aiming ? 1.35 : 1) - loose) * (1 - Math.exp(-dt * 6));
+            const sway = still ? 0 : Math.sin(clock * 0.9), breathe = still ? 0 : Math.sin(clock * 1.8) * 0.35;
             // The head: down on the island when it has struck, gathering while it aims, otherwise swaying above
             if (down) want.set(2, -1, -7);
             else if (struck) want.set(f.x, f.y + 1.2, f.z - 0.6);
-            else if (f.mode === 'aim') want.set(f.x, f.y + 0.8, f.z - 1.4);
+            // rearing back over its mark, head drawn in, before it lunges
+            else if (aiming) want.set(f.x * 0.7 + (still ? 0 : Math.sin(clock * 7) * 0.2), f.y + 3, f.z - 3.6);
             else if (boss.staggered) want.set(1.8, 4.6, -8.2);
             // In the last phase it leans aside, so the head does not hide the throat scale
-            else want.set(sway * 0.7 - (boss.phase > 2 ? 2.3 : 0), [0, 7, 8.8, 10][boss.phase] + breathe, boss.phase > 1 ? -9.6 : -8);
-            at.lerp(want, struck ? 0.35 : 0.08);
+            // weaving in a slow figure of eight, the way a snake holds its eye on you
+            else want.set(sway * (boss.phase > 2 ? 0.9 : 1.9) - (boss.phase > 2 ? 2.3 : 0), [0, 7, 8.8, 10][boss.phase] + breathe, (boss.phase > 1 ? -9.6 : -8) + (still ? 0 : Math.sin(clock * 0.55) * 0.7));
+            // The head has weight: it is drawn toward where it wants to be and settles there. A lunge snaps
+            if (struck || still) { at.lerp(want, 1 - Math.exp(-dt * (struck ? 26 : 5))); speed.set(0, 0, 0); }
+            else {
+                speed.addScaledVector(pull.subVectors(want, at), dt * 26).multiplyScalar(Math.exp(-dt * 7.5));
+                at.addScaledVector(speed, dt);
+            }
             head.position.copy(at);
-            head.rotation.set(struck || boss.staggered ? 0.12 : 0.36, Math.atan2(hero.pos.x - at.x, hero.pos.z - at.z) * 0.7, down ? 0.9 : sway * 0.05);
+            // it turns and banks into its own movement
+            head.rotation.set((struck || boss.staggered ? 0.12 : 0.36) - speed.y * 0.025, Math.atan2(hero.pos.x - at.x, hero.pos.z - at.z) * 0.7 + speed.x * 0.06, down ? 0.9 : speed.x * -0.045);
             jaw.rotation.x = boss.attack && !struck ? 0.6 : boss.staggered ? 0.4 : 0.14 + (still ? 0 : Math.max(0, Math.sin(time * 0.7)) * 0.12);
             const lit = down ? 0.08 : boss.staggered ? 0.4 : 1;
             s.crystal.color.setHex(CYAN).multiplyScalar(lit);
@@ -460,14 +510,18 @@ export function createSerpentView(world, glowMap) {
             base.position.set(0, surface - 0.15, -11.8);
             foot.set(0, surface + 0.4, -11.8);
             end.set(0, 0.25, -1.1).applyEuler(head.rotation).add(at);
-            a.set(-6.5 - sway * 0.6, surface + 3.5, -12);
-            b.set(at.x + 3.6 + sway * 0.5, Math.max(at.y + 4.2, surface + 4), at.z - 3.6);
+            // the bends trail behind the head
+            a.set(-6.5 - sway * 1.2 - speed.x * 0.5, surface + 3.5, -12);
+            b.set(at.x + 3.6 - sway - speed.x * 0.35, Math.max(at.y + 4.2, surface + 4), at.z - 3.6);
             neck(neckCurve);
 
             // The tail waits to the right, and comes across the lagoon when it lashes
             const lash = boss.shield && boss.shield.sweep;
-            if (lash) { tip.set(boss.shield.x, Math.max(0.5, surface + 0.3), boss.shield.z); mid.set(boss.shield.x + 3.5, surface + 3, boss.shield.z - 4); root.set(boss.shield.x * 0.6, -4, boss.shield.z - 7); }
-            else { tip.set(8 + sway * 0.4, 5 + sway * 0.5, -9); mid.set(12.5, 3.5, -8.5); root.set(9, -4, -8.5); }
+            if (lash) { tipWant.set(boss.shield.x, Math.max(0.5, surface + 0.3), boss.shield.z); midWant.set(boss.shield.x + 3.5, surface + 3, boss.shield.z - 4); rootWant.set(boss.shield.x * 0.6, -4, boss.shield.z - 7); }
+            else { tipWant.set(8 + sway * 0.8, 5 + sway * 0.5, -9); midWant.set(12.5, 3.5, -8.5); rootWant.set(9, -4, -8.5); }
+            // it flows out into the lash and back again
+            const flow = 1 - Math.exp(-dt * (lash ? 18 : 5));
+            tip.lerp(tipWant, flow); mid.lerp(midWant, flow); root.lerp(rootWant, flow);
             tail(tailCurve);
 
             ring.position.set(at.x * 0.4, Math.max(5.5, at.y * 0.8), -13.8);

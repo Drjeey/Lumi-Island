@@ -209,7 +209,7 @@ export function buildArena(scene, id = 'ember') {
         const bark = std({ color: 0x5A4028, map: tex.rock.map, normalMap: tex.rock.normalMap, roughness: 1 });
         const leaves = [], greens = [0x2F6A2A, 0x3E8434, 0x5AA040, 0x24542C, 0x76B44A];
         for (let i = 0; i < 24; i++) {
-            const [x, z] = ringAt(i, 24, 26, 52), h = 12 + rnd() * 14, top = layout.lavaY - 3 + h;
+            const [x, z] = ringAt(i, 24, 36, 60), h = 12 + rnd() * 14, top = layout.lavaY - 3 + h;
             add(new THREE.CylinderGeometry(0.45 + rnd() * 0.5, 1.2 + rnd(), h, 8), bark, x, layout.lavaY - 3 + h / 2, z, false);
             for (let k = 0; k < 16; k++) leaves.push({ x: x + (rnd() - 0.5) * 8, y: top + (rnd() - 0.45) * 4, z: z + (rnd() - 0.5) * 8, sx: 1.1 + rnd() * 1.5, sy: 0.6 + rnd() * 0.8, sz: 1.1 + rnd() * 1.5, ry: rnd() * PI, rx: (rnd() - 0.5) * 0.5, c: greens[(i + k) % 5] });
             if (i % 2) for (let k = 0; k < 5; k++) add(new THREE.CylinderGeometry(0.05, 0.02, 3 + rnd() * 5, 4), bark, x + (rnd() - 0.5) * 5, top - 3 - rnd(), z + (rnd() - 0.5) * 5, false);  // hanging creepers

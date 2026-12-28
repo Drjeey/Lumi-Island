@@ -4094,3 +4094,31 @@ The user sent Dynamic Island references and asked for a more premium look, featu
 - The user found the first version boring and cheap and allowed copying the references. Every main card and pill was rebuilt from one of them; the list is in `design/island-live-views.md`.
 - Focus is a burning-down ruler while it runs, and a seven-day heat chart with one bar of lengths before it. The dashboard's day is a strip of sky. Music is lit by the cover. Controls has thick sliders and gauges. Stopwatch is a lap sheet. The toolbox is coloured by row.
 - Looked at in the real app with a throwaway profile.
+
+### Tide Serpent movement (28 Dec, Claude Code)
+
+Changed (`serpent-view.js` only; attacks and hit areas are the same), after the user played it and asked for more
+fluid, snake-like movement:
+- S-bends travel up the neck; the tail's wave grows toward its tip; the coil heap slides and swells; the loops
+  under the ledges writhe while the ledges stay put.
+- The head has weight and settles instead of gliding, weaves in a slow figure of eight, banks into its own
+  movement, and rears back before the Lunging Jaws. The tail flows into and out of the lash.
+- Waves stop with reduced motion.
+
+Checked: browser pane at 1280x720, frames compared in phases 1 and 3, a lunge lands on its mark, no errors.
+63/63 battle tests. Not checked: full-speed motion by eye, frame rate.
+
+### Battle Realm finishing pass (28 Dec, Claude Code)
+
+- **Camera in the leaves:** the jungle trees in Mossgate Ruins and the lagoon now stand 36 to 60 units out (were
+  26 to 52), past the camera's furthest reach. Limiting the camera instead was tried and dropped: it pushed a
+  fighter at the near edge off the screen.
+- **Balance:** damage multipliers: Volt 0.58 to 0.88, Dragon 1.6 to 1.3, Shadow 0.78 to 0.92, Abyss 0.92 to
+  1.02, Nova 1.17 to 1.09. In computer matches (8 rounds of every pairing per arena) every fighter now wins
+  36 to 64% in every arena (was 6 to 81%). Not judged by hand play.
+- **Speed: not improved.** In a Gargoyle v Dragon training scene (54 fps) neither shadows nor 85% resolution
+  changed the figure, so the processor is the limit, not the graphics chip, and creature bodies are already
+  merged. A last full run was spoilt (processor at 90%, window minimised) and is not used.
+- **Checked in the browser pane:** the Tail Lash draws; with reduced motion the Serpent holds still.
+
+63/63 battle tests. Not checked: hand play, sounds by ear, a real phone, a controller.
