@@ -36,6 +36,7 @@ function showAction({ title, text = '', note = '', tone = '', buttons = [], mete
     setIslandState('action');
     dom.island.classList.toggle('tall', tall);  // room for a quiz question or a card's answer
     dom.island.classList.toggle('stacked', stacked);  // long answers, one button per line
+    placeLumi();  // under the panel, however tall it is
     $('action-text').scrollTop = 0;
     trackHitAreas(400);
     return true;

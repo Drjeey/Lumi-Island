@@ -1,7 +1,7 @@
 # PyInstaller spec. Build from the project root:  pyinstaller installer/LumiIsland.spec --noconfirm
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-datas = [('../ui', 'ui')]
+datas = [('../ui', 'ui'), ('lumi.ico', 'installer')]  # the icon is also Lumi's icon by the clock
 binaries = []
 hiddenimports = []
 

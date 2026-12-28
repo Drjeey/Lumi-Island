@@ -22,11 +22,11 @@ Fill in every `____`. No figures here are invented: the only numbers below are t
 
 ## 3. Suggested amounts
 
-Keep these as suggestions; any amount is welcome.
+Keep these as suggestions, above the smallest amounts.
 
 | Level | Kenya (M-Pesa) | Uganda (Mobile Money) | What to say it covers |
 |---|---|---|---|
-| Smallest | 50 KES (already public) | 3,000 UGX (already public) | "A thank-you" |
+| Smallest | 500 KES (already public) | 10,000 UGX (already public) | "A thank-you" |
 | Middle | ____ KES | ____ UGX | e.g. "a day of the signing certificate" once you know the cost |
 | Large | ____ KES | ____ UGX | e.g. "a month of AI test keys" |
 | Sponsor (company) | ____ per month | ____ per month | Name and logo in the README, if they want |

@@ -1,12 +1,25 @@
 # Lumi Island privacy policy
 
-*Last updated 11 December 2026*
+*Last updated 28 December 2026*
 
 **The short version:** Lumi has no account, no ads and no tracking. Your stuff stays on your PC, and I (Jeremy Kasule, who makes Lumi) never see it.
 
 ## What stays on your PC
 
 Your settings, notes, reminders, deadlines, recall cards, focus history and room progress are saved in files on your PC (`%APPDATA%\Lumi Island`). Your AI keys and Gmail app password are kept safely in Windows Credential Manager.
+
+Two things are off until you turn them on, and are only ever kept in memory until Lumi closes:
+
+- **Windows notifications:** Lumi reads the notifications Windows gives you, so it can show them on the island.
+- **Recent copies:** the last 25 pieces of text you copied. Copies that password managers mark as private are skipped.
+
+Neither is saved to a file or sent anywhere.
+
+## Lumi on your phone, only if you pair one
+
+Your PC and phone talk directly over your own network, encrypted, and nothing goes through the internet or to me. The phone gets your focus timer, the title of the music playing and whether Claude Code is waiting for you. It can start, pause and stop focus, and call Lumi over. While a phone is paired, Lumi listens for it on your network. Remove the phone on Lumi's Phone page at any time.
+
+The phone app uses the camera only to read the pairing code. No pictures are saved.
 
 ## What goes online, only when you use it
 

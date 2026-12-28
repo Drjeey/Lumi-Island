@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 # --- PATHS ---
-VERSION = '1.3.2'
+VERSION = '1.4.0'
 FROZEN = getattr(sys, 'frozen', False)   # True in the installed (PyInstaller) build
 BASE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # where the code and ui/ are
 ENTRY_SCRIPT = BASE_DIR / 'island7.py'
@@ -45,6 +45,7 @@ DEFAULT_CONFIG = {
     "scroll_volume": True,
     "motion": "system",                # "system" follows Windows; or "full" / "subtle" / "off"
     "lumi_visible": True,
+    "lumi_layout": "under",            # where Lumi sits: "under" the island, or in the "pill" itself (ui/island-pill.js)
     "lumi_idle": "peek",               # "peek": tucked under the island until Lumi has something to say; "always"
     "lumi_color": "cloud",             # one of LUMI_COLORS; the Classic skin's colour
     "skin": "classic",                 # one of SKINS
@@ -91,8 +92,20 @@ DEFAULT_CONFIG = {
     "agent_mode": "read",              # "edit": the agent may change files in its folder; "read": it may only look (the safe start)
     "agent_edit_folders": [],          # folders you've said yes to an agent editing; the first edit run anywhere else asks first
     "agent_cwd": "",                   # the folder the agent worked in last
+    "dash_tools": ["focus", "note", "agents", "controls"],  # the round buttons on the dashboard (ui/island-tools.js), up to 5
+    "tray_icon": True,                 # Lumi's icon by the clock
+    "notify_windows": False,           # pass on other apps' Windows notifications (notifications.py); off until you turn it on
+    "notify_muted": [],                # apps whose notifications Lumi doesn't pass on
+    "quiet_in_focus": True,            # hold notifications during a focus session
+    "quiet_hours": False,              # hold them between these two times of day
+    "quiet_from": "22:00",
+    "quiet_to": "07:00",
+    "clipboard_history": False,        # recent copies (clipboard.py); in memory only, off until you turn it on
+    "mic_device": "",                  # the microphone's name; "" for Windows' default
+    "voice_hotkey": "",                # talk to Lumi from anywhere; hold it to talk, or press it once. "" for none
     "voice_notice_seen": False,        # the destinations the voice notice last described; it shows again when they change
     "live_notice_seen": False,
+    "phone": {},                       # the paired phone: id, name, the hash of its key, and since when (phone_link.py)
     "onboarding_done": False,
 }
 
@@ -108,10 +121,12 @@ EDITABLE = {
     'anchor': str, 'monitor': int, 'auto_start': bool, 'hide_in_fullscreen': bool, 'scroll_volume': bool,
     'motion': str, 'lumi_visible': bool, 'hotkey': str, 'voice_mode': str, 'voice_engine': str, 'voice_name': str, 'live_model': str,
     'ai_provider': str, 'gemini_model': str, 'gemini_backup_model': str, 'claude_model': str, 'openai_model': str, 'custom_model': str, 'custom_url': str,
-    'lumi_color': str, 'skin': str, 'seasonal_skins': bool, 'sounds': bool, 'sound_volume': int, 'celebrations': bool, 'weekly_summary': bool, 'lumi_idle': str,
+    'lumi_color': str, 'skin': str, 'seasonal_skins': bool, 'sounds': bool, 'sound_volume': int, 'celebrations': bool, 'weekly_summary': bool, 'lumi_idle': str, 'lumi_layout': str,
     'agent_watch': bool, 'island_priority': str,
     'pet_name': str, 'personality': str, 'accessory': str,
     'react_to_pc': bool, 'outfits': bool, 'weather_city': str, 'snacks': bool, 'checkin': bool,
+    'tray_icon': bool, 'notify_windows': bool, 'quiet_in_focus': bool, 'quiet_hours': bool, 'quiet_from': str, 'quiet_to': str,
+    'clipboard_history': bool, 'mic_device': str, 'voice_hotkey': str,
 }
 
 # Lumi's colour presets (soft, light tints so the dark eyes stay readable)

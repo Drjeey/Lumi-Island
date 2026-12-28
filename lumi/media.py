@@ -62,11 +62,37 @@ class MediaWatcher:
                 'app': _app_name(session.source_app_user_model_id),
                 'playing': info.playback_status == PLAYING,
                 'art': self._art,
+                **self._timeline(session, info),
             }
         if state != self._last:
             self._last = state
             self.state = state
             self._on_change(state)
+
+    def _timeline(self, session, info):
+        try:
+            line = session.get_timeline_properties()
+            start = line.start_time.total_seconds()
+            found = track_time(line.position.total_seconds() - start, line.end_time.total_seconds() - start,
+                               line.last_updated_time.timestamp(), info.playback_status == 4, time.time(), self.state.get('started'))
+            return dict(found, can_seek=bool(found) and bool(info.controls.is_playback_position_enabled))
+        except Exception:
+            return {}  # plenty of apps don't say
+
+    def seek(self, seconds):
+        """Jumps to a place in the track, for the apps that allow it."""
+        session, length = self._session, self.state.get('length')
+        if session is None or self._loop is None or not length or not self.state.get('can_seek'):
+            return False
+
+        async def go():
+            start = session.get_timeline_properties().start_time.total_seconds()
+            return await session.try_change_playback_position_async(int((start + max(0, min(length, float(seconds)))) * 10_000_000))
+        try:
+            return bool(asyncio.run_coroutine_threadsafe(go(), self._loop).result(2))
+        except Exception as e:
+            print(f"Media Seek Error: {type(e).__name__}: {e}")
+            return False
 
     @staticmethod
     async def _read_art(thumbnail):
@@ -137,6 +163,22 @@ class MediaWatcher:
                 SystemHelpers.send_key(MEDIA_KEYS['play' if action == 'toggle' else action])  # the media keys still work
                 return 'sent'
             return 'failed'
+
+
+def track_time(position, length, updated, playing, now, before=None):
+    """Where a track is, in a form that stays the same while it simply plays: the page counts on from it by itself,
+    so nothing has to be sent every second. Playing: 'started', the moment 0:00 was. Paused: 'at', the place it stopped."""
+    if not 1 <= length <= 24 * 3600 or not 0 <= position <= length + 5:
+        return {}
+    if not playing:
+        return {'length': round(length), 'at': round(min(position, length))}
+    # Windows gives the place as it was when the app last reported it; a report from another age is no use
+    started = (updated if 0 <= now - updated <= 24 * 3600 else now) - position
+    if now - started > length + 5:
+        return {}  # the app stopped reporting: better no time than a wrong one
+    if before is not None and abs(started - before) < 1.5:
+        started = before
+    return {'length': round(length), 'started': round(started, 1)}
 
 
 def _app_name(app_id):

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All Lumi</title>
+<meta name="claude:search" content="A phone prototype where the whole screen is the face of Lumi, a small desktop pet. Stroke, tap or hold the face, start a focus timer while Lumi builds something, choose a colour, put it to bed, and try sample PC moments such as music or a waiting agent. Works upright or on a stand. Also known as a virtual pet, desk companion or focus timer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;800&display=swap">
+<style>
+:root{color-scheme:light;--b:#ffd9c4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--b);color:#1c1c1e;font:500 17px/1.4 Figtree,"Segoe UI",system-ui,sans-serif;transition:background-color .7s;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#skin{position:fixed;inset:0;touch-action:none;background:radial-gradient(circle at 26% 14%,#ffffff80,transparent 46%),radial-gradient(circle at 92% 104%,#0000002b,transparent 60%)}
+#head{position:fixed;left:16px;right:16px;top:calc(max(20px,var(--st,env(safe-area-inset-top))) + 8px);text-align:center;font-weight:800;font-size:26px;letter-spacing:-.02em;line-height:1.1;pointer-events:none;text-wrap:balance}
+#head:not(.time){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:3px}
+#head.time{font-size:clamp(64px,min(22vw,24vh),150px);letter-spacing:-.045em;line-height:.9;font-variant-numeric:tabular-nums}
+#face{position:fixed;left:50%;top:43%;width:min(117vw,150vh,900px);aspect-ratio:6/5;translate:-50% -50%;pointer-events:none;transition:transform .55s cubic-bezier(.3,1.4,.5,1),opacity .3s}
+#face svg{width:100%;height:100%;overflow:visible}
+#eyes{transition:transform .28s ease-out}
+.e{transform-box:fill-box;transform-origin:center;transition:transform .09s}
+.e>*{opacity:0}.k{fill:none;stroke:#1c1c1e;stroke-width:2.4;stroke-linecap:round}
+[data-e=open] .open,[data-e=calm] .calm,[data-e=happy] .happy,[data-e=sleep] .sleep,[data-e=wide] .open{opacity:1}
+[data-e=wide] .e{transform:scale(1.15)}#face.blink .e{transform:scaleY(.08)}
+#cheek{opacity:.5;transition:opacity .4s}[data-e=happy] #cheek{opacity:.95}
+#mouth{opacity:0}[data-e=wide] #mouth{opacity:1}
+#glass{opacity:0;transition:opacity .3s}.agent #glass{opacity:1}
+#face.squish{transform:scale(1.07,.86)}#face.tilt{transform:rotate(-6deg)}#face.away{transform:translate(0,-130vh) scale(.4);opacity:0}
+@keyframes bob{50%{transform:translateY(-2.5vh) rotate(3deg)}}@keyframes breathe{50%{transform:scale(1.012,.985)}}
+@media(prefers-reduced-motion:no-preference){.music #face:not(.away){animation:bob 1s ease-in-out infinite}#face:not(.squish):not(.tilt):not(.away){animation:breathe 4.6s ease-in-out infinite}.music #face:not(.away):not(.squish){animation:bob 1s ease-in-out infinite}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+#build{position:fixed;left:50%;translate:-50%;bottom:calc(112px + var(--sb,env(safe-area-inset-bottom)));height:min(27vh,230px);aspect-ratio:12/13;pointer-events:none}
+.part{transition:transform .6s cubic-bezier(.3,1.4,.5,1),opacity .3s}.part.off{opacity:0;transform:translateY(-26px)}
+#dock{position:fixed;left:0;right:0;margin:auto;bottom:calc(16px + var(--sb,env(safe-area-inset-bottom)));width:min(420px,calc(100% - 32px));display:flex;gap:10px}
+button{font:inherit;font-weight:600;border:0;border-radius:99px;min-height:52px;padding:10px 18px;background:#ffffffc9;color:#1c1c1e;cursor:pointer}
+#dock button{flex:1}.dark{background:#1c1c1e!important;color:#fff!important}
+button:focus-visible{outline:3px solid #1c1c1e;outline-offset:3px}
+dialog{border:0;margin:auto auto 0;width:100%;max-width:520px;max-height:88%;border-radius:30px 30px 0 0;padding:24px 20px calc(24px + var(--sb,env(safe-area-inset-bottom)));background:#fff;color:#1c1c1e;overflow:auto}
+dialog::backdrop{background:#1c1c1e40}
+h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0 0 12px}h2:not(:first-child){margin-top:26px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:8px}.g.w{grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog button{background:#f3ebe5}[data-f]{padding-inline:4px;white-space:nowrap}dialog p{margin:0 0 12px;color:#5f5a57;font-size:15px}
+.sw button{height:52px;padding:0;background:var(--c);box-shadow:inset 0 0 0 1px #0002}.sw [aria-pressed=true]{box-shadow:inset 0 0 0 4px #1c1c1e}
+#shelf{display:flex;gap:10px;overflow-x:auto}#shelf svg{flex:0 0 74px;height:80px;background:#fff0b8;border-radius:16px;padding:6px}
+#shut{width:100%;margin-top:24px}
+@media(orientation:landscape) and (max-height:560px){#face{top:52%}#head:not(.time){font-size:22px}#head.time{left:20px;right:auto;text-align:left;font-size:60px}#dock{left:auto;right:16px;margin:0;width:auto;bottom:calc(12px + var(--sb,env(safe-area-inset-bottom)))}#dock button{flex:none;min-height:46px}#build{left:20px;translate:0;bottom:12px;height:40vh}}
+</style>
+</head>
+<body>
+<div id="skin" role="img" aria-label="Lumi's face. Stroke, tap or hold it."></div>
+<div id="face" data-e="open"><svg viewBox="0 0 60 50" aria-hidden="true"><g id="eyes"><g id="pair"></g>
+<g id="cheek" fill="#ff8fa3"><ellipse cx="13" cy="30" rx="3.2" ry="1.9"/><ellipse cx="47" cy="30" rx="3.2" ry="1.9"/></g><ellipse id="mouth" cx="30" cy="34" rx="2" ry="2.3" fill="#1c1c1e"/>
+<g id="glass" fill="#ffffff38" stroke="#1c1c1e" stroke-width="1.5" stroke-linecap="round"><circle cx="21" cy="21" r="7.6"/><circle cx="39" cy="21" r="7.6"/><path d="M13.4 19.5 8 17.3M46.6 19.5l5.4-2.2M28.6 20.6q1.4-1.4 2.8 0" fill="none"/></g></g></svg></div>
+<svg id="build" viewBox="0 0 120 130" aria-hidden="true"></svg>
+<div id="head" role="status"></div>
+<div id="dock"></div>
+<dialog id="sheet" aria-label="More"><div id="in"></div><button id="shut" class="dark">Close</button></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),F=$('face');
+$('pair').innerHTML=[21,39].map(x=>`<g class="e"><g class="open"><rect x="${x-4}" y="15" width="8" height="12" rx="4" fill="#1c1c1e"/><circle cx="${x+1.4}" cy="17.8" r="1.6" fill="#fff"/><circle cx="${x-1.7}" cy="23.6" r=".75" fill="#fff"/></g><rect class="calm" x="${x-4}" y="18" width="8" height="7.5" rx="3.6" fill="#1c1c1e"/><path class="k happy" d="M${x-4.5} 23q4.5-7 9 0"/><path class="k sleep" d="M${x-4.5} 21.5q4.5 3.5 9 0"/></g>`).join('');
+const R=(x,y,w,h,c,r=5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`,P=(d,c)=>`<path d="${d}" fill="${c}"/>`,C=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const blue='#4c8dff',pink='#ff8fa3',green='#34c77b',vio='#b98cff',red='#e8533f',wood='#b9774f',ink='#1c1c1e';
+const B={
+tower:['a tower',[R(28,106,64,22,blue),R(34,84,52,21,pink),R(28,62,54,21,green),R(38,40,48,21,vio),R(42,20,36,19,red),P('M42 19 60 0l18 19z',wood)]],
+boat:['a boat',[P('M12 96h96l-16 30H28z',wood),R(12,90,96,9,red,4),R(57,14,6,77,'#7d4b2d',3),P('M66 20v62h40z','#fff'),P('M54 34v48H24z',pink),P('M63 14V2l18 7z',blue)]],
+house:['a house',[R(18,60,84,68,'#fff',4),P('M8 62 60 18l52 44z',red),R(50,92,22,36,wood,4),R(28,74,18,18,blue,4),R(78,74,16,18,blue,4),R(82,16,12,26,'#7d4b2d',3)]],
+snowman:['a snowman',[C(60,98,31,'#fff'),C(60,50,24,'#fff'),R(38,66,44,10,red,5),C(52,46,3.4,ink)+C(68,46,3.4,ink),P('M60 52l20 5-20 4z','#f0862e'),R(38,22,44,7,ink,3)+R(46,2,28,22,ink,3)]]};
+const colours={Peach:'#ffd9c4',Cloud:'#f2f2f7',Mint:'#c9f0da',Sky:'#cfe2ff',Lilac:'#e2d6ff',Butter:'#fff0b8'};
+/* In the Android app (mobile/android) this bridge saves, keeps the screen on and tells you when focus ends. */
+const L=window.LumiPhone||null;
+const KEY='all-lumi-1',S={c:'Peach',shelf:[],end:0,left:0,len:0,what:'tower',mode:'',here:true,sid:'',todo:null};
+try{const o=JSON.parse((L?L.load():localStorage.getItem(KEY))||'{}');if(colours[o.c])S.c=o.c;if(Array.isArray(o.shelf))S.shelf=o.shelf.filter(k=>Object.hasOwn(B,k)).slice(-60);if(Object.hasOwn(B,o.what))S.what=o.what;if(o.here===false)S.here=false;if(typeof o.sid==='string')S.sid=o.sid;if(Array.isArray(o.todo))S.todo=o.todo;for(const k of['end','left','len'])if(Number.isFinite(o[k])&&o[k]>=0)S[k]=o[k]}catch{}
+const save=done=>{try{const t=JSON.stringify({c:S.c,shelf:S.shelf,end:S.end,left:S.left,len:S.len,what:S.what,here:S.here,sid:S.sid,todo:S.todo});if(L){L.save(t);if(!done)L.focus(S.end,B[S.what][0])}else localStorage.setItem(KEY,t)}catch{}};
+const on=()=>S.end>0,held=()=>S.left>0,busy=()=>on()||held();
+let react='',rt=0,seen=Date.now(),drowsy=false,msg='',mt=0;
+const say=(t,ms=2600)=>{msg=t;clearTimeout(mt);mt=setTimeout(()=>{msg='';paint()},ms);paint()};
+const feel=(e,ms=1300)=>{react=e;clearTimeout(rt);rt=setTimeout(()=>{react='';paint()},ms);paint()};
+/* Lumi on the PC (lumi/phone_link.py). While the two are connected, the PC's timer is the one both follow. */
+const PC={on:false,name:L&&L.pcName?L.pcName():'',st:null,wish:'',seen:'',last:''};
+const ask=o=>L.pc(JSON.stringify(o));
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const md=()=>S.mode||(!PC.on||!PC.st?'':!S.here?'away':PC.st.agent&&PC.st.agent!==PC.seen?'agent':PC.st.music&&!busy()?'music':'');
+const next=()=>{const k=Object.keys(B);S.what=k[(k.indexOf(S.what)+1)%k.length]};
+const come=()=>{S.here=true;PC.wish='phone';setTimeout(()=>PC.wish='',3000);ask({t:'lumi',at:'phone'})};
+function follow(st){
+ PC.st=st;
+ const f=st.focus,now=Date.now();
+ if(S.todo){const[id,d]=S.todo;S.todo=null;save();if(f&&f.id===id){ask({t:'focus',do:d});if(d==='stop')return}}
+ if(PC.wish){if(st.lumi===PC.wish)PC.wish=''}
+ else if(S.here!==(st.lumi==='phone')){S.here=!S.here;save();if(S.here){feel('happy',1800);say("I'm here!")}}
+ if(S.sid&&busy()&&(st.done===S.sid||(!f&&on()&&S.end-now<3000)))finish();
+ if(f&&f.id!==PC.last&&(f.id===S.sid||S.sid||!busy())){
+  if(f.id!==S.sid){S.sid=f.id;next();if(S.here&&!S.mode)say("Put me down. I've got this.",2200)}
+  S.len=f.total*1000;
+  if(f.paused){S.left=Math.max(1000,f.left*1000);S.end=0}else{S.end=now+f.left*1000;S.left=0}
+  save();
+ }else if(!f&&S.sid&&busy()){
+  if(S.sid.split('-')[0]!==st.run){S.sid='';save()} /* the PC restarted: Lumi finishes this one here */
+  else{S.sid='';S.end=S.left=0;save();say('Stopped on your PC.')}
+ }
+}
+window.lumiPc=(kind,data)=>{
+ if(kind==='paired'){PC.name=data;S.here=true;if($('sheet').open)$('sheet').close();feel('happy',3000);say(`Hello, ${data}!`,3000)}
+ else if(kind==='on'){PC.on=true;PC.st=null;if(S.here)come()}
+ else if(kind==='off'){PC.on=false;PC.st=null}
+ else if(kind==='removed'){PC.on=false;PC.st=null;PC.name='';S.here=true;S.sid='';S.todo=null;save();say('Your PC removed this phone.',4000)}
+ else if(kind==='fail'){if($('sheet').open)$('sheet').close();say(data,6000)}
+ else if(kind==='state'){try{follow(JSON.parse(data))}catch{}}
+ if(L&&L.pcName)PC.name=L.pcName();
+ if($('sheet').open&&PC.kind)fill(PC.kind);
+ paint();
+};
+const hello=()=>{const h=new Date().getHours();return h<5?'Still up?':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
+const secs=()=>Math.max(0,Math.ceil((on()?S.end-Date.now():S.left)/1000));
+const clock=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+let dockKey='',buildKey='',phoneKey='';
+function paint(){
+ const m=md(),b=busy(),real=!S.mode;
+ const base=m==='night'?'sleep':b?'calm':m==='music'?'happy':drowsy?'sleep':'open';
+ if(L){const pk=b+' '+(m==='night');if(pk!==phoneKey){phoneKey=pk;L.mood(b,m==='night')}}
+ F.dataset.e=react||base;
+ F.classList.toggle('away',m==='away');
+ document.body.className=m;
+ const col=m==='night'?'#8f86bd':b?'#f5b83d':m==='music'?'#c9a6ff':m==='agent'?'#cfe2ff':colours[S.c];
+ document.documentElement.style.setProperty('--b',col);
+ const showTime=b&&!msg&&(!m||(m==='away'&&real));
+ const text=msg||(m==='night'?'Goodnight':m==='away'?'Lumi is on your PC':m==='agent'?'Claude Code is waiting for you':m==='music'?(real?'♪ '+PC.st.music:'Good song'):showTime?clock(secs()):drowsy?'Zzz':hello());
+ if($('head').textContent!==text)$('head').textContent=text;
+ $('head').className=showTime?'time':'';$('head').setAttribute('role',showTime?'timer':'status');
+ const d=m==='night'?[['wake','Wake Lumi',1]]:m==='away'?[['back',real?'Call Lumi over':'Call Lumi back',1],...(real&&b?[[on()?'pause':'go',on()?'Pause':'Carry on',0]]:real?[['more','More',0]]:[])]:m&&!(m==='music'&&real)?[['clear','OK',1]]:b?[[on()?'pause':'go',on()?'Pause':'Carry on',1],['stop','Stop',0]]:[['focus','Focus',1],['more','More',0]];
+ const k=JSON.stringify(d);if(k!==dockKey){const had=$('dock').contains(document.activeElement);dockKey=k;$('dock').innerHTML=d.map(([a,t,p])=>`<button data-a="${a}"${p?' class="dark"':''}>${t}</button>`).join('');if(had)$('dock').firstChild.focus()}
+ const parts=B[S.what][1],bk=b&&(!m||(m==='away'&&real))?S.what:'';
+ if(bk!==buildKey){buildKey=bk;$('build').innerHTML=bk?parts.map(p=>`<g class="part off">${p}</g>`).join(''):''}
+ if(bk){const done=1-secs()*1000/S.len;[...$('build').children].forEach((g,i)=>g.classList.toggle('off',done<i/parts.length))}
+}
+function finish(){PC.last=S.sid;S.sid='';S.end=S.left=0;S.shelf.push(S.what);S.shelf=S.shelf.slice(-60);save(true);feel('happy',6000);say(`We did it! I made ${B[S.what][0]}.`,6000)}
+function sheet(kind){fill(kind);$('sheet').showModal();$('sheet').scrollTop=0}
+function fill(kind){PC.kind=kind;
+ $('in').innerHTML=kind==='focus'?`<h2>How long?</h2><p>Put me down and I'll build something while you work.</p><div class="g">${[15,25,45,60].map(n=>`<button data-f="${n}">${n} min</button>`).join('')}</div>${PC.on?`<p style="margin:12px 0 0">The timer runs on ${esc(PC.name)} too.</p>`:'<button data-f="0.5" style="width:100%;margin-top:8px">30 seconds, to try it</button>'}`
+ :`<h2>Colour</h2><div class="g sw" style="grid-template-columns:repeat(6,minmax(0,1fr))">${Object.entries(colours).map(([n,c])=>`<button data-c="${n}" style="--c:${c}" aria-label="${n}" aria-pressed="${n===S.c}"></button>`).join('')}</div>
+ <h2>Things Lumi built</h2>${S.shelf.length?`<div id="shelf" tabindex="0" aria-label="${S.shelf.length} finished">${[...S.shelf].reverse().map(k=>`<svg viewBox="0 0 120 130" role="img" aria-label="${k}">${B[k][1].join('')}</svg>`).join('')}</div>`:'<p>Finish a focus session and it goes here.</p>'}
+ <h2>Bedtime</h2><button data-m="night" style="width:100%">Put Lumi to bed</button>
+ ${L?`<h2>Your PC</h2>${PC.name?`<p>${PC.on?`Connected to ${esc(PC.name)}.`:`Looking for ${esc(PC.name)}. Both need to be on the same Wi-Fi, with Lumi running on the PC.`}</p><div class="g">${PC.on?`<button data-p="${S.here?'send':'come'}">${S.here?'Send Lumi back':'Call Lumi over'}</button>`:''}<button data-p="forget">Forget this PC</button></div>`:'<p>One Lumi and one focus timer, on both. In Lumi on your PC, open Phone and show the code.</p><button data-p="pair" style="width:100%">Pair with your PC</button>'}`:`<h2>PC moments</h2><p>Samples only. This isn't connected to your PC.</p><div class="g w"><button data-m="music">Music starts</button><button data-m="agent">An agent waits</button><button data-m="away" style="grid-column:1/-1">Lumi hops to the PC</button></div>`}`;
+}
+let lock=null;async function awake(){if(L)return;try{if(!lock&&document.visibilityState==='visible'){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch{lock=null}}
+const A={
+ focus:()=>sheet('focus'),more:()=>sheet('more'),
+ pause(){if(S.sid){if(PC.on)return ask({t:'focus',do:'pause'});S.todo=[S.sid,'pause']}S.left=Math.max(1000,S.end-Date.now());S.end=0;save();say("I'll wait.",1600)},
+ go(){if(S.sid){if(PC.on)return ask({t:'focus',do:'resume'});S.todo=[S.sid,'resume']}S.end=Date.now()+S.left;S.left=0;save()},
+ stop(){if(S.sid){if(PC.on)ask({t:'focus',do:'stop'});else S.todo=[S.sid,'stop'];PC.last=S.sid;S.sid=''}S.end=S.left=0;save();say("That's fine. Another time.")},
+ wake(){S.mode='';feel('wide',900);say('Oh! Hello.')},
+ back(){if(!S.mode){come();save()}S.mode='';feel('happy',1800);say("I'm back!")},
+ clear(){if(!S.mode&&PC.st)PC.seen=PC.st.agent;S.mode=''}};
+const P2={pair:()=>L.pair(),come:()=>{A.back()},send(){S.here=false;PC.wish='pc';setTimeout(()=>PC.wish='',3000);ask({t:'lumi',at:'pc'});save()},forget(){L.unpair();PC.name='';PC.on=false;PC.st=null;S.here=true;S.sid='';S.todo=null;save()}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;poke();awake();
+ if(b.id==='shut')$('sheet').close();
+ else if(b.dataset.a)A[b.dataset.a]();
+ else if(b.dataset.p){$('sheet').close();P2[b.dataset.p]()}
+ else if(b.dataset.f&&PC.on&&b.dataset.f>=1){S.mode='';$('sheet').close();ask({t:'focus',do:'start',minutes:+b.dataset.f})}
+ else if(b.dataset.f){S.sid='';S.len=b.dataset.f*6e4;S.end=Date.now()+S.len;S.left=0;S.mode='';next();save();$('sheet').close();say('Put me down. I’ve got this.',2200)}
+ else if(b.dataset.c){S.c=b.dataset.c;save();document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));feel('happy',900)}
+ else if(b.dataset.m){S.mode=b.dataset.m;msg='';react='';$('sheet').close()}
+ paint()});
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').close()});
+/* touching the face */
+const eyes=$('eyes');const look=(x,y)=>eyes.style.transform=`translate(${x}px,${y}px)`;
+const poke=()=>{seen=Date.now();if(drowsy){drowsy=false;feel('wide',700)}};
+let down=null,hold=0,dist=0,lx=0,ly=0;
+$('skin').addEventListener('pointerdown',e=>{awake();const was=drowsy;poke();if(md()==='night'||md()==='away')return;down=was?null:e.pointerId;dist=0;lx=e.clientX;ly=e.clientY;try{$('skin').setPointerCapture(e.pointerId)}catch{}
+ hold=setTimeout(()=>{if(down!==null&&dist<12){F.classList.add('squish');feel('wide',60000)}},380)});
+$('skin').addEventListener('pointermove',e=>{if(md()==='night'||md()==='away')return;seen=Date.now();look((e.clientX/innerWidth-.5)*7,(e.clientY/innerHeight-.43)*6);
+ if(e.pointerId===down){dist+=Math.hypot(e.clientX-lx,e.clientY-ly);lx=e.clientX;ly=e.clientY;if(dist>90&&!F.classList.contains('squish'))feel('happy',1400)}});
+const up=e=>{if(e.pointerId!==down)return;clearTimeout(hold);const sq=F.classList.contains('squish');F.classList.remove('squish');down=null;
+ if(sq)feel('happy',900);else if(dist<12&&e.type==='pointerup'){F.classList.add('tilt');setTimeout(()=>F.classList.remove('tilt'),320);feel('happy',900)}
+ setTimeout(()=>{if(down===null)look(0,0)},900)};
+$('skin').addEventListener('pointerup',up);$('skin').addEventListener('pointercancel',up);
+/* life of its own */
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+(function blink(){setTimeout(()=>{if(!still.matches&&!document.hidden){F.classList.add('blink');setTimeout(()=>F.classList.remove('blink'),120);if(down===null&&!md()&&!busy()&&Math.random()<.35){look((Math.random()-.5)*5,(Math.random()-.5)*2.5);setTimeout(()=>down===null&&look(0,0),1300)}}blink()},2400+Math.random()*3600)})();
+const tick=()=>{if(on()&&S.end<=Date.now())finish();if(!busy()&&!md()&&!drowsy&&Date.now()-seen>9e4)drowsy=true;paint()};
+setInterval(tick,500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){seen=Date.now();if(lock===null&&navigator.userActivation?.hasBeenActive)awake();tick()}});
+if(busy()&&!(S.len>0))S.end=S.left=0;
+if(L&&S.end>Date.now())L.focus(S.end,B[S.what][0]);
+window.lumiBack=()=>$('sheet').open?($('sheet').close(),true):false;
+tick();
+}
+</script>
+</body>
+</html>

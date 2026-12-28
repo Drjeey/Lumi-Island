@@ -1,0 +1,11 @@
+Effects from the samples shipped with Effekseer 1.80.8 (https://effekseer.github.io).
+Licence of the sample effects: CC0.
+sun/sun.efk: "FireBall" by Pierre (01_Pierre02).
+burst/burst.efk: "fire" by AndrewFM (01_AndrewFM01).
+flame/flame.efk: "MagicFire1" by NextSoft (01_NextSoft01), without its sound.
+hit/hit.efkefc: "ToonHit" by Tktk (02_Tktk03).
+water/water.efk, snow/snow.efk: "MagicWater" and "MagicCold" by NextSoft (01_NextSoft01), without their sounds.
+splash/splash.efkefc: "ToonWater" by Tktk (02_Tktk03).
+thunder/thunder.efk: "MagicThunder" by NextSoft (01_NextSoft01), without its sound.
+nova/nova.efk: "SonicBoom" by Pierre (01_Pierre01), without its sound.
+grove/grove.efk: "MagicHeal2" by NextSoft (01_NextSoft01), tinted green in the game, without its sound.

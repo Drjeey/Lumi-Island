@@ -11,7 +11,7 @@ OUT = ROOT / 'design' / 'netlify-battle'
 
 def game_files():
     files = [UI / 'room' / 'js' / 'vendor' / 'three.min.js']
-    files += [p for p in sorted((UI / 'battle').rglob('*')) if p.is_file() and (p.suffix in ('.html', '.js', '.css') and p.name != 'package.json' or p.name.startswith('LICENSE'))]
+    files += [p for p in sorted((UI / 'battle').rglob('*')) if p.is_file() and (p.suffix in ('.html', '.js', '.css', '.wasm', '.efk', '.efkefc', '.efkmat', '.efkmodel', '.png', '.txt') and p.name != 'package.json' or p.name.startswith('LICENSE'))]
     return files
 
 

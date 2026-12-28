@@ -1,6 +1,9 @@
 """What the one Lumi window (ui/app.html) can call: the tools and the settings together."""
+import base64
 import json
 import os
+from datetime import datetime
+from pathlib import Path
 
 from .api import SettingsAPI
 from .config import DATA_DIR
@@ -9,6 +12,10 @@ from .practical_api import PracticalAPI
 
 ROOM_PATH = DATA_DIR / 'room.json'
 BATTLE_PATH = DATA_DIR / 'battle.json'
+AQUA_PATH = DATA_DIR / 'aqua.json'
+DRAGONS_PATH = DATA_DIR / 'dragons.json'
+WINTER_PATH = DATA_DIR / 'winter.json'
+PICTURES = Path.home() / 'Pictures'
 
 
 def _load(path):
@@ -57,6 +64,63 @@ class AppAPI(PracticalAPI, SettingsAPI):
 
     def battle_save(self, text):
         return _save(BATTLE_PATH, text)
+
+    # --- Aqua Adventures settings, and the shells Lumi has found ---
+    def aqua_load(self):
+        return _load(AQUA_PATH)
+
+    def aqua_save(self, text):
+        return _save(AQUA_PATH, text)
+
+    # --- Dragon Realms settings, and how far Kindle trusts Lumi ---
+    def dragons_load(self):
+        return _load(DRAGONS_PATH)
+
+    def dragons_save(self, text):
+        return _save(DRAGONS_PATH, text)
+
+    # --- Winterlight Realms settings, the tree Lumi has decorated, and how far the story is ---
+    def winter_load(self):
+        return _load(WINTER_PATH)
+
+    def winter_save(self, text):
+        return _save(WINTER_PATH, text)
+
+    def winter_photo(self, data):
+        """Keeps a postcard made in Winterlight in the Pictures folder. Returns where it went, or ''."""
+        kind = {'data:image/jpeg;base64': 'jpg', 'data:image/png;base64': 'png'}
+        head, _, body = data.partition(',') if isinstance(data, str) else ('', '', '')
+        if head not in kind or not body or len(body) > 12_000_000:
+            return ''
+        try:
+            picture = base64.b64decode(body, validate=True)
+            folder = PICTURES if PICTURES.is_dir() else DATA_DIR
+            path = folder / f'Winterlight {datetime.now():%Y-%m-%d %H%M%S %f}.{kind[head]}'
+            with open(path, 'xb') as file:
+                file.write(picture)
+        except (ValueError, OSError):
+            return ''
+        return str(path)
+
+    # --- Lumi on your phone (phone_link.py) ---
+    def phone_state(self):
+        return self._ctrl.phone.state()
+
+    def phone_pair(self):
+        found = self._ctrl.phone.begin_pairing()
+        if found.get('error'):
+            return {'error': found['error']}
+        try:
+            import segno
+        except ImportError:
+            self._ctrl.phone.cancel_pairing()
+            return {'error': 'The QR code package is missing. Run: pip install -r requirements.txt'}
+        code = segno.make(found['url'], error='l', micro=False)
+        return {'qr': code.svg_data_uri(scale=6, border=4, dark='#1C1C1E', light='#FFFFFF'), 'seconds': found['seconds']}
+
+    def phone_cancel(self): self._ctrl.phone.cancel_pairing()
+    def phone_hop(self, to): return self._ctrl.phone.hop(to)
+    def phone_forget(self): self._ctrl.phone.forget()
 
     # --- Play on phone: a QR code for the Battle Realm's web copy ---
     def battle_phone(self):

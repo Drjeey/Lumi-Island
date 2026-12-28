@@ -7,7 +7,7 @@ const nhAdd=(p,geo,m,x,y,z,sx=1,sy=sx,sz=sx)=>{const o=nkM(geo,m,x,y,z,sx,sy,sz,
 const nhShade=(x,z,w)=>{const d=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:T_('shadow'),transparent:true,depthWrite:false}));d.rotation.x=-PI/2;d.position.set(x,.032,z);d.scale.set(w,w*.75,1);NH.g.add(d)};
 
 /* floor lamp */
-const NH_LAMP=new THREE.Group();NH_LAMP.position.set(-2.7,0,4.4);NH.g.add(NH_LAMP);
+const NH_LAMP=new THREE.Group();NH_LAMP.position.set(-2.2,0,4.75);NH.g.add(NH_LAMP);
 const nhShadeM=nhM(0xFFE3B8,.9,{emissive:0xFFB45E,emissiveIntensity:0,side:THREE.DoubleSide});
 nhAdd(NH_LAMP,nkCyl,nhM(0xC9A06A,.3,{metalness:.55}),0,.06,0,.42,.1,.42);
 nhAdd(NH_LAMP,nkCyl,nhM(0xC9A06A,.3,{metalness:.55}),0,1.15,0,.045,2.2,.045);
@@ -15,7 +15,7 @@ nhAdd(NH_LAMP,new THREE.CylinderGeometry(.34,.56,.6,24,1,true),nhShadeM,0,2.4,0)
 const nhGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:T_('glow'),color:0xFFC98A,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));nhGlow.position.set(0,2.3,0);nhGlow.scale.set(3.2,3.2,1);NH_LAMP.add(nhGlow);
 const nhLight=new THREE.PointLight(0xFFBE7D,0,9,2);nhLight.position.set(0,2.2,0);NH_LAMP.add(nhLight);
 const nhPool=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:T_('glow'),color:0xFFB866,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));nhPool.rotation.x=-PI/2;nhPool.position.set(0,.04,0);nhPool.scale.set(4,4,1);NH_LAMP.add(nhPool);
-nhShade(-2.7,4.4,1.6);
+nhShade(-2.2,4.75,1.6);
 
 /* habit plant: a new leaf or two every other focus round, a flower when fully grown */
 const NH_PLANT=new THREE.Group();NH_PLANT.position.set(-4.1,0,3.0);NH.g.add(NH_PLANT);
@@ -46,12 +46,12 @@ function nhGrow(){const n=Math.max(0,Math.floor(Number(RAW_SAVE.appPaid)||0));if
  const leaves=Math.min(14,4+Math.floor(n/2));nhLeaves.forEach((l,i)=>l.visible=i<leaves);const top=.1+leaves*.085;nhStalk.scale.y=top;nhStalk.position.y=top/2;nhBloom.position.y=top+.08;nhBloom.visible=leaves>=14;
  nhBooks.forEach((b,i)=>b.visible=i<Math.min(14,n))}
 
-for(const [x,z] of [[-2.7,4.4],[-4.1,3.0]])obst.push({x:NKX+x,z,r:.6,h:2,loc:'nook'});
+for(const [x,z] of [[-2.2,4.75],[-4.1,3.0]])obst.push({x:NKX+x,z,r:.6,h:2,loc:'nook'});
 
 /* --- things you can tap --- */
 const nhRounds=()=>NH.shown===1?'1 focus round':NH.shown+' focus rounds';
 const NH_HOT=[
- {n:()=>NL.lamp?'Turn the lamp off':'Turn the lamp on',at:[-2.7,2.3,4.4],r:48,fn(){NL.lamp=NL.lamp?0:1;nlSave();if(sfx.pop)sfx.pop();tag(NL.lamp?(NL_P[nlName()].lamp?'Lamp on':'Lamp on. It shows as the day gets darker.'):'Lamp off')}},
+ {n:()=>NL.lamp?'Turn the lamp off':'Turn the lamp on',at:[-2.2,2.3,4.75],r:48,fn(){NL.lamp=NL.lamp?0:1;nlSave();if(sfx.pop)sfx.pop();tag(NL.lamp?(NL_P[nlName()].lamp?'Lamp on':'Lamp on. It shows as the day gets darker.'):'Lamp off')}},
  {n:()=>'Change the weather',at:[0,2.8,-NKR+.1],r:52,fn(){const k=Object.keys(NL_P);nlSet(k[(k.indexOf(nlName())+1)%k.length]);flash('curious',1.6)}},
  {n:()=>'Your plant',at:[-4.1,1.3,3.0],r:46,fn(){NH.rustle=T+1.4;flash('happy',1.4);nkSay(NH.shown?'It grew with your '+nhRounds()+'!':'Finish a focus round and it will grow.')}},
  {n:()=>'Your bookshelf',at:[-3.55,2.2,-6.2],r:48,fn(){flash('curious',1.4);nkSay(NH.shown?'A book for every round: '+nhRounds()+'.':'Each focus round puts a book here.')}}];

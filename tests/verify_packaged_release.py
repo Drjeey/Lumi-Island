@@ -20,7 +20,8 @@ folder = ROOT / 'dist' / f'release-{VERSION}' / 'LumiIsland'
 exe = folder / 'LumiIsland.exe'
 archive = CArchiveReader(str(exe)).open_embedded_archive('PYZ.pyz')
 required = ['lumi.config', 'lumi.window', 'lumi.practical', 'lumi.practical_api',
-            'lumi.desktop_tools', 'lumi.permissions', 'lumi.usage', 'pypdf', 'tzdata']
+            'lumi.desktop_tools', 'lumi.permissions', 'lumi.usage', 'pypdf', 'tzdata',
+            'lumi.phone_link', 'segno', 'cryptography.x509']
 for module in required:
     assert module in archive.toc, f'Missing bundled module: {module}'
 assert VERSION in archive.extract('lumi.config').co_consts

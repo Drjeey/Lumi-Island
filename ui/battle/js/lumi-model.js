@@ -22,7 +22,7 @@ function accessory(kind, color) {
 }
 
 // How each fighter carries itself when doing nothing: [breaths a second, depth, sway, hover]
-const STANCE = { fire: [3.4, 0.035, 0.02, 0], ice: [1.6, 0.018, 0.07, 0], volt: [9, 0.014, 0.012, 0], cosmic: [1.3, 0.02, 0.03, 0.16], nature: [1.8, 0.045, 0.025, 0], void: [2.1, 0.02, 0.11, 0.05] };
+const STANCE = { fire: [3.4, 0.035, 0.02, 0], ice: [1.6, 0.018, 0.07, 0], volt: [9, 0.014, 0.012, 0], cosmic: [1.3, 0.02, 0.03, 0.16], nature: [1.8, 0.045, 0.025, 0], void: [2.1, 0.02, 0.11, 0.05], light: [2.4, 0.03, 0.02, 0.07] };
 
 // look: a skin or your own Lumi (skins.js), or null for the fighter's own
 export function buildLumi(def, look) {
@@ -78,9 +78,13 @@ export function buildLumi(def, look) {
     // The fighter's own feature, unless this is your own Lumi with its own accessory
     const glow = mat(def.accent, 0.4, { emissive: def.accent, emissiveIntensity: 0.55 });
     const feature = new THREE.Group();
-    if (look) {
+    // A battle skin brings its own outline; some keep the fighter's own feature too
+    const worn = look && look.battle ? look.battle() : null;
+    if (worn) tilt.add(...worn.parts);
+    if (look && !look.battle) {
         if (look.accessory) tilt.add(accessory(look.accessory, color));
         look.extra().forEach(o => tilt.add(o));
+    } else if (look && !look.keep) {
     } else if (def.element === 'fire') {
         [[0, 1.2, 0.2, 0.62, 0], [-0.24, 1.08, 0.13, 0.38, 0.5], [0.25, 1.06, 0.13, 0.4, -0.5]].forEach(([x, y, r, h, z]) => { const c = mesh(new THREE.ConeGeometry(r, h, 10), glow, x, y, 0); c.rotation.z = z; feature.add(c); });
         feature.add(mesh(new THREE.ConeGeometry(0.09, 0.3, 8), mat(0xFFE27A, 0.4, { emissive: 0xFFC14D, emissiveIntensity: 1 }), 0, 1.13, 0.12));
@@ -94,6 +98,15 @@ export function buildLumi(def, look) {
         [-1, 1].forEach(s => { const l = ball(1, glow, s * 0.24, 1.36, 0); l.scale.set(0.3, 0.09, 0.19); l.rotation.z = s * 0.45; feature.add(l); });
         for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; feature.add(ball(0.09, mat(0xFFD0E4), -0.58 + Math.cos(a) * 0.13, 0.86 + Math.sin(a) * 0.13, 0.3)); }
         feature.add(ball(0.08, mat(0xFFD84A), -0.58, 0.86, 0.37));
+    } else if (def.element === 'light') {
+        const halo = mesh(new THREE.TorusGeometry(0.52, 0.045, 8, 36), glow, 0, 1.45, 0); halo.rotation.x = PI / 2 - 0.25; feature.add(halo);
+        // Five small swords standing in a ring behind
+        for (let i = -2; i <= 2; i++) {
+            const a = i * 0.52, s = new THREE.Group(), blade = mesh(new THREE.OctahedronGeometry(1), glow, 0, 0.16, 0);
+            blade.scale.set(0.07, 0.3, 0.03);
+            s.add(blade, mesh(new THREE.BoxGeometry(0.2, 0.045, 0.06), glow, 0, -0.13, 0), mesh(new THREE.BoxGeometry(0.045, 0.13, 0.045), glow, 0, -0.21, 0));
+            s.position.set(Math.sin(a) * 1.75, 0.3 + Math.cos(a) * 1.25, -0.7); s.rotation.z = -a; s.scale.setScalar(1.5); feature.add(s);
+        }
     } else if (def.element === 'void') {
         [-1, 1].forEach(s => { const h = mesh(new THREE.ConeGeometry(0.2, 0.62, 8), glow, s * 0.62, 0.98, 0); h.rotation.z = -s * 0.6; feature.add(h); });
         feature.add(mesh(new THREE.OctahedronGeometry(0.14), glow, 0, 1.3, 0));
@@ -101,10 +114,17 @@ export function buildLumi(def, look) {
         [[0, 1.18, 0.6, 0], [-0.3, 1.04, 0.42, 0.5], [0.3, 1.04, 0.42, -0.5]].forEach(([x, y, h, z]) => { const c = mesh(new THREE.OctahedronGeometry(1), glow, x, y, 0); c.scale.set(0.11, h / 2, 0.11); c.rotation.z = z; feature.add(c); });
     }
     tilt.add(feature);
+    // Lumen's sword is in the hand whatever it wears
+    if (def.element === 'light') {
+        const sword = new THREE.Group(), steel = mat(0xFFF6D0, 0.25, { emissive: 0xFFC940, emissiveIntensity: 0.7 }), gold = mat(def.accent, 0.35, { emissive: def.accent, emissiveIntensity: 0.35 });
+        const blade = mesh(new THREE.OctahedronGeometry(1), steel, 0, 0.78, 0); blade.scale.set(0.13, 0.66, 0.05);
+        sword.add(blade, mesh(new THREE.BoxGeometry(0.42, 0.08, 0.1), gold, 0, 0.14, 0), mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8), gold, 0, 0, 0));
+        sword.rotation.set(0.5, 0, -0.35); sword.position.set(0.08, 0.02, 0.16); sword.scale.setScalar(1.35); hands[1].g.add(sword);
+    }
     // A band in the fighter's colour keeps the two apart even when both wear your colour
     const band = mesh(new THREE.TorusGeometry(1.02, 0.075, 8, 36), mat(def.accent, 0.6));
     band.rotation.x = PI / 2; band.position.y = -0.5; band.scale.set(1.05, 0.8, 1); tilt.add(band);
-    band.visible = !look;
+    band.visible = !look || !!look.battle;
 
     const shield = new THREE.Mesh(new THREE.SphereGeometry(1.55, 24, 18), new THREE.MeshBasicMaterial({ color: def.glow, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
     shield.position.y = 0.95; turn.add(shield);
@@ -115,7 +135,7 @@ export function buildLumi(def, look) {
     const vines = new THREE.Group();
     [[-0.35, 0.45], [0.05, -0.3], [0.4, 0.2]].forEach(([y, tip]) => { const v = mesh(new THREE.TorusGeometry(1.2, 0.07, 8, 40), mat(0x3E8E45), 0, 0.95 + y, 0); v.rotation.set(PI / 2 + tip * 0.6, tip * 0.4, 0); vines.add(v); });
     turn.add(vines);
-    const bubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color: 0xB8FF9A, wireframe: true, transparent: true, opacity: 0.5, depthWrite: false }));
+    const bubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color: def.element === 'light' ? 0xFFC940 : 0xB8FF9A, wireframe: true, transparent: true, opacity: 0.5, depthWrite: false }));
     bubble.position.y = 0.95; turn.add(bubble);
     const motes = new THREE.Group();
     for (let i = 0; i < 6; i++) motes.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshBasicMaterial({ color: def.glow })));
@@ -128,6 +148,7 @@ export function buildLumi(def, look) {
 
     // view: { state, t, move, moveKey, chain, charged, face, vel, grounded, hurtFlash, won }
     function animate(view, dt, time) {
+        if (worn) worn.update(time);
         const k = 1 - Math.pow(0.0001, dt), fast = 1 - Math.pow(1e-9, dt);
         const speed = Math.hypot(view.vel.x, view.vel.z), grounded = view.grounded, move = view.move;
         yaw += Math.atan2(Math.sin(view.face - yaw), Math.cos(view.face - yaw)) * fast;
@@ -165,7 +186,8 @@ export function buildLumi(def, look) {
             } else if (move.kind === 'dash') { set(left, -1.25, 0, -0.7); set(right, 1.25, 0, -0.7); lean = winding ? -0.25 : 0.65; sy = winding ? 0.85 : 0.92; sx = winding ? 1.1 : 1.05; eyes_ = 'open'; }
             else if (move.kind === 'spin') { set(left, -1.75, 0.1, 0); set(right, 1.75, 0.1, 0); spin = swing ? (t - move.windup) * 0.55 : 0; }
             else {  // ultimate: gather, then throw both mittens to the sky
-                if (winding) { set(left, -0.3, -0.35, 1.25); set(right, 0.3, -0.35, 1.25); sy = 1 - 0.18 * u; sx = 1 + 0.12 * u; brow = 0.5; open = 0.03; }
+                if (winding && def.element === 'fire') { set(left, -0.62, 1.36, 0.35); set(right, 0.62, 1.36, 0.35); sy = 1.05; sx = 0.97; lean = -0.14; brow = 0.34; open = 0.1; }  // Ember holds up a sun
+                else if (winding) { set(left, -0.3, -0.35, 1.25); set(right, 0.3, -0.35, 1.25); sy = 1 - 0.18 * u; sx = 1 + 0.12 * u; brow = 0.5; open = 0.03; }
                 else { set(left, -1.25, 1.35, 0.3); set(right, 1.25, 1.35, 0.3); sy = 1.18; sx = 0.92; lift = 0.55; open = 0.2; }
             }
         }
@@ -179,7 +201,24 @@ export function buildLumi(def, look) {
             if (view.react.kind === 'spark') { slide = t < 0.3 ? 0 : t < 0.5 ? (t - 0.3) * 13 : t < 0.7 ? 2.6 : Math.max(0, 2.6 - (t - 0.7) * 13); if (t < 0.3) { slide = Math.sin(t * 260) * 0.07; brow = 0.4; open = 0.1; } else eyes_ = 'happy'; lean = t > 0.3 && t < 0.5 ? 0.5 : lean; }
             if (view.react.kind === 'float') { lift = in_ * 1.1; eyes_ = 'shut'; set(left, -1.45, 0.1, 0.4); set(right, 1.45, 0.1, 0.4); }
             if (view.react.kind === 'bloom') { if (t < 0.5) { const tap = Math.abs(Math.sin(t * 30)); set(right, 0.5, 0, 1.35 + tap * 0.35); eyes_ = 'happy'; } else { set(left, -1, 0.9, 0.6); set(right, 1, 0.9, 0.6); eyes_ = 'happy'; open = 0.13; } }
+            if (view.react.kind === 'shine') { if (t < 0.35) { set(right, 0.9, 0.2, 1.1); brow = 0.3; } else { set(right, 0.75, 1.45, 0.5); set(left, -0.9, -0.1, 0.8); eyes_ = 'happy'; open = 0.11; lift = Math.sin(Math.min(1, (t - 0.35) / 0.65) * PI) * 0.45; } }
             if (view.react.kind === 'shadow') { sy = t < 0.35 ? 1 - t * 2.4 : t < 0.55 ? 0.16 : Math.min(1.12, 0.16 + (t - 0.55) * 7); sx = 1 + (1 - Math.min(1, sy)) * 0.5; if (t > 0.65) { set(right, 1.35, 0.3 + Math.sin(t * 50) * 0.2, 0.8); eyes_ = 'happy'; } }
+        }
+        // Signature performance: the surge of power, then the final pose
+        if (view.surge !== undefined) {
+            const u = view.surge;
+            if (u < 0.45) { const d = u / 0.45; set(left, -0.5, -0.45, 1.1); set(right, 0.5, -0.45, 1.1); sy = 1 - 0.24 * d; sx = 1 + 0.16 * d; brow = 0.5; open = 0.03; }
+            else { const j = Math.sin((u - 0.45) / 0.55 * PI); set(left, -1.45, 1.2, 0.4); set(right, 1.45, 1.2, 0.4); lift = j * 1.05; sy = 1.14; sx = 0.93; open = 0.22; brow = 0.36; }
+        }
+        if (view.pose) {
+            const e = def.element, breathe = Math.sin(time * 2.2) * 0.03;
+            if (e === 'fire') { set(right, 0.85, 0.85, 1.15); set(left, -1.3, -0.3, 0.25); lean = 0.14; brow = 0.44; open = 0.14; }
+            else if (e === 'ice') { set(left, 0.3, -0.3, 1.25); set(right, -0.3, -0.45, 1.3); side = -0.12; eyes_ = 'happy'; open = 0.04; }
+            else if (e === 'volt') { set(right, 1.7, 0.95, 0.4); set(left, -1.0, -0.45, 0.8); side = 0.16; spin = -0.3; brow = 0.34; open = 0.12; }
+            else if (e === 'cosmic') { set(left, -1.55, -0.1, 0.7); set(right, 1.55, -0.1, 0.7); lift = 0.6 + Math.sin(time * 1.6) * 0.1; eyes_ = 'shut'; }
+            else if (e === 'nature') { set(left, -0.3, -0.2, 1.4); set(right, 0.3, -0.2, 1.4); side = 0.13; eyes_ = 'happy'; open = 0.1; }
+            else if (e === 'light') { set(right, 1.15, 1.35, 0.35); set(left, -0.4, -0.25, 1.2); lift = 0.18 + breathe; lean = -0.08; brow = 0.34; }
+            else { set(right, 0.2, -0.3, 1.45); set(left, -1.5, 0.35, -0.3); spin = 0.55; lean = 0.06; brow = 0.5; open = 0.03; }
         }
         if (view.state === 'block') { set(left, -0.38, 0.05, 1.3); set(right, 0.38, 0.05, 1.3); sy = 0.9; sx = 1.08; brow = 0.3; }
         if (view.state === 'dodge') { roll += dt * 17; lift = 0.15; sy = 0.82; sx = 1.1; eyes_ = 'shut'; } else roll = 0;
@@ -194,6 +233,7 @@ export function buildLumi(def, look) {
             else if (e === 'ice') { cheer = time * 5; lift = 0.05; set(left, -1.6, 0.3, 0); set(right, 1.6, 0.3, 0); }
             else if (e === 'volt') { slide = Math.sin(time * 9) * 0.5; lift = Math.abs(Math.sin(time * 12)) * 0.25; }
             else if (e === 'cosmic') { lift = 0.8 + Math.sin(time * 2) * 0.2; side = Math.sin(time) * 0.25; }
+            else if (e === 'light') { lift = 0.45 + Math.sin(time * 2.4) * 0.15; set(right, 0.7, 1.5, 0.5); set(left, -1.2, 0.2, 0.6); }
             else if (e === 'nature') { side = Math.sin(time * 3) * 0.22; set(left, -1.3, 0.5, 0.6); set(right, 1.3, 0.5, 0.6); }
             else { lift = Math.abs(Math.sin(time * 3)) * 0.3; set(left, -0.3, -0.35, 1.3); set(right, 1.3, 1.1, 0.5); eyes_ = 'shut'; }
         }
@@ -240,5 +280,6 @@ export function buildLumi(def, look) {
         body.emissiveIntensity = flash || charge * 0.45 + (view.state === 'attack' && move && move.armour ? 0.35 : 0);
     }
 
-    return { root, animate, snap(face) { yaw = face; } };
+    // parts: for worlds that pose Lumi themselves (Aqua Adventures' swimming)
+    return { root, animate, snap(face) { yaw = face; }, tuck() { if (worn) worn.tuck(0.62); }, parts: { turn, squash, tilt, hands, feet, toes, eyes, mouth } };
 }

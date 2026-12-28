@@ -15,7 +15,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Lumi Island:** a Windows "Dynamic Island" overlay with Lumi, a small AI pet. Python + pywebview, UI in HTML/CSS/JS. Repo: `Drjeey/Lumi-Island`.
 - **Run:** `pip install -r requirements.txt`, then `python island7.py`. An installed copy of Lumi may already be running on this PC.
 - **Code map:** see "Code layout" in `README.md`. Agent following is in `lumi/agents.py`.
-- **Version:** 1.3.2 is released as `v1.3.2` (12 Dec 2026); 1.3.1 on 11 Dec; 1.3.0 was released on GitHub as `v1.3.0` on 11 Dec 2026 (1.2.0 was released 10 Dec 2026) at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
+- **Version:** 1.4.0 is released as `v1.4.0` (28 Dec 2026, with the Android app 0.2.0; confirm with `gh release view v1.4.0`). 1.3.2 is released as `v1.3.2` (12 Dec 2026); 1.3.1 on 11 Dec; 1.3.0 was released on GitHub as `v1.3.0` on 11 Dec 2026 (1.2.0 was released 10 Dec 2026) at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
 - **Web prototype (the island world):** `design/prototype/`, served with `python -m http.server 8765 --directory design/prototype`. It is meant as a tour of Lumi's features, with a soft, never-fail tone. Public deployment is postponed until the user says so.
 - **Licence:** code is MIT (© Jeremy Kasule). The Lumi name, character and artwork are not.
 
@@ -26,6 +26,75 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Branch:** `release-1.1.1` holds 1.2.0 and is merged into `main`.
 - **Uncommitted, not in 1.2.0:** fewer first-run pop-ups, deadline countdown, quiz me, recall cards, the single Lumi window that replaces the Tools and Settings windows, snacks plus a daily check-in, and an island redesign with focus pause (11 Dec, see PHASES.md). The window's home is now Lumi's room, offline (`ui/room/`, built by `design/make_room.py`).
 - **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
+
+## Release 1.4.0 (28 Dec 2026, Claude Code)
+
+- Everything since 1.3.2, plus the Android app 0.2.0 on the same release page (user's choice). Installer `installer/Output/LumiIsland-Setup-1.4.0-Windows.exe`, notes `installer/Output/RELEASE-NOTES-v1.4.0.md`. SHA-256 values are in the notes.
+- The Phone page sends people to the releases page for the newest `.apk`, so keep an APK easy to find there.
+- `.runtime` had no `segno`: the packaged app could not have shown QR codes. Added, and `tests/verify_packaged_release.py` now checks for it. When `requirements.txt` changes, update `.runtime` too (Python 3.13).
+- `lumi/phone_link.py`: reading and writing the encrypted socket at once dropped the phone now and then. `_Phone` now makes them take turns.
+- `gh` can look signed out from the Claude app's own shell (it sees a private copy of AppData). Run it in the Terminal panel.
+- Details and what's untested: end of `PHASES.md`.
+
+## Lumi in the pill (28 Dec 2026, Claude Code, in 1.4.0)
+
+- New layout choice in Settings, "Where Lumi sits" (`lumi_layout`: `under` is the default, or `pill`). Code: `ui/island-pill.js`, `ui/island-pill.css`; `inPill()` in `ui/island.js`. Tests: `tests/island-pill.test.mjs`, `tests/test_layout.py`.
+- The command bar has a mic too (Stop while Lumi is busy).
+- The dashboard's day bar was replaced by a clock and what's next (`comingUp()`).
+- Dark blocks during transitions fixed: anything that shrinks must wait for its click area (`holdShrink()`). See PHASES.md for one rare flash still open.
+- Overlaps fixed and checked against Dynamic Island principles (`design/island-live-views.md`). Open question to the user: should the quiet pill tuck away at the screen edge?
+- Next, if the user wants: creating pictures. Details and what's untested: end of `PHASES.md`.
+
+## Lumi on mobile, connected to the PC (28 Dec 2026, Claude Code, in 1.4.0)
+
+- Brainstorm page with a clickable mock-up and four AI-made pictures: `design/mobile/index.html`.
+- Proposal: one Lumi that hops between PC and phone; pairing by QR; a relay that carries end-to-end encrypted messages; web page first, then agent approvals, Android, iPhone.
+- Second round: `design/mobile/concepts.html` (three visual directions, seven ideas, research with sources). Suggested first version: a paired web page with **Lumi's window** (phone on a stand shows Lumi's room beside the PC) and **Quiet builder** (Lumi builds something during focus; nothing breaks if you stop). Claude and Codex phone apps already answer agents, so Lumi should only alert and link to them.
+- **Look chosen (28 Dec 2026): All Lumi**, the whole screen is Lumi's face. Working prototype: `design/mobile/all-lumi.html` (touch, focus with Quiet builder, shelf, colours, bedtime, sample PC moments, upright and on its side). It is not connected to the PC yet. Next: the user tries it on a real phone, then pairing.
+- **Android app 0.1.0 (28 Dec 2026):** the user has an Android phone. `mobile/android/` wraps the All Lumi page; build steps, tools and the signing key are in its README. File: `dist/Lumi-Android-0.1.0.apk`. The user installed it on their phone and says it works. Not on GitHub Releases or any store.
+- **Connected (28 Dec 2026), Android 0.2.0:** one Lumi that hops, one focus timer, real music and agent moments. PC side: `lumi/phone_link.py`, the Phone page (`ui/app-phone.js`), `hop` in `ui/island.js`. Phone side: `Link.java`, `Scan.java`, `follow()` in `all-lumi.html`. File: `dist/Lumi-Android-0.2.0.apk`. Needs the desktop source from this tree; the released 1.3.2 has no link. Home network only; no relay (user's choice).
+- The PC owns the timer while connected. The phone only sees that an agent waits, never what it asks, and can't answer it.
+- **Real phone:** the user paired theirs with the PC over their own network (28 Dec 2026). Next: decide on releasing the desktop side (new installer, `cryptography` added to requirements).
+
+## Island live views (26 Dec 2026, Claude Code, committed, not released)
+
+- New compact and expanded island views: `ui/island-live.js`, plus edits in `ui/island.html/.css/.js`, `ui/island-tools.js`, `lumi/media.py`, `focus.py`, `reminders.py`, `system.py`, `window.py`, `api.py`. Tests: `tests/test_live_views.py`, `tests/island-live.test.mjs`.
+- Follow `design/island-live-views.md` when adding a view: one accent, real data only, once-a-second steps. `#island-mini` must stay after `#island` in the HTML, and compact widths live in `COMPACT_WIDTH`, not the CSS.
+- Details and what's untested: end of `PHASES.md`.
+
+## Core app overhaul (25 Dec 2026, Claude Code, committed in 7a701de)
+- **Done:** toolbox, controls, recent copies, reminders, stopwatch, notification history and previews, tray icon, talk shortcut, microphone choice, live mute, idle CPU savings. Details, figures and limits are in PHASES.md. Worlds untouched.
+- New files: `lumi/{notifications,clipboard,microphone,tray}.py`, `ui/island-tools.js`, `tests/test_core_tools.py`.
+- `gaze` pushes are now an eye offset in CSS px (worked out in `_watch_gaze`), not a cursor position; the page asks for them with `watch_gaze`.
+- **Never `ctypes.cast` a COM pointer** (use QueryInterface): it crashed the whole app until fixed. A test guards it.
+- A panel's name must not equal a push name (`clips` did; the push is now `clips_changed`).
+- **Not tested:** a real spoken conversation, the talk shortcut by hand, a second monitor, sleep and wake, the installer build.
+- **Already failing before this work:** `test_battle_app...test_realm_cannot_go_online_and_is_offered_on_home`.
+
+## Battle Realm VFX stage 1 (24 Dec 2026, Claude Code, committed 25 Dec, not released)
+- **Changed later that day:** impact frames were removed at the user's request (`impact.js`, `impact-rules.js`, setting, sound and two tests are gone; 13 battle tests pass). Effekseer 1.80.8 is now in (`vendor/effekseer.*`, `effects/`, `js/efx.js`; CSP `connect-src 'self'`). All Ember moves use it now (the user approved the Solar Burst trial); `paint.js` is deleted. Other fighters are unchanged. Waiting on the user to play it. Phone site not rebuilt. Effekseer effects that are not set to follow their parent keep the place and size they had when spawned. Stills: `design/effekseer/`. Notes below about impact frames are out of date.
+- **Frost done too (24 Dec):** `js/frost.js` (3D crystals and shards) plus `effects/{water,splash,snow}`; all Ember and Frost moves are now out of the glow-dot system. Speed about level with the last commit but noisy, and one run had 133 ms frames in Frozen Horizon. Low, phone and hand play not checked. Stills: `design/effekseer/frost-*.jpg`.
+- **Volt done too (24 Dec):** `js/volt.js` (angular 3D forks, after-images) plus `effects/thunder`. Speed level with the last commit. Low, phone and hand play not checked. Stills: `design/effekseer/volt-*.jpg`.
+- **Nova done too (24 Dec):** `js/nova.js` (3D stars, rings, rocks) plus `effects/nova`. Supernova runs about 1.5 fps under the last commit on average. Low, phone and hand play not checked. Stills: `design/effekseer/nova-*.jpg`.
+- **Verdant done too (24 Dec):** `js/verdant.js` (ribbons, leaves, lotus, trees) plus `effects/grove`. Speed level with the last commit. Low, phone and hand play not checked. Stills: `design/effekseer/verdant-*.jpg`.
+- **Shadow done too (24 Dec):** `js/shadow.js` (ink strokes, tears, dark arena and black sun). Also fixed Eclipse leaving the arena iced for the rest of the match (`sim.js`, new test). All six fighters now have their own effects. Low, phone and hand play not checked. Stills: `design/effekseer/shadow-*.jpg`.
+- **Lumen Lumi added (24 Dec):** seventh fighter (`light`), `js/lumen.js`, power 1.1. Stage 2 is complete. Sounds not heard by ear; Low, phone and hand play not checked. Next in the brief: stage 3 (power combos). Stills: `design/effekseer/lumen-*.jpg`.
+- **Stage 3, power combos (24 Dec):** done, see PHASES.md. Routes are `ROUTES` in `js/data.js`; `routePress` in `js/ai.js` plays them (rival and tests). Watch for a black screen (seen once in a capture run, not reproduced). Timing by hand, sounds, Low and a real phone not checked. 
+- **Stage 4, selection, skins, performances, versus screen (25 Dec):** done, see PHASES.md. Skins in `js/battle-skins.js`, floor circle, poses timing and portraits in `js/stage.js`. Stills `design/effekseer/stage4-*.jpg`. Next: stage 5 (three creatures; body size moves into fighter data). The phone site has not been rebuilt since stage 1.
+
+- **Stage 5, creatures (25 Dec, uncommitted):** Gargoyle, Dragon and Abyss Beast are in, see PHASES.md. `js/dragon/` is generated: edit `ui/dragons/js/` and run `design/make_battle_dragon.py`. Next: stage 6 (one giant boss), which needs a short plan approved by the user first. Uncommitted changes under `ui/winter/` are another session's work: leave them out of a Battle commit. The phone site has not been rebuilt since stage 1.
+- **Creature redesign and arenas (25 Dec, uncommitted):** new Gargoyle and Abyss Beast, richer Dragon, four arenas (`js/arena.js`, `js/arena-themes.js`, `js/textures.js`), see PHASES.md. Open: under the 60 fps target (two creatures about 47 on Auto, 25 to 34 fixed at Medium), and a 1 to 2 s pause on the first visit to an arena. When adding a still mesh that must move later, list it in the `weld(...)` keep set or it freezes (this once removed the Abyss Beast's tentacles).
+- **Next evolution (26 Dec):** plan `design/lumi-next-evolution-plan.md`. Stages 0-8 built; 0-7 are in commit 2462dc1, stage 8 in the commit after it (see PHASES.md): flight, Sky (Frostpeak), flooded Ruins, falling floor (Colosseum), open air (Sanctum), three bosses. Stage 5 is the Gate Warden boss (`js/boss.js`, `js/boss-view.js`, menu button "Boss: Gate Warden"). Stage 6 is the Stone Colossus (`js/colossus.js`, `js/colossus-view.js`, button "Boss: Stone Colossus"). Stage 7 is the Tide Serpent (`js/serpent.js`, `js/serpent-view.js`; `js/colossus.js` runs both giants from a spec). 63/63 battle tests. Stage 8 (polish) added giants' music and sounds and a Serpent draw-call cut. **Open:** on mains (28 Dec) no slowdown from the plan, but real fights run 29-49 fps, not 60 (idle training holds 57-60); Volt Lumi weak and Dragon strong in computer matches; user has not played stages 1-8.
+
+
+- **Done:** Ember's moves rebuilt with painted flame shapes, new Solar Burst, impact frames with a Full/Soft/Off setting, new sounds. Details in `PHASES.md`. Files: `ui/battle/js/{paint,ember,impact,impact-rules}.js` (new) and edits to `main.js`, `fx.js`, `audio.js`, `data.js` (Solar Burst camera), `camera.js`, `lumi-model.js` (sun pose), `index.html`, `battle.css`, `tests/battle.test.mjs`. `lumi-model.js` also holds Aqua's uncommitted `parts` export.
+- **Tested:** battle tests 15/15; every move captured in a real window; speed compared with the last commit.
+- **Not done:** sounds unheard, Low/phone unseen, occasional first-ultimate hitch.
+- **Next:** wait for the user to approve the look (stills in `design/impact-frames/`). Only then stages 2 to 6 of their brief; stage 6 needs a short plan approved first. Ask before committing, pushing or redeploying the phone site.
+
+## Living room interactions (23 Dec 2026, Claude Code, committed, not released)
+
+- Phases 1 to 3 of the user's living-room brief: `design/room-interaction-audit.md`, `design/prototype/js/nook-{act,things,desk}.js` (copied by `make_room.py`). Details and gaps in PHASES.md. Phase 4 is built too (`nook-toys.js`: throwable toys, desk drawer). Phase 5 is built (`nook-feel.js`: visible moods, contextual behaviour). Phase 6 is built (`nook-decor.js`: Decorate button with themes, movable decorations, three layouts, weather). Phase 7 is built (`nook-secret.js`: nine secrets with clues). Phase 8 is built (`nook-sound.js`, `nook-polish.js`: Sound button with separate levels, room sounds, light and shade, Centre view; `core.js` tone() has channel levels). Phase 9 (saves and QA) is done: see PHASES.md. Left: play it by hand, listen to the sounds, check frame rate on a quiet machine. Committed, not pushed.
 
 ## Coucou: what we may use
 
@@ -41,7 +110,51 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Wardrobe changes:** run `python design/make_battle_wardrobe.py` (a test fails until you do).
 - **Keep:** the island world stays soft and never-fail; health and knock outs exist only in the realm.
 
-- **Phone play (23 Dec 2026, deployed; code on `release-1.1.1`):** "Play on phone" shows a QR code for https://lumi-battle-arena.netlify.app (Netlify project `lumi-battle-arena`). After changing `ui/battle/`, run `python design/make_phone_site.py` and redeploy (ask the user first). Needs `segno`. Waiting for the user to try it on a real phone.
+- **Evolution prompt written (24 Dec 2026, nothing built):** `design/lumi-battle-evolution-prompt.md`: new effects, power combos, skins, selection screen, creatures and a boss, in six stages.
+
+- **Phone play (23 Dec 2026, deployed; 47375aa, merged into `main` by PR #14 (25b30a1), not released):** "Play on phone" shows a QR code for https://lumi-battle-arena.netlify.app (Netlify project `lumi-battle-arena`). After changing `ui/battle/`, run `python design/make_phone_site.py` and redeploy (ask the user first). Needs `segno`. Waiting for the user to try it on a real phone.
+
+## Aqua Adventures (23 Dec 2026, Claude Code, not committed)
+
+- A swimming world in `ui/aqua/`, opened from Worlds. Phases 1 (plan), 2 (movement prototype), 3 (Coral Kingdom), 4 (discovery: people, errands, treasure, journal) and 5 (boat, submarine, tools) of 8 are built. Phase 6 (other regions, one at a time) has three regions, Sunken Atlantis, the Crystal Caves and Tropical Paradise; three are left. Plan: `design/aqua-adventures.md`; changes, tests and gaps: `PHASES.md`.
+- **Test:** `node --test tests/aqua.test.mjs`, `python -m unittest tests.test_aqua_app`. Preview: serve `ui/` and open `/aqua/index.html`; `aquaDebug.step(seconds, {y: 1})` plays without waiting. The Claude browser pane caps animation at 30 fps, so measure speed in the real window.
+- **Rules:** soft and never-fail, no air meter, no damage. Movement constants are in `js/swimmer.js`, the seabed and objects in `js/world.js`, animals in `js/life.js`, the kingdom's drawing in `js/kingdom.js`, how the boat and submarine move in `js/craft.js`, their drawing, the lighthouse island and the trench in `js/harbour.js`. Atlantis: what stands there in `js/city.js`, its drawing in `js/atlantis.js`. Crystal Caves: rock, puzzles and finds in `js/caves.js`, drawing in `js/crystals.js`; `uGlows` in `js/sea.js` holds the six lights that colour the rock. Tropical Paradise: huts, lanterns, animals and the fishing rules in `js/tropics.js`, drawing in `js/islands.js`; its land is in `js/world.js`. People, errands, finds and creature entries are data in `js/story.js`; what has happened is one list of words in the save (`log`), and `clean()` drops words it does not know. In shaders use `uEye`, never `cameraPosition`; no Three.js sprites (our water code breaks them).
+- **Look (visual evolution, 23 Dec 2026):** `js/surface.js` gives a material its surface with `skin(material, KIND)` or `beast(material, n)`; `js/flora.js` grows corals and plants, `js/fishes.js` draws every fish, `js/reeflife.js` (no browser needed) decides what small animals do and `js/creatures.js` draws them. Each extra kind of material costs opening time. Pictures: `design/aqua-evolution/`.
+- **Next:** the user plays it and says how the swimming feels. Tune that first, then the next region of phase 6: Abyss, Skywater or Forgotten Ocean. Speed: Tropical Paradise adds no drawing work to older places, the new look does; repeat the timing on mains power (speed check in `PHASES.md`).
+
+## Dragon Realms (23 Dec 2026, Claude Code, not committed)
+
+- A new dragon world in `ui/dragons/`, opened from Worlds; the old Dragon World is untouched. The user's master brief has 9 phases; 1 (plan, `design/dragon-realms.md`) and 2 (one living dragon, Kindle) are built. Details and gaps in `PHASES.md`.
+- **Test:** `node --test tests/dragons.test.mjs`, `python -m unittest tests.test_dragons_app`. Preview: serve `ui/`, open `/dragons/index.html`; `dragonDebug.step(seconds)` plays, `dragonDebug.shot(yaw, dist, height)` looks at the model.
+- **Rules:** soft and never-fail. Behaviour in `js/sim.js` (no drawing), species data in `js/species.js`, rig in `js/dragon.js`.
+- **Kindle redesigned** (realistic, Elden Ring mood, original): one surface from `js/sculpt.js`, shader scales in `js/hide.js`. About 50 fps in the small window. Walk, run and petting not yet looked at with the new body.
+- **Glade darkened** to a misty dusk (`js/scenery.js`). Re-check speed on a quiet PC.
+- **Phase 3 built** (egg in the ruin, nest, hatchling, Bonded and Best companion). 16 dragon tests. Details in `PHASES.md`.
+- **Phase 4 built** (riding and flight: `js/flight.js`, Jolt in `js/sky.js`, sky embers). 22 dragon tests.
+- **Phase 5 built** (Emberfall: `js/emberfall.js`, rings, keeper, three braziers, Elder, G to breathe flame). 25 dragon tests.
+- **Phase 6 built** (abilities: gust H, flame G, leaf drifts, lanterns, wisp dance, journal J). 29 dragon tests.
+- **Phase 7 built** (Sanctuary: `js/sanctuary*.js`, arch, furnishing, scales, Bramble) plus speed work. 35 dragon tests.
+- **Phase 8, first part, built** (Frostfang: `js/frost-view.js`, blue ring, seals, Rime the Frostscale). 38 dragon tests.
+- **Phase 8, second part, built** (Verdant Wildlands: `js/wild-view.js`, gold ring, buds, Fern). 40 dragon tests.
+- **Visual evolution done** (`design/dragon-evolution/`): new surfaces, plants, skies, dragon skin, wings and traces.
+- **Phase 8, third part, built** (Stormreach: `js/storm-view.js`, violet ring, beacons, Volt). 42 dragon tests.
+- **Next:** the user plays it through by hand before more lands are added.
+
+## Winterlight Realms: complete, and on the web (25 Dec 2026, Claude Code)
+
+- All nine places, the story, the ending, postcards, gift links and phone controls are built. The village and sleigh came in commit 7a701de, the rest in the commit after it on `release-1.1.1` (not pushed).
+- **Web copy: https://winterlight-realms.pages.dev** (Cloudflare Pages, project `winterlight-realms`, the user's PERSONAL account; the Cloudflare connector in the app is a work account, never use it for this). After changing the game: `python design/make_winter_site.py`, copy `design/netlify-winter` out of the repo, then `npx wrangler pages deploy <copy> --project-name winterlight-realms --branch main`. Ask before deploying again. A first project, `lumi-winterlight`, is left over: its address does not open from the user's network, so do not share it.
+- The old link, https://lumi-winterlight.netlify.app, still opens an earlier version; Netlify refuses deploys (account credits used up).
+- **Guidance for newcomers and "Credits and support" (25 Dec, not committed, live):** `js/guide.js`, `js/boot.js`, `js/thanks.js`, `js/full.js` (full screen).
+- Tests: `node --test tests/winter*.test.mjs`. The user has seen it full screen on their phone; speed needs measuring on mains power. Details and gaps in `PHASES.md`.
+
+## Winterlight Realms, first part (23 Dec 2026, Claude Code, committed in 7a701de)
+
+- A Christmas world in `ui/winter/`, opened from Worlds. Of the brief's 8 phases, 1 (plan, `design/winterlight-realms.md`) and 2 (Evergreen Village) are built, with parts of 3 and 4. Materials as built: `design/winterlight-materials.md`. Details and gaps in `PHASES.md`.
+- **Sleigh (phase 4, 23 Dec):** track shape in `js/run.js`, Jolt body in `js/sleigh.js` (loaded only near the sleigh), drawing in `js/track.js`. Pull, grip and turning are the constants in `step()` in `sleigh.js`; lantern places are `GATES` in `run.js`. The user says it feels good: leave the handling alone. **Next:** Frostpine Forest, if the user agrees.
+- **Test:** `node --test tests/winter.test.mjs tests/winter-sleigh.test.mjs`, `python -m unittest tests.test_winter_app`. Preview: serve `ui/`, open `/winter/index.html`; `winterDebug.step(seconds, input)` plays, `winterDebug.place(x, z, yaw)` moves Lumi, `winterDebug.shot(eye, look, clock)` frames a picture.
+- **Rules:** soft and never-fail. `world.js`, `story.js`, `save.js` and `sim.js` do not draw and are tested with Node. Keep the materials sheet true to the code.
+- **Next:** the user plays it and says how it feels. Speed pass done (needles, shadows, start-up; see `PHASES.md`), still to be measured on mains power. Then the sleigh (Jolt) or Frostpine Forest.
 
 ## Backlog (in recommended order)
 
@@ -83,6 +196,27 @@ Don't chase Coucou's mail, crypto, payments or background agents. Lumi's strengt
 
 ## Log (newest first)
 
+- **28 Dec 2026, Claude Code: looping video made, now 28 seconds.** `design/loop-video/lumi-loop.mp4` (1440 square, 60 fps); the first 14-second cut is `lumi-loop-14s.mp4`. Built from `design/lumi-loop-video-prompt.md`. Song: "Electro Dreams" by Arulo, Mixkit free licence (social and online ads yes; TV, radio and games no). How to remake it: `design/loop-video/README.md`. Nobody has listened to the mix yet. Not committed or published.
+- **28 Dec 2026, Claude Code: Aqua Adventures, remaining regions, sky and weather, phone controls.** Everything planned is built, not committed. 73 Aqua tests pass. Still about 15% slower than before in a real window; measure again on a quiet, plugged-in laptop. Not played by hand, not tried on a real phone, sound not heard. Details at the end of `PHASES.md`.
+- **23 Dec 2026, Claude Code: Aqua Adventures visual evolution.** New surfaces, light, corals, fish bodies and small reef animals in the same world. 61 Aqua, 19 other Node and 70 Python tests pass. Costs about a fifth of the frame rate in the village and 4 seconds at opening. Not committed.
+- **23 Dec 2026, Claude Code: living room phase 9.** Swept all actions, 850 random operations, world switching and broken saves; fixed a sprite leak. 111 Node and 70 Python tests pass. Real-window fps too noisy to judge; new room draws about 325 calls a frame against 80 to 190 released. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: Aqua Adventures phase 6, third region, Tropical Paradise.** Islands with a village, waterfall, hidden lagoon, ribbon fishing, three people and four errands. 57 Aqua, 19 battle and character, and 70 Python tests pass; 40 to 60 fps there in a real window (Medium). Not played by hand, sound not heard. Not committed. Details in PHASES.md.
+- **23 Dec 2026, Claude Code: Winterlight sleigh.** Rideable sleigh with Jolt physics, a hill track round the village and a seven-lantern run. 19 Winterlight Node tests and all Python tests pass; no slowdown measured. The user says it feels good; sound not confirmed. Not committed. Details in PHASES.md.
+- **23 Dec 2026, Claude Code: Winterlight speed pass.** Cheaper needles, shadows and mirror taking turns, shaders built side by side. On battery: square 19 to 25 fps, pond 16.5 to 20, first start 12 to 7.5 s. All tests pass. Not measured on mains power. Not committed.
+- **23 Dec 2026, Claude Code: Winterlight Realms phases 1 and 2.** Plan and a playable Christmas village with two quests. 81 Node tests and all Python tests pass; 27 to 60 fps at Medium in a small real window, slowest on the pond. Not played by hand, sound not heard. Not committed. Details in PHASES.md.
+- **23 Dec 2026, Claude Code: Aqua Adventures phase 6, second region, Crystal Caves.** A hollow hill in the west with real caves, a lake with air above it, two light puzzles, five rare crystals and a treasure room. 50 Aqua, 19 battle and character, and 69 Python tests pass; 49 to 60 fps there in a real window (Medium), reopening checked. Not played by hand, sound not heard. Not committed. Details in PHASES.md.
+- **23 Dec 2026, Claude Code: living room phase 8.** Sound button with separate levels (the app had no visible sound switch), room sounds, window light, shade, see-through Lumi, Centre view. 73 Node and 63 Python tests pass; 51 to 57 fps in a real window. Sounds not listened to. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: Aqua Adventures phase 6, first region, Sunken Atlantis.** A drowned city with three people, three errands and four kinds of puzzle. 45 Aqua, 19 other Node and 63 Python tests pass; 44 to 60 fps there in a real window (Medium), reopening checked. Not played by hand, sound not heard. Not committed. Details in PHASES.md.
+- **23 Dec 2026, Claude Code: living room phase 7.** Nine secrets and object combinations with clues. 68 Node and 63 Python tests pass. Real-window fps was noisy (31 to 52, with or without the new file); recheck on a quiet machine. Not played by hand, sound not heard. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: living room phase 6.** Themes, eight placeable things, three layouts and weather. Fixed the phase 4 id clash that lost the bookshelf's Read action. 68 Node and 63 Python tests pass; 54 fps in a real window. Not played by hand, sound not heard. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: living room phase 5.** Visible moods and things Lumi does about the room; player input takes them back. Fixed the released "peek" wander opening menus by itself. 68 Node and 63 Python tests pass; 53 to 57 fps in a real window. Not watched at normal pace, sound not heard. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: living room phase 4.** Toys to drag and throw, a desk drawer with a marble. Own small physics, not Jolt. 68 Node and Python tests pass. Not played by hand, sound not heard. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: living room phases 1 to 3.** Object menus, furniture interactions, a desk corner, mirror reflection, aquarium. 68 Node and 63 Python tests pass; about 54.6 fps in a real window, same as before. Not played by hand, sound not heard. Committed 24 Dec.
+- **23 Dec 2026, Claude Code: Dragon Realms phases 1 and 2.** Plan, a glade and one dragon to befriend. 68 Node and 63 Python tests pass; about 54 fps in a small real window. Not played by hand, sound not heard. Not committed. Another session was editing room/nook files in this folder at the same time.
+- **23 Dec 2026, Claude Code: Aqua Adventures phase 5, boat, submarine and tools.** A boat to a lighthouse island, a submarine for a deep trench, a coin finder and a scooter, four more errands. 59 Python and 59 Node tests pass; speed (Medium) and reopening checked in a real window. Not played by hand, sound not heard. Not committed.
+- **23 Dec 2026, Claude Code: Aqua Adventures phase 4, discovery.** Ten people to talk to, six errands, buried treasure, a door puzzle, a journal with a map. 59 Python and 51 Node tests pass; speed and reopening checked in a real window. Not played by hand, sound not heard. Not committed.
+- **23 Dec 2026, Claude Code: Aqua Adventures phase 3, Coral Kingdom.** A second region with a village, turtles to ride, coral to wake and a hidden room. Water haze and Auto graphics fixed. 59 Python and 43 Node tests pass; speed measured in a real window (Medium mostly 50 to 60 fps). Not played by hand, sound not heard. Not committed.
+- **22 Dec 2026, Claude Code: Aqua Adventures phases 1 and 2.** Plan plus a playable swimming prototype, opened from Worlds. 59 Python and 32 Node tests pass; checked in a real window with stand-in data. Not played by hand, sound not heard, Auto graphics 50 to 58 fps here. Not committed.
 - **22 Dec 2026, Claude Code: Worlds grid on Home (layout B, user's choice).** All eight worlds open from a new "Worlds" tab. Tested in the browser and a real window with stand-in data; world activities not played through. Details in PHASES.md. Committed and pushed to `release-1.1.1` (cebb94f), merged into `main` by PR #13 (65d223a), not released.
 - **22 Dec 2026, Claude Code: room experience upgrade, committed (6a355b9) and pushed to `release-1.1.1`, merged into `main` by PR #12 (db9ebde); not released.** Try-on no longer covers Lumi; docked wardrobe with saved looks; eight room lights; materials and soft shadows; lamp, habit plant, bookshelf. New `design/prototype/js/nook-{frame,light,home}.js`, copied to `ui/room` by `design/make_room.py`. Details, tests and roadmap in PHASES.md. Version is still 1.3.2; not released, installer not rebuilt.
 - **12 Dec 2026, Claude Code: locks now say how to unlock (1.3.2).** User: locked clothes are fine, but nothing said why, so the Wearing list looked broken. (An earlier 'all free' change was made after a misread and reverted.) Panel (`ui/settings.js`): each locked item and move shows the points still needed, with a line saying how to earn them. Room tray (`design/prototype/js/nook-wardrobe.js`, copied by `make_room.py`): 'Unlock N ★' instead of 'Buy', the shortfall, and how stars are earned (`window.wardEarn` in `app-room.js`); zero-cost items say 'Free'. **Tested:** texts read in the real window with throwaway data. Installer `installer/Output/LumiIsland-Setup-1.3.2-Windows.exe` (64,250,759 bytes, SHA-256 `ef678adbd279f010dc23d5cfb734c813bc0886cb3d94dbf43d4d8241a2bed713`); packaged check passes; installer itself not run. Published as release `v1.3.2` on 12 Dec at the user's request.

@@ -1,0 +1,59 @@
+/* LUMI IN THE PILL: a layout chosen in Settings (island-pill.js). Everything here is under .in-pill, except the buttons,
+   which stay hidden in the usual layout. */
+#pill-tools { position: absolute; right: 4px; top: 50%; height: 28px; margin-top: -14px; display: flex; gap: 6px; }
+#pill-tools button { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #2A2A30; color: var(--text); }
+#pill-tools button[hidden] { display: none; }
+#pill-tools button:hover, #pill-tools button:focus-visible { background: var(--blue-strong); }
+#pill-tools svg.icon { width: 15px; height: 15px; }
+#island:not(.idle) #pill-tools { display: none; }
+
+.in-pill #island { left: calc(50% + var(--shift, 0px)); transition-property: width, height, border-radius, border-color, left;
+    transition-duration: var(--expand), var(--expand), var(--expand), 0.2s, var(--expand);
+    transition-timing-function: var(--spring), var(--spring), var(--spring), ease, var(--spring); }
+.in-pill #island:not(.idle) { left: 50%; }
+.in-pill #island.idle { transition-duration: var(--collapse), var(--collapse), var(--collapse), 0.2s, var(--collapse); }
+.in-pill #island-mini { left: calc(50% + var(--shift, 0px) + var(--w, 44px) / 2 + 6px); }
+
+/* What the island shows sits between Lumi and the buttons */
+.in-pill #island .content.compact { padding-left: 44px; padding-right: calc(14px + var(--tools, 0px)); }
+.in-pill #island #notice-ui { padding-right: 9px; }
+.in-pill.pill-open #island .content.compact { transition: none; }  /* out of Lumi's way as it moves to the panel's header */
+.in-pill.pill-closing #island .content.compact { opacity: 0 !important; transition: none; }
+.in-pill #agent-ui .glyph-lumi, .in-pill #agent-dots, .in-pill #island:not(.agent-done, .agent-failed) #agent-ui > svg.icon { display: none; }
+.in-pill #unread-dot { right: 8px; }
+.in-pill #island:has(#pill-more:not([hidden])) #unread-dot { opacity: 0; }
+
+/* Lumi at half size: 30 by 25 */
+.in-pill #lumi-container { z-index: 101; transform: scale(0.5); transform-origin: 0 0;
+    transition: top var(--collapse) var(--spring), left var(--collapse) var(--spring), opacity 0.15s, --mic 0.08s linear, --voice 0.08s linear; }
+.in-pill.pill-open #lumi-container { transition-duration: var(--expand), var(--expand), 0.15s, 0.08s, 0.08s; }
+/* Gone at once when a panel opens; back only when the panel's own content has left (0.18s, after a hold of about 0.1s), so it never lands on top of it */
+.in-pill.pill-open:not(.pill-seated) #lumi-container { opacity: 0; visibility: hidden; transition: none; }
+.in-pill:not(.pill-open) #lumi-container { transition: top var(--collapse) var(--spring), left var(--collapse) var(--spring), opacity 0.15s 0.3s, visibility 0s 0.3s, --mic 0.08s linear, --voice 0.08s linear; }
+/* Skins with ears, horns or a hat are drawn a little smaller, to stay inside */
+.in-pill #lumi-container:is([data-skin="bunny"], [data-skin="robot"], [data-skin="sprout"], [data-skin="santa"], [data-skin="reindeer"], [data-skin="snowman"], [data-skin="elf"], [data-skin="star"], [data-skin="party"]) { transform: translate(2px, 2px) scale(0.44); }
+/* A twirl, snow or sparkles end at the island's edge. Not while a snack waits outside: it would be cut off too */
+.in-pill:not(.pill-open) #lumi-container:not(:has(#snack-btn:not([hidden]))) { clip-path: inset(-11px -14px -11px -15px); }
+.in-pill #mic-btn, .in-pill #lumi-thought { display: none; }
+/* What stands on Lumi's head would stick out of the island */
+.in-pill [data-accessory^="flower"] #lumi-accessory, .in-pill [data-accessory^="crown"] #lumi-accessory { display: none; }
+/* A snack waits just outside, at its usual size */
+.in-pill #snack-btn { top: 50%; left: auto; right: calc(100% + 40px); margin-top: -14px; scale: 2; }
+.in-pill.pill-open #snack-btn { opacity: 0; pointer-events: none; }
+
+/* In a panel, Lumi takes the place of the drawn one */
+.in-pill #chat-ui .head-lumi, .in-pill #ag-lumi { visibility: hidden; }
+.in-pill .permission-head { padding-left: 40px; }
+
+/* When Lumi speaks or asks, the island grows downwards: the same black, joined behind it */
+.in-pill:not(.pill-open) #speech-bubble, .in-pill:not(.pill-open) #card { box-sizing: border-box; min-width: calc(var(--w, 44px) + 2px); padding-top: 44px; border-radius: 22px; background: #050506; }
+/* It grows out of the pill and back into it, always solid: a fading black shape looks like a dark smudge on the page */
+.in-pill:not(.pill-open) #speech-bubble { max-width: 328px; transform: translateX(-50%); opacity: 1; visibility: hidden; color: transparent;
+    clip-path: inset(0 calc(50% - var(--w, 44px) / 2) calc(100% - 36px) round 17px);
+    transition: clip-path 0.2s ease-in, color 0.08s, visibility 0s 0.2s; }
+.in-pill:not(.pill-open) #speech-bubble.visible { visibility: visible; color: var(--text); clip-path: inset(0 0 0 0 round 22px);
+    transition: clip-path 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s 0.12s, visibility 0s; }
+.in-pill:not(.pill-open) #speech-bubble.visible.heard { color: var(--text-2); }
+.in-pill.pill-open #speech-bubble:not(.visible) { transition: none; }
+.in-pill:not(.pill-open):has(#island.act-notice) #speech-bubble, .in-pill:not(.pill-open):has(#island.act-notice) #card { padding-top: 56px; }
+.in-pill:not(.pill-open):not(.highlight-island):has(#speech-bubble.visible, #card.visible) #island { border-color: transparent; }

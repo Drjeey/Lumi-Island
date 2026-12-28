@@ -188,6 +188,10 @@ class Reminders:
             os.fsync(f.fileno())
         os.replace(tmp, self._path)
         self._items = items  # only once it's on disk: what's shown is what will survive a restart
+        if self.on_change:  # on its own thread: telling the page takes a moment, and this may hold the lock
+            threading.Thread(target=self.on_change, daemon=True).start()
+
+    on_change = None  # set by the controller: a reminder was added, moved or removed
 
     # --- changes ---
     def add(self, text, due, repeat='none'):
@@ -205,6 +209,12 @@ class Reminders:
     def pending(self, include_paused=False):
         with self._lock:
             return [dict(i) for i in self._items if include_paused or not i.get('paused')]
+
+    def upcoming(self, limit=12):
+        """The next ones, soonest first, for the island's countdown and the dashboard's line of the day."""
+        now = self._clock()
+        rows = sorted((i for i in self.pending() if i['due'] > now), key=lambda i: i['due'])
+        return [{'id': i['id'], 'text': i['text'], 'due': i['due']} for i in rows[:limit]]
 
     def remove(self, ident):
         """Done with it, or cancelled. True if it was there."""

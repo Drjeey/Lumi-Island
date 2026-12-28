@@ -8,7 +8,7 @@ import time
 import pyttsx3
 import speech_recognition as sr
 
-from . import providers, speech
+from . import microphone, providers, speech
 from .activity import Cancelled
 from . import bond
 from .credentials import get_api_key
@@ -52,6 +52,8 @@ class ChatController:
         self.voice_level = LevelMeter(ctrl.push, 'voice')  # the talking mouth
         self.speech_queue = queue.Queue()
         self._hush = threading.Event()  # set to stop speaking mid-sentence (the run was cancelled)
+        self._finish = threading.Event()  # the voice shortcut was let go: stop recording and answer
+        self.holding = lambda: False      # whether it is held down right now (set by the controller)
         self._speech_ids = itertools.count(1)
         self._speech = None     # (id, event) while the page plays the natural voice
         threading.Thread(target=self._speech_worker, daemon=True).start()
@@ -228,6 +230,10 @@ class ChatController:
             self.ctrl.push('speech_stop', {})
             self._speech[1].set()
 
+    def finish_recording(self):
+        """Hold to talk: letting go ends the recording and Lumi answers what it heard."""
+        self._finish.set()
+
     def drop_session(self):
         """A question was cancelled mid-request: its conversation may be half-written and is still in use by the
         stopped request, so the next question starts a fresh one instead of waiting or sharing it."""
@@ -325,7 +331,7 @@ class ChatController:
                         else "Speech service is unreachable.")
         except Exception as e:
             print(f"Microphone Error: {e}")
-            return fail("I can't reach your microphone.")
+            return fail(microphone.problem(), 'mic')
         self.ctrl.push('heard', {'text': text})  # what Lumi heard, shown while it works out the answer
         result = self.ask(text, spoken=True, run=run)
         if 'cancelled' in result or run.cancelled:
@@ -338,6 +344,8 @@ class ChatController:
 
     def _record(self, r, run=None):
         try:
+            if self.ctrl.config.get('mic_device'):
+                raise ImportError('a chosen microphone is opened by sounddevice')
             import pyaudio  # noqa: F401  SpeechRecognition's own Microphone needs PyAudio
         except ImportError:
             return self._record_with_sounddevice(run)
@@ -356,7 +364,9 @@ class ChatController:
         import array
         import sounddevice as sd
         rate, block = 16000, 1600  # 0.1 s blocks of 16-bit mono
-        with sd.RawInputStream(samplerate=rate, channels=1, dtype='int16', blocksize=block) as stream:
+        self._finish.clear()
+        with sd.RawInputStream(samplerate=rate, channels=1, dtype='int16', blocksize=block,
+                               device=microphone.device(self.ctrl.config)) as stream:
             self.ctrl.push('idle', {'status': 'listening'})
 
             def read():
@@ -376,6 +386,8 @@ class ChatController:
             self.mic_level.quiet = max(QUIET, noise * 1.5)  # the room's own noise doesn't move the ring
             frames, previous, silent_blocks = [], b'', 0
             for waited in range(50):  # wait up to 5 s for speech to start
+                if self._finish.is_set():
+                    raise sr.WaitTimeoutError("let go before saying anything")
                 data, level = read()
                 if level > threshold:
                     frames = [previous, data]
@@ -383,7 +395,8 @@ class ChatController:
                 previous = data
             else:
                 raise sr.WaitTimeoutError("listening timed out while waiting for phrase to start")
-            while len(frames) < 100 and silent_blocks < 7:  # stop after 0.7 s of silence, or 10 s in total
+            # Stop after 0.7 s of silence, or 10 s in total. While the voice shortcut is held, you decide: up to 30 s
+            while not self._finish.is_set() and (len(frames) < 300 if self.holding() else len(frames) < 100 and silent_blocks < 7):
                 data, level = read()
                 frames.append(data)
                 silent_blocks = silent_blocks + 1 if level < threshold else 0

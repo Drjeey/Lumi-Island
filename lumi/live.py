@@ -3,7 +3,7 @@ import asyncio
 import threading
 import time
 
-from . import bond
+from . import bond, microphone
 from .chat import SYSTEM_INSTRUCTION
 from .levels import INTERVAL, LevelMeter
 from .providers.base import checked_args, tool_schemas
@@ -61,6 +61,7 @@ class LiveVoice:
         self.chat = chat
         self._stop = threading.Event()
         self._thread = None
+        self.muted = False  # the microphone is open but nothing from it is sent
         self._mic = LevelMeter(ctrl.push, 'mic')      # the listening ring
         self._voice = LevelMeter(ctrl.push, 'voice')  # the talking mouth
 
@@ -80,8 +81,15 @@ class LiveVoice:
                                     'action': 'settings'})
             return
         self._stop.clear()
+        self.muted = False
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
+
+    def set_muted(self, muted):
+        self.muted = bool(muted) and self.running
+        if self.muted:
+            self._mic.stop()
+        return self.muted
 
     def _run(self):
         # A whole live session is one activity run; its tool calls report through the same runner as typed chat
@@ -92,8 +100,12 @@ class LiveVoice:
             except Exception as e:
                 print(f"Live Voice Error: {e}")
                 run.status = 'error'
-                self.ctrl.push('idle', {'status': 'error', 'text': "Live voice didn't connect. Check the live model in Settings.",
-                                        'action': 'settings'})
+                import sounddevice as sd
+                if isinstance(e, sd.PortAudioError):  # the microphone or the speakers, not the connection
+                    self.ctrl.push('idle', {'status': 'error', 'text': microphone.problem(), 'action': 'mic'})
+                else:
+                    self.ctrl.push('idle', {'status': 'error', 'text': "Live voice didn't connect. Check the live model in Settings.",
+                                            'action': 'settings'})
                 return
             if self._stop.is_set():
                 run.status = 'cancelled'  # you turned the mic off (an idle timeout ends it normally)
@@ -124,9 +136,10 @@ class LiveVoice:
             loop.call_soon_threadsafe(mic.put_nowait, bytes(data))
 
         async with self.chat.provider.client.aio.live.connect(model=model, config=self._connect_config()) as session:
-            self.ctrl.push('idle', {'status': 'listening'})
+            self.ctrl.push('idle', {'status': 'listening', 'live': True, 'muted': self.muted})
             self._activity.emit('listening')
-            with sd.RawInputStream(samplerate=IN_RATE, channels=1, dtype='int16', blocksize=BLOCK, callback=on_mic), \
+            with sd.RawInputStream(samplerate=IN_RATE, channels=1, dtype='int16', blocksize=BLOCK, callback=on_mic,
+                                   device=microphone.device(self.ctrl.config)), \
                     sd.RawOutputStream(samplerate=OUT_RATE, channels=1, dtype='int16', callback=playback.fill):
                 sender = asyncio.create_task(self._send_mic(session, mic, playback, state))
                 receiver = asyncio.create_task(self._receive(session, playback, state))
@@ -145,6 +158,9 @@ class LiveVoice:
         types = self.chat.provider.types
         while True:
             data = await mic.get()
+            if self.muted:
+                state['last_activity'] = time.time()  # muted on purpose: the session waits for you
+                continue
             level = _level(data)
             if playback.playing and level < BARGE_IN_LEVEL:
                 continue  # Lumi's own voice coming back through the speakers
@@ -161,7 +177,7 @@ class LiveVoice:
             async for msg in session.receive():  # one turn per pass
                 if msg.data:
                     if not playback.playing:
-                        self.ctrl.push('idle', {'status': 'speaking', 'text': state['said'] or '…'})
+                        self.ctrl.push('idle', {'status': 'speaking', 'live': True, 'muted': self.muted, 'text': state['said'] or '…'})
                     if not state['responding']:
                         state['responding'] = True
                         self._activity.emit('responding')
@@ -173,13 +189,13 @@ class LiveVoice:
                         playback.clear()
                         self._voice.stop()
                         state['responding'] = False
-                        self.ctrl.push('idle', {'status': 'listening'})
+                        self.ctrl.push('idle', {'status': 'listening', 'live': True, 'muted': self.muted})
                         self._activity.emit('listening')
                     if content.input_transcription and content.input_transcription.text:
                         state['heard'] += content.input_transcription.text
                     if content.output_transcription and content.output_transcription.text:
                         state['said'] += content.output_transcription.text
-                        self.ctrl.push('idle', {'status': 'speaking', 'text': state['said']})
+                        self.ctrl.push('idle', {'status': 'speaking', 'live': True, 'muted': self.muted, 'text': state['said']})
                     if content.turn_complete:
                         if state['heard'].strip(): self.chat._remember('user', state['heard'].strip())
                         if state['said'].strip(): self.chat._remember('lumi', state['said'].strip())
@@ -210,7 +226,7 @@ class LiveVoice:
             if state['responding']:  # after an interruption Lumi is already listening
                 self._activity.emit('listening')
             state['responding'] = False
-            self.ctrl.push('idle', {'status': 'listening'})
+            self.ctrl.push('idle', {'status': 'listening', 'live': True, 'muted': self.muted})
 
     async def _levels(self, playback):
         """While Lumi talks, the mouth follows the audio being played; otherwise the ring follows your mic."""

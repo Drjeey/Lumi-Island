@@ -34,6 +34,7 @@
 <div class="group g4"><h2>Your Lumi</h2>
 <button class="nav" type="button" data-page="lumi">Lumi</button>
 <button class="nav" type="button" data-page="guides">Guides</button>
+<button class="nav" type="button" data-page="phone">Phone</button>
 </div>
 <div class="group g5"><h2>Settings</h2>
 <button class="nav" type="button" data-page="general">General</button>
@@ -61,6 +62,9 @@
 <button type="button" class="world" data-world="books"><img src="art/worlds/books.jpg" alt=""><span class="world-tag">Story</span><span class="world-text"><b>Book World</b><small>Fall into a storybook</small></span></button>
 <button type="button" class="world" data-world="nook"><img src="art/worlds/nook.jpg" alt=""><span class="world-tag">Home</span><span class="world-text"><b>Lumi's Nook</b><small>Someone is waiting for you</small></span></button>
 <button type="button" class="world battle" data-world="battle"><span class="world-tag">New</span><span class="world-text"><b>Battle Realm</b><small>Fire and ice in the Ember Colosseum</small></span></button>
+<button type="button" class="world aqua" data-world="aqua"><img src="art/worlds/aqua.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Aqua Adventures</b><small>Swim and dive in a warm lagoon</small></span></button>
+<button type="button" class="world dragons" data-world="dragons"><img src="art/worlds/dragons.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Dragon Realms</b><small>Befriend a young dragon</small></span></button>
+<button type="button" class="world winter" data-world="winter"><img src="art/worlds/winter.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Winterlight Realms</b><small>Bring the light back to a snowy Christmas village</small></span></button>
 </div>
 </div>
 <div class="phone-play" id="phone-play" role="dialog" aria-modal="true" aria-labelledby="phone-title" hidden>
@@ -203,6 +207,11 @@
             <div class="card">
                 <div class="row"><div class="label"><b>Show Lumi</b><span>Turn the character off and keep just the island</span></div>
                     <label class="switch"><input type="checkbox" id="lumi_visible"><span></span></label></div>
+                <div class="row" id="row-lumi-layout"><div class="label"><b>Where Lumi sits</b><span>In the pill, Lumi stays inside the island and nothing hangs over your page. Hover for the mic</span></div>
+                    <select id="lumi_layout" aria-label="Where Lumi sits">
+                        <option value="under">Under the island</option>
+                        <option value="pill">In the pill</option>
+                    </select></div>
                 <div class="row" id="row-lumi-idle"><div class="label"><b>When Lumi is quiet</b><span>Peeking keeps Lumi tucked under the island until it has something to say or your pointer comes near</span></div>
                     <select id="lumi_idle" aria-label="When Lumi is quiet">
                         <option value="peek">Peek from under the island</option>
@@ -248,6 +257,26 @@
             </div>
         </section>
 
+<section id="page-phone" class="page" hidden>
+<h1>Lumi on your phone</h1>
+<p id="link-lead">Pair your phone once. Then Lumi can hop over to it, and your focus timer runs on both.</p>
+<div class="card link-card" id="link-start">
+<b>Pair your Android phone</b>
+<ol><li>On your phone, open <b>github.com/Drjeey/Lumi-Island/releases</b> and install the newest file that ends in <b>.apk</b> (0.2.0 or newer).</li><li>Put the phone on the same Wi-Fi as this PC.</li><li>In Lumi on the phone, open More, then Pair with your PC.</li></ol>
+<button type="button" class="btn primary" id="link-pair">Show the code</button>
+</div>
+<div class="card link-card link-code" id="link-code" hidden>
+<img id="link-qr" alt="QR code for pairing your phone" width="260" height="260">
+<div><b>Scan this with Lumi on your phone</b><p id="link-left" role="status"></p><p>If Windows asks about the firewall, allow access.</p><button type="button" class="btn" id="link-cancel">Cancel</button></div>
+</div>
+<div class="card" id="link-paired" hidden>
+<div class="row"><div class="label"><b id="link-name"></b><span id="link-status" role="status"></span></div><button type="button" class="btn" id="link-hop"></button></div>
+<div class="row"><div class="label"><b>Remove this phone</b><span>It can't connect again until you pair it with a new code</span></div><button type="button" class="btn" id="link-forget">Remove</button></div>
+</div>
+<p class="message error" id="msg-link" role="alert"></p>
+<p>The connection stays on your own network and is encrypted. Your phone sees your focus timer, the title of the music playing and whether Claude Code is waiting. It can start, pause and stop focus, and call Lumi over. It can't open files, run anything or answer an agent.</p>
+</section>
+
 <section id="page-general" class="page" hidden>
 <div class="hero"><img src="art/general.svg" alt="" width="960" height="300"><div class="hero-text"><h1>General</h1><p>How the island starts, sits and behaves.</p></div></div>
 <button type="button" class="setup-note" data-goto="ai" hidden><span>Lumi can't chat yet: it needs an AI.</span><u>Set up</u></button>
@@ -265,6 +294,21 @@
                     <select id="monitor" aria-label="Display"></select></div>
             </div>
 
+            <h2>Notifications</h2>
+            <div class="card">
+                <div class="row"><div class="label"><b>Show Windows notifications on the island</b><span>Lumi reads the notifications Windows gives you, on this PC only. They are never saved or sent. Windows still shows its own banners; turn those off in Windows if you only want one. Off until you turn it on.</span></div>
+                    <label class="switch"><input type="checkbox" id="notify_windows"><span></span></label></div>
+                <p class="message error" id="msg-notify" role="status"></p>
+                <div class="row"><div class="label"><b>Hold them while you focus</b><span>Lumi says how many came in when the session ends. Your reminders always show.</span></div>
+                    <label class="switch"><input type="checkbox" id="quiet_in_focus"><span></span></label></div>
+                <div class="row"><div class="label"><b>Quiet hours</b><span>Hold them between two times each day</span></div>
+                    <label class="switch"><input type="checkbox" id="quiet_hours"><span></span></label></div>
+                <div class="row" id="row-quiet"><div class="label"><b>From and until</b></div>
+                    <div class="inline"><input type="time" id="quiet_from" aria-label="Quiet from"><input type="time" id="quiet_to" aria-label="Quiet until"></div></div>
+                <div class="row" id="row-muted" hidden><div class="label"><b>Muted apps</b><span>Click one to hear from it again</span></div>
+                    <div class="inline" id="muted-apps"></div></div>
+            </div>
+
             <h2>Behaviour</h2>
             <div class="card usage-card">
                 <b>Agent usage</b>
@@ -279,6 +323,10 @@
                     <label class="switch"><input type="checkbox" id="hide_in_fullscreen"><span></span></label></div>
                 <div class="row"><div class="label"><b>Scroll on the island to change volume</b><span>Shows the level inside the island</span></div>
                     <label class="switch"><input type="checkbox" id="scroll_volume"><span></span></label></div>
+                <div class="row"><div class="label"><b>Icon by the clock</b><span>Brings the island back when it is hidden, with a few quick actions</span></div>
+                    <label class="switch"><input type="checkbox" id="tray_icon"><span></span></label></div>
+                <div class="row"><div class="label"><b>Recent copies</b><span>Keeps the last 25 pieces of text you copy, in memory only, until Lumi closes. Copies that password managers mark as private are skipped. Off until you turn it on.</span></div>
+                    <label class="switch"><input type="checkbox" id="clipboard_history"><span></span></label></div>
                 <div class="row"><div class="label"><b>Show Claude Code and Codex sessions</b><span>When you run one yourself, the island shows its steps. Lumi reads the logs they keep on this PC, including chat titles; nothing is sent anywhere. Off until you turn it on.</span></div>
                     <label class="switch"><input type="checkbox" id="agent_watch"><span></span></label></div>
                 <div class="row"><div class="label"><b>Allow or Deny Claude Code requests here</b><span>Claude Code can ask from the island while Lumi is open. Off until you turn it on. If Lumi closes, Claude Code keeps its usual prompt.</span></div>
@@ -312,6 +360,9 @@
                 <div class="row"><div class="label"><b>Command bar</b><span>Opens a search box in the island from anywhere</span></div>
                     <form class="inline" id="form-hotkey"><input type="text" id="hotkey" aria-label="Command bar shortcut" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
                 <p class="message" id="msg-hotkey" role="status"></p>
+                <div class="row"><div class="label"><b>Talk to Lumi</b><span>Press it and speak, or hold it for as long as you speak. Press it again to interrupt. Try Ctrl+Alt+V. Leave empty for none.</span></div>
+                    <form class="inline" id="form-voice-hotkey"><input type="text" id="voice_hotkey" aria-label="Talk to Lumi shortcut" spellcheck="false"><button type="submit" class="btn">Save</button></form></div>
+                <p class="message" id="msg-voice-hotkey" role="status"></p>
             </div>
         </section>
 
@@ -346,6 +397,10 @@
                 <div class="row"><div class="label"><b>Lumi's voice</b><span id="voice-help">Natural voices send Lumi's replies to Microsoft to be spoken. Offline, Lumi uses the Windows voice.</span></div>
                     <select id="voice_choice" aria-label="Lumi's voice"></select>
                     <button type="button" class="btn" id="test-voice">Hear it</button></div>
+                <div class="row"><div class="label"><b>Microphone</b><span>Used for talking to Lumi and for dictation</span></div>
+                    <select id="mic_device" aria-label="Microphone"></select></div>
+                <div class="row" id="row-mic-blocked" hidden><div class="label"><b>Windows is blocking the microphone</b><span>Turn on microphone access, and access for desktop apps</span></div>
+                    <button type="button" class="btn" id="mic-windows">Open Windows settings</button></div>
                 <div class="row"><div class="label"><b>Voice mode</b><span>Standard listens, then replies. Live (preview) is a flowing conversation you can interrupt; it needs Gemini.</span></div>
                     <select id="voice_mode" aria-label="Voice mode">
                         <option value="standard">Standard</option>
@@ -368,10 +423,10 @@
 
             <h2>Support Lumi</h2>
             <div class="card">
-                <p class="prose">Lumi is free and made by one developer. If it helps you, you can send any amount by mobile money. It is a gift, not a purchase: it unlocks nothing and Lumi stays free either way. It goes towards code-signing, so Windows stops warning about the installer, and time to keep building. Thank you!</p>
-                <div class="row"><div class="label"><b>Kenya · M-Pesa</b><span>+254707582239 · from 50 KES</span></div>
+                <p class="prose">Lumi is free and made by one developer. If it helps you, you can send a gift by mobile money. It is not a purchase: it unlocks nothing and Lumi stays free either way. It goes towards code-signing, so Windows stops warning about the installer, and time to keep building. Thank you!</p>
+                <div class="row"><div class="label"><b>Kenya · M-Pesa</b><span>+254115915556 · from 500 KES</span></div>
                     <button type="button" class="btn" data-copy="kenya" aria-label="Copy the Kenya number">Copy</button></div>
-                <div class="row"><div class="label"><b>Uganda · Mobile Money</b><span>+256752634420 · from 3,000 UGX</span></div>
+                <div class="row"><div class="label"><b>Uganda · Mobile Money</b><span>+256752634420 · from 10,000 UGX</span></div>
                     <button type="button" class="btn" data-copy="uganda" aria-label="Copy the Uganda number">Copy</button></div>
                 <div class="inline"><button type="button" class="btn" data-doc="support">Other ways to help</button></div>
                 <p class="message" id="msg-support" role="status"></p>
@@ -380,6 +435,7 @@
 <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script src="app-home.js"></script>
+<script src="app-phone.js"></script>
 <script src="app-nav.js"></script>
 <script src="lumi-skins.js"></script>
 <script src="lumi-guides.js"></script>

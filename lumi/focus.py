@@ -1,4 +1,5 @@
 import json
+import os
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -53,6 +54,18 @@ class FocusManager:
                 self._end += waited
                 self._started += waited
         self._tick()
+
+    @property
+    def session(self):
+        return self._session
+
+    def snapshot(self):
+        """The running timer for Lumi on the phone: which session, seconds left and in all. None when nothing runs."""
+        with self._lock:
+            if not self.active:
+                return None
+            return {'session': self._session, 'kind': self.kind, 'paused': self._paused_at is not None, 'total': self._total,
+                    'left': max(0, round(self._end - (self._paused_at or time.monotonic()), 1))}
 
     def _tick(self):
         seconds = max(0, round(self._end - (self._paused_at or time.monotonic())))
@@ -160,7 +173,10 @@ class FocusManager:
         entries = self._read()[-999:]  # keep the log small
         entries.append({'date': date.today().isoformat(), 'time': datetime.now().strftime('%H:%M'),
                         'minutes': minutes, 'completed': completed})
-        try: FOCUS_LOG_PATH.write_text(json.dumps(entries, indent=1), encoding='utf-8')
+        try:  # written beside it and swapped in, so a power cut can't leave half a log
+            tmp = FOCUS_LOG_PATH.with_name(FOCUS_LOG_PATH.name + '.tmp')
+            tmp.write_text(json.dumps(entries, indent=1), encoding='utf-8')
+            os.replace(tmp, FOCUS_LOG_PATH)
         except Exception as e: print(f"Focus Log Error: {e}")
 
     def totals(self):
@@ -174,6 +190,19 @@ class FocusManager:
         entries = [e for e in self._read() if e.get('date') == today]
         return {'minutes': sum(e.get('minutes', 0) for e in entries), 'sessions': sum(1 for e in entries if e.get('completed'))}
 
+    def day(self):
+        """Today's sessions for the dashboard's line of the day: when each ended ('HH:MM') and its minutes."""
+        today = date.today().isoformat()
+        return [{'end': e['time'], 'minutes': e.get('minutes', 0)} for e in self._read() if e.get('date') == today and e.get('time')]
+
+    def week(self):
+        """Minutes focused on each of the last seven days, oldest first; the last one is today."""
+        minutes = {}
+        for e in self._read():
+            minutes[e.get('date')] = minutes.get(e.get('date'), 0) + e.get('minutes', 0)
+        days = [date.today() - timedelta(days=n) for n in range(6, -1, -1)]
+        return [{'date': d.isoformat(), 'minutes': minutes.get(d.isoformat(), 0)} for d in days]
+
     def state(self):
-        return {'running': self.active, 'kind': self.kind, 'today': self.today(),
+        return {'week': self.week(), 'streak': self.streak(), 'running': self.active, 'kind': self.kind, 'today': self.today(),
                 'last_minutes': self.last_minutes, 'durations': DURATIONS, 'paused': self.paused}
