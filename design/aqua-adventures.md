@@ -86,6 +86,8 @@ no Lumi effect files. It would also add about 3 MB and need the page to load fil
 7. **Companions, fishing, powers, sanctuary, photo mode, weather and night.**
 8. **Polish and performance.**
 
+**28 Dec 2026:** the remaining regions (Abyss, Skywater Islands, Forgotten Ocean), companions, powers, races, photos, weather and phone controls are built. Speed still needs work. See the end of `PHASES.md`.
+
 ## Ideas in the brief: worth it?
 
 | Idea | Value | Cost | Verdict |

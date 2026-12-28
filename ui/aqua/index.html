@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Aqua Adventures</title>
 <link rel="stylesheet" href="aqua.css">
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="The lagoon"></canvas>
+<div id="veil" aria-hidden="true"></div>
 
 <div id="hud" hidden>
-    <p class="pill" id="count"><i class="shell" aria-hidden="true"></i><span id="shells" aria-label="Shells found"></span></p>
-    <p id="errand" hidden></p>
+    <div id="corner"><p class="pill" id="count"><i class="shell" aria-hidden="true"></i><span id="shells" aria-label="Shells found"></span></p><p class="pill" id="clock"></p>
+        <div id="errand" hidden><b>Next errand</b><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.700 5.800 6.300.7-4.700 4.300 1.300 6.200L12 16.900 6.400 20l1.300-6.200L3 9.500l6.300-.7z"/></svg><span id="errandText"></span></p></div></div>
+    <div id="compass" aria-hidden="true"><div class="strip"></div><i class="goal"></i></div>
+    <canvas id="minimap" width="132" height="132" aria-hidden="true"></canvas>
     <div id="way" hidden aria-hidden="true"><i></i><span></span></div>
     <p class="pill" id="toast" aria-live="polite"></p>
     <div id="bubble" aria-live="polite" hidden><b id="bubbleName"></b><p id="bubbleText"></p><span id="bubbleMore"></span></div>
@@ -23,6 +26,13 @@
     <p id="note" aria-live="polite"></p>
     <p class="pill" id="hint" hidden><kbd id="hintKey"></kbd> <span id="hintText"></span></p>
 </div>
+
+<div id="photo" hidden>
+    <i class="frame" aria-hidden="true"></i>
+    <div class="bar"><button type="button" id="posed">Pose: <span id="pose"></span></button><button type="button" class="primary" id="snap">Take picture</button><button type="button" id="photoDone">Done</button></div>
+    <p id="album" aria-live="polite"></p>
+</div>
+<div id="flash" aria-hidden="true"></div>
 
 <section id="menu" class="screen">
     <div class="title"><p>Lumi World</p><h1>Aqua<br>Adventures</h1></div>
@@ -36,10 +46,10 @@
 
 <section id="pause" class="screen panel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
     <h2 id="pauseTitle">Floating</h2>
-    <div class="row"><button type="button" class="primary" id="resume">Keep swimming</button><button type="button" id="openJournal">Journal</button><button type="button" id="beach">Back to the beach</button><button type="button" id="kingdom" hidden>Coral Kingdom</button><button type="button" id="caves" hidden>Crystal Caves</button><button type="button" id="city" hidden>Sunken Atlantis</button><button type="button" id="tropics" hidden>Tropical Paradise</button><button type="button" data-open="settings">Settings</button><button type="button" id="quit">Title screen</button></div>
+    <div class="row"><button type="button" class="primary" id="resume">Keep swimming</button><button type="button" id="openJournal">Journal</button><button type="button" id="beach">Back to the beach</button><button type="button" id="kingdom" hidden>Coral Kingdom</button><button type="button" id="caves" hidden>Crystal Caves</button><button type="button" id="city" hidden>Sunken Atlantis</button><button type="button" id="tropics" hidden>Tropical Paradise</button><button type="button" id="abyss" hidden>The Abyss</button><button type="button" id="forgotten" hidden>Forgotten Ocean</button><button type="button" id="skywater" hidden>Skywater Islands</button><button type="button" data-open="settings">Settings</button><button type="button" id="quit">Title screen</button></div>
     <dl class="keys">
         <div><dt>W A S D</dt><dd>Walk and swim</dd></div><div><dt>Mouse</dt><dd>Look around</dd></div><div><dt>Space</dt><dd>Jump, swim up</dd></div><div><dt>C</dt><dd>Dive, swim down</dd></div>
-        <div><dt>Shift</dt><dd>Faster</dd></div><div><dt>Q or right click</dt><dd>Burst of speed</dd></div><div><dt>E</dt><dd>Talk, read, turn, pick up, throw, ride, fish, climb aboard</dd></div><div><dt>J</dt><dd>Journal and map</dd></div><div><dt>F</dt><dd>Sea scooter</dd></div><div><dt>V</dt><dd>Look out from inside the submarine</dd></div><div><dt>Esc</dt><dd>Pause</dd></div>
+        <div><dt>Shift</dt><dd>Faster</dd></div><div><dt>Q or right click</dt><dd>Burst of speed</dd></div><div><dt>E</dt><dd>Talk, read, turn, pick up, throw, ride, fish, climb aboard</dd></div><div><dt>J</dt><dd>Journal and map</dd></div><div><dt>F</dt><dd>Sea scooter</dd></div><div><dt>V</dt><dd>Look out from inside the submarine</dd></div><div><dt>O</dt><dd>Camera</dd></div><div><dt>X, G, T</dt><dd>Ocean sense, water pulse and tide door, once you have them</dd></div><div><dt>Esc</dt><dd>Pause</dd></div>
     </dl>
     <p>Lumi can stay under water as long as it likes.</p>
 </section>

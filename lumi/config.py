@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 # --- PATHS ---
-VERSION = '1.3.2'
+VERSION = '1.4.0'
 FROZEN = getattr(sys, 'frozen', False)   # True in the installed (PyInstaller) build
 BASE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # where the code and ui/ are
 ENTRY_SCRIPT = BASE_DIR / 'island7.py'
@@ -45,6 +45,7 @@ DEFAULT_CONFIG = {
     "scroll_volume": True,
     "motion": "system",                # "system" follows Windows; or "full" / "subtle" / "off"
     "lumi_visible": True,
+    "lumi_layout": "under",            # where Lumi sits: "under" the island, or in the "pill" itself (ui/island-pill.js)
     "lumi_idle": "peek",               # "peek": tucked under the island until Lumi has something to say; "always"
     "lumi_color": "cloud",             # one of LUMI_COLORS; the Classic skin's colour
     "skin": "classic",                 # one of SKINS
@@ -104,6 +105,7 @@ DEFAULT_CONFIG = {
     "voice_hotkey": "",                # talk to Lumi from anywhere; hold it to talk, or press it once. "" for none
     "voice_notice_seen": False,        # the destinations the voice notice last described; it shows again when they change
     "live_notice_seen": False,
+    "phone": {},                       # the paired phone: id, name, the hash of its key, and since when (phone_link.py)
     "onboarding_done": False,
 }
 
@@ -119,7 +121,7 @@ EDITABLE = {
     'anchor': str, 'monitor': int, 'auto_start': bool, 'hide_in_fullscreen': bool, 'scroll_volume': bool,
     'motion': str, 'lumi_visible': bool, 'hotkey': str, 'voice_mode': str, 'voice_engine': str, 'voice_name': str, 'live_model': str,
     'ai_provider': str, 'gemini_model': str, 'gemini_backup_model': str, 'claude_model': str, 'openai_model': str, 'custom_model': str, 'custom_url': str,
-    'lumi_color': str, 'skin': str, 'seasonal_skins': bool, 'sounds': bool, 'sound_volume': int, 'celebrations': bool, 'weekly_summary': bool, 'lumi_idle': str,
+    'lumi_color': str, 'skin': str, 'seasonal_skins': bool, 'sounds': bool, 'sound_volume': int, 'celebrations': bool, 'weekly_summary': bool, 'lumi_idle': str, 'lumi_layout': str,
     'agent_watch': bool, 'island_priority': str,
     'pet_name': str, 'personality': str, 'accessory': str,
     'react_to_pc': bool, 'outfits': bool, 'weather_city': str, 'snacks': bool, 'checkin': bool,

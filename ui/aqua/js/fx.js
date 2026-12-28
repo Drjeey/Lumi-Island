@@ -91,6 +91,8 @@ export function createFx(scene, water, settings) {
         leap: (x, y, z, s) => crown(x, y, z, s),
         ashore: (x, y, z) => effects.wade(x, y, z, 0.6),
         burst: (x, y, z) => bubbles(26, x, y, z, 0.5, 0.15),
+        spring: (x, y, z) => { for (let i = many(14); i--;) { const a = Math.random() * 6.28, v = any(1, 3); put(FOAM, x + Math.cos(a) * 0.5, y + 0.1, z + Math.sin(a) * 0.5, Math.cos(a) * v, any(0.4, 2), Math.sin(a) * v, any(0.08, 0.2), any(0.5, 1), [0xBCE896, 0xFFFFFF, 0xFFD0E0][i % 3]); } },
+        bubble: (x, y, z) => { for (let i = many(16); i--;) { const a = i / 16 * 6.28; put(DROP, x + Math.cos(a) * 0.5, y + 0.1, z + Math.sin(a) * 0.5, Math.cos(a) * 2.2, any(0.2, 1.4), Math.sin(a) * 2.2, any(0.06, 0.14), 0.6, 0xCFF6FF); } },
         jump: () => {}, land: (x, y, z) => { for (let i = many(6); i--;) put(FOAM, x + any(-0.5, 0.5), floorAt(x, z) + 0.1, z + any(-0.5, 0.5), any(-1, 1), any(0.2, 0.7), any(-1, 1), 0.3, 0.5, 0xF6DFB0, 0.6); },
         // sand stirred up from the bottom: it hangs, spreads and thins out
         silt: (x, y, z, s) => { for (let i = many(5 + s * 9); i--;) { const a = Math.random() * 6.28, v = any(0.2, 0.9) * s; put(FOAM, x + Math.cos(a) * s * 0.3, y + 0.08, z + Math.sin(a) * s * 0.3, Math.cos(a) * v, any(0.1, 0.55) * s, Math.sin(a) * v, any(0.14, 0.4) * (0.5 + s * 0.5), any(1.1, 2.6), 0xCDBB90, 0.45); } },
@@ -121,6 +123,8 @@ export function createFx(scene, water, settings) {
             if (s.mode === 'under') {
                 const floor = floorAt(cx, cz), over = s.y - floor;  // swimming low stirs up the sand
                 if (over < 1.1 && s.speed > 2 && floor < -1) { wake.silt = (wake.silt || 0) - dt * settings.particles * (2 + s.speed) * (1.2 - over); while (wake.silt < 0) { wake.silt++; put(FOAM, cx - fx * 0.8 + any(-0.5, 0.5), floor + 0.1, cz - fz * 0.8 + any(-0.5, 0.5), -fx * 0.3 + any(-0.3, 0.3), any(0.15, 0.6), -fz * 0.3 + any(-0.3, 0.3), any(0.2, 0.5), any(1, 2.2), 0xCDBB90, 0.4); } }
+                // on a dark night the sea itself lights up where it is stirred
+                if (settings.glow > 0.4 && s.speed > 1.2) { wake.glow = (wake.glow || 0) - dt * settings.particles * settings.glow * (6 + s.speed * 3.4); while (wake.glow < 0) { wake.glow++; put(SPARK, cx - fx * 0.5 + any(-0.8, 0.8), cy + any(-0.7, 0.7), cz - fz * 0.5 + any(-0.8, 0.8), any(-0.25, 0.25), any(-0.15, 0.25), any(-0.25, 0.25), any(0.05, 0.15), any(0.8, 2.2), Math.random() < 0.8 ? 0x5FF0FF : 0x9FFFC8); } }
                 wake.breath -= dt;
                 if (wake.breath < 0) { wake.breath = any(1.8, 3.4); effects.breath(cx + fx * 0.75, cy + 0.1, cz + fz * 0.75); }
                 wake.trail -= dt * settings.particles * (s.burst > 0 ? 70 : s.speed > 6.3 ? 26 : s.speed > 2 ? 6 : 0);
@@ -160,7 +164,7 @@ export function createFx(scene, water, settings) {
                     const slow = Math.exp(-dt * 1.7), rise = 0.7 + p.size * 7;
                     p.vx *= slow; p.vz *= slow; p.vy += (rise - p.vy) * (1 - slow);
                     p.x += Math.sin(p.life * 7 + p.sway) * dt * 0.35; p.z += Math.cos(p.life * 6 + p.sway) * dt * 0.35;
-                    if (p.y > -0.05) p.life = 0;
+                    if (p.y > -0.05 && p.y < 14) p.life = 0;
                 } else { const slow = Math.exp(-dt * 2.4); p.vx *= slow; p.vy *= slow; p.vz *= slow; }
                 p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt;
                 pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;

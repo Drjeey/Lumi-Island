@@ -20,7 +20,10 @@ const COMPACT_WIDTH = { '': 120, toast: 240, volume: 210, focus: 164, stopwatch:
 function syncCompactWidth(act) {
     let width = act === 'status' ? parseFloat(dom.island.style.getPropertyValue('--status-w')) || 168 : COMPACT_WIDTH[act] ?? 120;
     if (act === 'focus') width += (focusPaused || focusKind === 'break' ? 50 : 0) + (dom.focusAgent.hidden ? 0 : 32);
-    document.body.style.setProperty('--w', width + 'px');
+    const now = dom.island.offsetWidth;  // read before anything changes: reading between two changes would start one early
+    const wide = window.sizePill ? sizePill(act, width) : width;
+    document.body.style.setProperty('--w', wide + 'px');
+    if (wide + 1 < now && window.holdShrink) queueMicrotask(holdShrink);
 }
 
 // --- a second activity, split off to the right of the island ---
@@ -159,30 +162,37 @@ function coverColour(px) {
     return `hsl(${Math.round((Math.atan2(best[2], best[1]) * 180 / Math.PI + 360) % 360)} 80% 74%)`;
 }
 
-// --- your day as a strip of sky: morning to night, what you did, what's still to come, and where you are now ---
-let dayDone = [];
-const SKY = [['night', 0], ['morning', 6], ['afternoon', 12], ['evening', 18]];
-function dayScale(now, done, coming) {
-    const hour = t => t.getHours() + t.getMinutes() / 60, today = now.toDateString();
-    const starts = done.map(s => { const [h, m] = s.end.split(':').map(Number); return { to: h + m / 60, from: Math.max(0, h + m / 60 - s.minutes / 60), minutes: s.minutes }; });
-    const from = hour(now) < 6 || starts.some(s => s.from < 6) ? 0 : 6;  // the small hours only show if you were up
-    const place = h => 100 * (h - from) / (24 - from);
-    const dots = coming.map(r => ({ text: r.text, when: new Date(r.due * 1000) })).filter(r => r.when.toDateString() === today).map(r => ({ ...r, left: place(hour(r.when)) }));
-    return { from, now: place(hour(now)), done: starts.map(s => ({ left: place(s.from), width: place(s.to) - place(s.from), minutes: s.minutes })), dots };
+// --- the top of the dashboard: the time, and the next thing coming (a reminder today first, then whichever is sooner) ---
+function comingUp(now, reminders, deadline, days) {
+    const r = reminders.find(x => x.due * 1000 > now), midnight = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).getTime();
+    if (r && (!deadline || r.due * 1000 < midnight(Math.max(days, 1)))) {
+        const min = Math.ceil((r.due * 1000 - now) / 60000), when = new Date(r.due * 1000);
+        const day = r.due * 1000 < midnight(1) ? '' : r.due * 1000 < midnight(2) ? 'tomorrow' : when.toLocaleDateString([], { weekday: 'long' });
+        return { kind: 'remind', text: r.text, lead: day || (min < 60 ? `in ${min} min` : `in ${Math.floor(min / 60)} h` + (min % 60 ? ` ${min % 60} min` : '')), time: clockAt(when) };
+    }
+    if (deadline) return { kind: 'due', text: deadline.title, lead: days > 1 ? `in ${days} days` : days === 1 ? 'tomorrow' : days === 0 ? 'today' : 'overdue', time: 'deadline' };
+    return null;
 }
+let dayTimer = null;
 function renderDay() {
-    const now = new Date(), s = dayScale(now, dayDone, upcoming), rail = $('day-rail');
-    const make = (tag, cls, left, text) => { const e = document.createElement(tag); e.className = cls; if (left !== undefined) e.style.setProperty('--x', left.toFixed(2) + '%'); if (text) e.textContent = text; return e; };
-    rail.replaceChildren(...SKY.filter(([, h]) => h >= s.from).map(([name]) => make('b', name)), make('i', 'past', s.now),
-        ...s.done.map(d => { const e = make('i', 'done', d.left); e.style.width = d.width + '%'; e.title = `${d.minutes} min focused`; return e; }),
-        ...s.dots.map(d => { const e = make('i', 'dot', d.left); e.title = `${d.text}, ${clockAt(d.when)}`; return e; }), make('i', 'now', s.now));
-    // The next reminder is named beside "Now" when there's room for both
-    const next = s.dots.find(d => d.left - s.now > 24);
-    $('day-names').replaceChildren(make('span', 'here', s.now, 'Now'), ...(next ? [make('span', 'ellipsis', next.left, next.text)] : []));
-    $('day-times').replaceChildren(make('span', 'here', s.now, clockAt(now)), ...(next ? [make('span', '', next.left, clockAt(next.when))] : []));
-    const minutes = dayDone.reduce((sum, d) => sum + d.minutes, 0), count = s.dots.length;
-    rail.setAttribute('aria-label', `Your day: ${minutes} minutes focused, ${count ? `${count} ${count === 1 ? 'reminder' : 'reminders'} to come, the next at ${clockAt(s.dots[0].when)}` : 'no more reminders'}`);
+    clearTimeout(dayTimer);
+    if (state !== 'dashboard') return;
+    const now = new Date(), deadline = nextDeadline(), next = comingUp(now, upcoming, deadline, deadline ? daysLeft(deadline.date) : 0), button = $('day-next');
+    const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(now), half = parts.find(p => p.type === 'dayPeriod');
+    $('day-clock').textContent = parts.filter(p => p !== half).map(p => p.value).join('').trim();
+    $('day-half').textContent = half ? half.value : '';
+    $('day-date').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    button.hidden = !next;
+    if (next) {
+        button.dataset.tool = next.kind;
+        $('day-what').textContent = next.text;
+        $('day-lead').textContent = next.lead;
+        $('day-when').textContent = next.time;
+        button.setAttribute('aria-label', `${next.text}, ${next.lead}, ${next.time}. Open ${next.kind === 'due' ? 'deadlines' : 'reminders'}`);
+    }
+    dayTimer = setTimeout(renderDay, 60050 - now % 60000);  // as the minute turns, while the dashboard is open
 }
+$('day-next').addEventListener('click', e => { e.stopPropagation(); if (e.currentTarget.dataset.tool === 'due') quickDeadlines(deadlineList); else openTool('remind'); });
 
 // --- the focus panel: the last seven days, and the minutes of this session ---
 let focusShare = 0;  // how much of the session is still ahead, 1 to 0

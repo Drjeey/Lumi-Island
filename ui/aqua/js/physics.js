@@ -4,6 +4,11 @@ import { TICK, GRID, HALF, heights, floorAt, rocks, rockSkin, solids, SLAB, LIGH
 import { blocks, pillars, domes, DOORS, SHELF } from './city.js';
 import { rockface, CURTAIN, SEAL, GREAT, MIRRORS, HOARD } from './caves.js';
 import { POSTS, STONES } from './tropics.js';
+import { SKYISLES, topOf, bottomOf, outOf } from './skyland.js';
+import { LEAVES, COLUMNS, FOUNTAIN } from './skywater.js';
+import { DOOR, COLUMNS_ } from './abyss.js';
+import { HULLS, CABIN, SLEEPER } from './oldsea.js';
+import { RINGSTONES } from './world.js';
 import { waterAt, slopeAt } from './waves.js';
 
 const STILL = 0, MOVING = 1, SIGHT = 2;  // SIGHT is only for the camera's ray: it meets still things
@@ -91,6 +96,24 @@ export async function createPhysics() {
     for (const p of POSTS) add(new J.CylinderShape(p.h / 2, p.r, 0.05, null), p.x, p.y + p.h / 2, p.z, false);
     STONES.forEach((p, i) => { shut['stone' + i] = add(new J.SphereShape(p.r, null), p.x, p.y + p.r * 0.7, p.z, false); });
     for (const p of [...palms, ...ISLAND_PALMS]) add(new J.CylinderShape(2.5, 0.28, 0.05, null), p.x, p.y + 2, p.z, false);
+
+    // The Abyss and the Forgotten Ocean: columns, hulls, and two doors
+    for (const p of [...COLUMNS_, ...COLUMNS]) add(new J.CylinderShape(p.h / 2, p.r, 0.05, null), p.x, p.y + p.h / 2, p.z, false);
+    for (const h of HULLS) turned(h.half, h.x, h.y, h.z, h.turn);
+    for (const p of RINGSTONES) turned([0.85, p.h / 2, 0.45], p.x, p.y + p.h / 2 - 0.4, p.z, p.a);
+    for (const [p, up] of [[SLEEPER.head, 1.5], [SLEEPER.hand, 0.3]]) add(new J.SphereShape(p.r, null), p.x, p.y + up, p.z, false);
+    shut.hush = turned(DOOR.half, DOOR.x, DOOR.y + DOOR.half[1] - 0.4, DOOR.z, DOOR.turn); shut.cabin = turned(CABIN.half, CABIN.x, CABIN.y + 2.2, CABIN.z, CABIN.turn);
+    // The islands in the air: meadow, lake bed and underside as one skin, and the leaves between them
+    for (const i of SKYISLES) {
+        const N = 44, M = 13, at = (k, m, low) => { const a = k / N * Math.PI * 2, d = m / M; let far = i.r; for (let n = 0; n < 6; n++) far = i.r / Math.max(0.01, outOf(i, i.x + Math.cos(a) * i.r, i.z + Math.sin(a) * i.r)); const x = i.x + Math.cos(a) * far * d * 0.999, z = i.z + Math.sin(a) * far * d * 0.999; return [x, low ? bottomOf(i, x, z) : topOf(i, x, z), z]; };
+        const list = []; for (const low of [false, true]) for (let m = 0; m < M; m++) for (let k = 0; k < N; k++) { const a = at(k, m, low), b = at(k + 1, m, low), c = at(k, m + 1, low), d = at(k + 1, m + 1, low); if (low) { list.push([a, b, d]); if (m) list.push([a, d, c]); else list[list.length - 1] = [a, d, c]; } else { list.push([a, d, b]); if (m) list.push([a, c, d]); else list[list.length - 1] = [a, c, d]; } }
+        for (let k = 0; k < N; k++) { const a = at(k, M, false), b = at(k + 1, M, false), c = at(k, M, true), d = at(k + 1, M, true); list.push([a, d, b], [a, c, d]); }
+        const t3 = new J.TriangleList(), none = new J.PhysicsMaterialList(); t3.resize(list.length);
+        list.forEach((t, n) => { const q = t3.at(n); for (let c = 0; c < 3; c++) { const v = q.get_mV(c); v.x = t[c][0]; v.y = t[c][1]; v.z = t[c][2]; } });
+        const skin = new J.MeshShapeSettings(t3, none); add(made(skin), 0, 0, 0, false); J.destroy(skin); J.destroy(t3); J.destroy(none);
+    }
+    for (const p of LEAVES) add(new J.CylinderShape(0.14, p.r, 0.04, null), p.x, p.y - 0.14, p.z, false);
+    add(new J.CylinderShape(0.7, 0.8, 0.05, null), FOUNTAIN.x, FOUNTAIN.y + 0.5, FOUNTAIN.z, false);
 
     add(new J.CylinderShape(LIGHTHOUSE.h / 2, LIGHTHOUSE.r, 0.05, null), LIGHTHOUSE.x, LIGHTHOUSE.y + LIGHTHOUSE.h / 2 - 0.5, LIGHTHOUSE.z, false);
 

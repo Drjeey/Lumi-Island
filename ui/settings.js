@@ -23,6 +23,13 @@ function save(key, value, messageEl) {
     });
 }
 
+// Peeking is only for a Lumi that sits under the island
+function syncLumiRows() {
+    const shown = $('lumi_visible').checked;
+    $('row-lumi-layout').classList.toggle('disabled', !shown);
+    $('row-lumi-idle').classList.toggle('disabled', !shown || $('lumi_layout').value === 'pill');
+}
+
 function syncPositionRow() {
     const free = document.querySelector('input[name=anchor]:checked')?.value === 'free';
     $('row-monitor').classList.toggle('disabled', free);
@@ -56,7 +63,8 @@ function load() {
         $('monitor').value = String(Math.min(values.monitor, monitors.length - 1));
         $('motion').value = values.motion === 'reduced' ? 'off' : values.motion; // older setting name
         $('lumi_idle').value = values.lumi_idle === 'always' ? 'always' : 'peek';
-        $('row-lumi-idle').classList.toggle('disabled', !values.lumi_visible);
+        $('lumi_layout').value = values.lumi_layout === 'pill' ? 'pill' : 'under';
+        syncLumiRows();
         $('hotkey').value = values.hotkey;
         $('voice_mode').value = values.voice_mode;
         $('voice_hotkey').value = values.voice_hotkey || '';
@@ -398,7 +406,8 @@ $('monitor').addEventListener('change', () => save('monitor', parseInt($('monito
 $('island_priority').addEventListener('change', () => save('island_priority', $('island_priority').value));
 $('motion').addEventListener('change', () => save('motion', $('motion').value));
 $('lumi_idle').addEventListener('change', () => save('lumi_idle', $('lumi_idle').value));
-$('lumi_visible').addEventListener('change', () => $('row-lumi-idle').classList.toggle('disabled', !$('lumi_visible').checked));
+$('lumi_layout').addEventListener('change', () => { save('lumi_layout', $('lumi_layout').value); syncLumiRows(); });
+$('lumi_visible').addEventListener('change', syncLumiRows);
 // The volume only matters with sounds on; letting go of the slider plays a jingle at the new volume
 function syncSoundRow() {
     $('row-volume').classList.toggle('disabled', !$('sounds').checked);

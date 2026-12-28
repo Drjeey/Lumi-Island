@@ -71,7 +71,7 @@ function showBubble(text, time = 4000, isError = false) {
 function hideBubble() { clearTimeout(bubbleTimer); dom.bubble.classList.remove('visible'); syncPeek(); trackHitAreas(400); }
 
 // --- CARD (tour steps, and questions like "Take a break?") ---
-let cardActions = null, cardShrinkingTo = null, cardShrinkTimer = null;
+let cardActions = null, cardShrinkingTo = null, cardShrinkTimer = null, cardDrawnAt = 0;
 let reminderShowing = null, reminderSeen = null;
 const CARD_LINGER_MS = 250;  // long enough for the click area behind the card to be repainted
 function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary, choices = [] }) {
@@ -100,8 +100,9 @@ function showCard({ html, step = '', primary, secondary, onPrimary, onSecondary,
     dom.cardSecondary.textContent = secondary || '';
     dom.cardSecondary.style.display = secondary ? '' : 'none';
     dom.card.classList.add('visible');
+    if (!before) cardDrawnAt = performance.now() + 100;  // its click area is painted after the card is on screen, never before
     syncPeek();
-    dom.card.style.top = (lumiTop(state) + 62) + 'px';
+    dom.card.style.top = textTop() + 'px';
     const after = dom.card.getBoundingClientRect().height;
     if (after < before - 1) {  // shorter: hold the old height until the smaller paint is up
         cardShrinkingTo = after;
@@ -114,6 +115,7 @@ function hideCard() {
     cardActions = null;
     dom.card.classList.remove('visible');
     document.body.classList.remove('highlight-island', 'show-mic');
+    if (window.syncPillNear) syncPillNear();
     syncPeek();
     trackHitAreas(400);
 }
@@ -189,8 +191,10 @@ function peekTop() {
     return Math.max(PEEK_TOP, Math.ceil(bottom + 3 - worn.getBBox().y));  // 3px spare for Lumi's breathing
 }
 let peeking = false, peekTimer = null, previewing = false;
+// Settings, "Where Lumi sits": inside the island (island-pill.js) instead of under it
+const inPill = () => prefs.lumi_layout === 'pill' && !!prefs.lumi_visible;
 function wantsPeek() {
-    if (previewing || prefs.lumi_idle === 'always' || !prefs.lumi_visible || state !== 'idle' || overIsland || overLumi) return false;
+    if (inPill() || previewing || prefs.lumi_idle === 'always' || !prefs.lumi_visible || state !== 'idle' || overIsland || overLumi) return false;
     if (dom.bubble.classList.contains('visible') || dom.card.classList.contains('visible') || tourStep >= 0) return false;
     if (pc.password || pc.downloading) return false;  // out where you can see what it's doing
     const s = lumiState.snapshot();
@@ -226,7 +230,8 @@ function onPc(d) {
 let previewProp = null, shownProps = '';
 function syncProps() {
     const worn = previewProp ? [previewProp]
-        : lumiProps({ enabled: prefs.outfits !== false, playing: !!(media.active && media.playing), raining: !!prefs.raining, hour: new Date().getHours() });
+        : lumiProps({ enabled: prefs.outfits !== false, playing: !!(media.active && media.playing), raining: !!prefs.raining, hour: new Date().getHours() })
+        .filter(name => !inPill() || name === 'headphones');  // there's no room in the pill for what Lumi holds
     if (worn.join() === shownProps) return;
     shownProps = worn.join();
     $('lumi-props').innerHTML = worn.map(name => LUMI_PROP_ART[name]).join('');  // fixed art from lumi-extras.js
@@ -598,6 +603,8 @@ function applyPrefs(p) {
     setSkin(prefs.skin || 'classic');
     nameFixedText(petName());
     setAccessory(prefs.accessory || 'none');
+    document.body.classList.toggle('in-pill', inPill());
+    if (!inPill() && window.leavePill) leavePill();
     placeLumi();  // a flower or crown changes how far Lumi peeks out
     syncProps();
     syncPeek();
@@ -654,11 +661,17 @@ function lumiTop(st) {
     if (SIZED_PANELS.includes(st)) return dom.island.offsetTop + parseFloat(dom.island.style.height || 300) + 16;
     return LUMI_TOP[st] ?? 60;
 }
+// Where a card goes: under Lumi, or with Lumi in the pill, joined to the island (or just under an open panel)
+function textTop() {
+    if (!inPill()) return lumiTop(state) + 62;
+    return state === 'idle' ? dom.island.offsetTop : lumiTop(state) - 8;
+}
 function placeLumi() {
+    if (inPill() && window.placeInPill) { placeInPill(); return; }
     const top = lumiTop(state);
     dom.lumi.style.top = top + 'px';
     dom.bubble.style.top = (top + 60) + 'px';
-    dom.card.style.top = (top + 62) + 'px';
+    dom.card.style.top = textTop() + 'px';
 }
 
 function setIslandState(st) {
@@ -695,6 +708,7 @@ const nextDeadline = () => deadlineList.find(item => daysLeft(item.date) >= -7);
 function setDeadlines(items) {
     deadlineList = items || [];
     if (state === 'idle') renderCompact();
+    if (state === 'dashboard') renderDay();
     trackHitAreas(500);
 }
 setInterval(() => { if (state === 'idle' && deadlineList.length) renderCompact(); }, 60000);  // the day rolls over
@@ -735,6 +749,7 @@ function renderCompact() {
     // What a screen reader hears, and what Enter will open
     else dom.island.setAttribute('aria-label', compactLabel(act));
     syncCompactWidth(act);
+    if (inPill()) placeLumi();
     renderMini(act);
 }
 function compactLabel(act) {
@@ -831,6 +846,14 @@ window.updateState = function(msg) {
         }
         case 'onboard': startOnboarding(); return;
         case 'guide': startGuide(data.id); return;
+        // Lumi hops to the phone, or back; the prefs that hide or show it are sent alongside
+        case 'hop': {
+            dom.lumi.classList.remove('hop-away', 'hop-home');
+            void dom.lumi.offsetWidth;
+            dom.lumi.classList.add(data.away ? 'hop-away' : 'hop-home');
+            setTimeout(() => dom.lumi.classList.remove('hop-away', 'hop-home'), 650);
+            return;
+        }
         case 'lumi_action': showToast(data.text); celebrate(); return; // older tools; receipts replace this
         case 'activity': onActivity(data); return;
         case 'chat_delta': onChatDelta(data); return;
@@ -967,7 +990,6 @@ window.updateState = function(msg) {
 
     if (st === 'music') renderSong();
     if (st === 'dashboard' && 'ram' in data) {
-        dayDone = data.day || [];
         upcoming = data.upcoming || upcoming;
         renderDay();
         if (data.today) focusInfo.today = data.today;
@@ -1051,11 +1073,9 @@ $('fp-pause').addEventListener('click', () => call('toggle_focus_pause'));
 let focusPaused = false, focusEnd = '';
 function renderDashNow() {
     const today = (focusInfo.today || {}).minutes || 0;
-    const soon = !focusRunning && nextReminder();  // what's coming matters more than what's been
-    $('dash-now').classList.toggle('coming', !!soon);
-    $('dash-big').textContent = focusRunning ? dom.focusTime.textContent : soon ? shortTo(soon) : '';
-    if (!focusRunning && !soon) $('dash-big').innerHTML = bigSpan(today);
-    $('dash-sub').textContent = soon ? soon.text : focusRunning ? (focusPaused ? 'paused' : focusKind === 'break' ? 'left of your break' : 'left of your focus') : 'focused today';
+    $('dash-big').textContent = focusRunning ? dom.focusTime.textContent : '';
+    if (!focusRunning) $('dash-big').innerHTML = bigSpan(today);
+    $('dash-sub').textContent = focusRunning ? (focusPaused ? 'paused' : focusKind === 'break' ? 'left of your break' : 'left of your focus') : 'focused today';
     $('dash-now').classList.toggle('break', focusRunning && focusKind === 'break');
 }
 
@@ -1429,7 +1449,7 @@ const agentShort = s => s.agent === 'claude' ? 'Claude' : 'Codex';
 const TAB_STATUS = { running: 'Working', done: 'Done', failed: 'Problem', stopped: 'Stopped' };
 let shownDots = '';
 function renderAgentPill(s) {
-    dom.agentCurrent.textContent = s.status === 'running' ? `${agentShort(s)} · ${s.current}`
+    dom.agentCurrent.textContent = s.status === 'running' ? (inPill() ? `${agentShort(s)} working` : `${agentShort(s)} · ${s.current}`)
         : s.status === 'done' ? `${s.agent_name} is done` : s.status === 'stopped' ? `${s.agent_name} stopped` : `${s.agent_name} hit a problem`;
     // Rebuilt only when the steps change: rebuilding on every update restarted the active dot's pulse before it showed
     const dots = s.nodes.filter(n => n.kind !== 'prompt').slice(-7).map(n => `<i class="${n.state}"></i>`).join('');
@@ -1726,6 +1746,7 @@ function startGrace() { graceUntil = performance.now() + 4000; pointerSeenInside
 function updatePointer() {
     pointerInside = overIsland || overLumi;
     syncPeek();  // the pointer coming near brings Lumi out
+    if (window.syncPillNear) syncPillNear();  // or the mic, with Lumi in the pill
     if (pointerInside) pointerSeenInside = true;
     if (pointerInside) clearTimeout(collapseTimer); else scheduleCollapse(600);
 }
@@ -1919,6 +1940,7 @@ function openCommandBar(pins) {
     statusActive = false;
     dom.cmdInput.value = '';
     renderCommand({ pins, results: [] });
+    syncCmdMic();
     setIslandState('command');
     setTimeout(() => dom.cmdInput.focus(), 30);
 }
@@ -1974,6 +1996,19 @@ function runCommand(item) {
     collapse();
 }
 
+// The bar's mic does what typing "talk" does. While Lumi is already busy with something, it stops that instead
+function syncCmdMic() {
+    const busy = !!currentRun, name = (busy ? 'Stop ' : 'Talk to ') + petName();
+    $('cmd-mic').classList.toggle('stop', busy);
+    $('cmd-mic-icon').setAttribute('href', busy ? '#i-stop' : '#i-mic');
+    $('cmd-mic').title = name;
+    $('cmd-mic').setAttribute('aria-label', name);
+}
+$('cmd-mic').addEventListener('mousedown', e => e.preventDefault());  // the keyboard stays in the field
+$('cmd-mic').addEventListener('click', () => {
+    if (currentRun || $('cmd-mic').classList.contains('stop')) { cancelRun(); syncCmdMic(); dom.cmdInput.focus(); }
+    else runCommand({ kind: 'command', id: 'talk' });
+});
 dom.cmdInput.addEventListener('input', () => {
     const seq = ++cmdSeq;
     call('search', dom.cmdInput.value).then(res => { if (res && seq === cmdSeq && state === 'command') renderCommand(res); });
@@ -2017,6 +2052,7 @@ const guideHtml = text => escapeHtml(withName(text, petName()).replace(/\{name\}
 function clearGuideMarks() {
     document.querySelectorAll('.guide-spot').forEach(el => el.classList.remove('guide-spot'));
     document.body.classList.remove('highlight-island', 'show-mic');
+    if (window.syncPillNear) syncPillNear();
 }
 function startOnboarding() { onboardingPending = true; startGuide('start'); }
 function startGuide(id) {
@@ -2043,6 +2079,7 @@ function showGuideStep() {
             onSecondary: () => { if (i > 0) { guide.i--; showGuideStep(); } else endTour(false); }
         });
         if (step.body) document.body.classList.add(step.body);
+        if (window.syncPillNear) syncPillNear();
         const spot = step.spot && document.querySelector(step.spot);
         if (spot) spot.classList.add('guide-spot');
         dom.cardPrimary.focus({ preventScroll: true });  // Enter for Next, Tab to Back or Close
@@ -2099,25 +2136,26 @@ const hitTargets = [
     { el: $('island-mini'), inset: 2, ellipse: true, moving: () => $('island-mini').classList.contains('shown') && !$('island-mini').getAnimations().length ? null : 'none' },
     // A closing card stays on screen a moment longer than this paint (island.css), so the paint never shows by itself;
     // a card getting shorter does the same (showCard)
-    { el: dom.card, inset: 2, shown: () => dom.card.classList.contains('visible'), height: () => cardShrinkingTo }
+    { el: dom.card, inset: 2, shown: () => dom.card.classList.contains('visible') && performance.now() > cardDrawnAt, height: () => cardShrinkingTo }
 ];
 let lastHitAreas = '', hitSeq = 0;
 
 function contentBottom() {
     let bottom = transitionHitBounds(dom.island).bottom;
-    if (prefs.lumi_visible) bottom = Math.max(bottom, transitionHitBounds(dom.lumi).bottom + 22);
+    if (prefs.lumi_visible && !inPill()) bottom = Math.max(bottom, transitionHitBounds(dom.lumi).bottom + 22);
     if (dom.bubble.classList.contains('visible')) bottom = Math.max(bottom, dom.bubble.getBoundingClientRect().bottom);
     // While a closed card is still on screen, the window mustn't shrink and cut it off
     if (getComputedStyle(dom.card).display !== 'none') bottom = Math.max(bottom, dom.card.getBoundingClientRect().bottom);
     return Math.ceil(bottom);
 }
 
-function reportHitAreas() {
+function reportHitAreas(painted) {
     const a = api();
     if (!a || !a.set_hit_areas) return false;
     const shapes = [];
     for (const t of hitTargets) {
         if (t.shown && !t.shown()) continue;
+        if (inPill() && (t.el === dom.lumiBody || t.el === dom.mic)) continue;  // the island is painted behind Lumi
         const covered = t.moving ? t.moving() : null;
         if (covered === 'none') continue;
         const style = getComputedStyle(t.el);
@@ -2125,7 +2163,9 @@ function reportHitAreas() {
         let conservative=false;
         if(t.el===dom.island) {
             const bounds=transitionHitBounds(dom.island);
-            if(bounds.changing) { const b=bounds.inner;r=new DOMRect(b.x,b.y,b.w,b.h);conservative=true; }
+            const held=bounds.changing && window.pillHeld ? pillHeld() : 0;
+            if(held) { r=new DOMRect(r.left,r.top,held,r.height);conservative=true; }
+            else if(bounds.changing) { const b=bounds.inner;r=new DOMRect(b.x,b.y,b.w,b.h);conservative=true; }
         }
         // A moving Lumi may have no common area at its old and new position. Leave its
         // hit paint out until it arrives instead of chasing it with a native bitmap.
@@ -2149,9 +2189,20 @@ function reportHitAreas() {
     const json = JSON.stringify(shapes) + bottom;
     if (json !== lastHitAreas) {
         lastHitAreas = json;
-        a.set_hit_areas(shapes, window.innerWidth, bottom, ++hitSeq).then(ok => { if (!ok) { lastHitAreas = ''; setTimeout(trackHitAreas, 300); } });
-    }
+        a.set_hit_areas(shapes, window.innerWidth, bottom, ++hitSeq, !!painted).then(ok => { if (painted) painted(); if (!ok) { lastHitAreas = ''; setTimeout(trackHitAreas, 300); } });
+    } else if (painted) painted();
     return true;
+}
+// Getting smaller, the island holds still until the click area painted behind it (window.py) has shrunk, a few hundredths
+// of a second. Otherwise that paint shows around it as a dark block
+function holdShrink() {
+    const moving = [dom.island, dom.lumi].flatMap(el => el.getAnimations()).filter(a => /^(width|height|left|top|border-.*radius)$/.test(a.transitionProperty));
+    if (!moving.length) return;
+    let held = true;
+    const go = () => { if (!held) return; held = false; for (const a of moving) if (a.playState === 'paused') a.play(); };
+    for (const a of moving) a.pause();
+    setTimeout(go, 350);  // never stuck, whatever happens to the paint
+    if (!reportHitAreas(() => requestAnimationFrame(go))) go();
 }
 
 let hitLoop = null, loopUntil = 0, runningTransitions = 0, lastTransitionEvent = 0;

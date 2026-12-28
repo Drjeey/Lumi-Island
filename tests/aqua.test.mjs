@@ -11,6 +11,16 @@ import { QUESTS, NAMES, RELICS, MAPS, CREATURES, PLACES, BADGES, GIFTS, TUNE, co
 import { createBoat, createSub, BOAT, SUB } from '../ui/aqua/js/craft.js';
 import { BERTHS, SUBDOCK, PARTS, IRON, COINS, LAMP, LIGHTHOUSE, ISLET, TRENCH, DEEPEST, HALF, shoreOf } from '../ui/aqua/js/world.js';
 import { waterAt } from '../ui/aqua/js/waves.js';
+import { dive, RINGSTONES } from '../ui/aqua/js/world.js';
+import { createRegions, ZONES } from '../ui/aqua/js/regions.js';
+import * as A from '../ui/aqua/js/abyss.js';
+import * as O from '../ui/aqua/js/oldsea.js';
+import * as K from '../ui/aqua/js/skywater.js';
+import { createWeather, skyAt, hourAt, WEATHERS } from '../ui/aqua/js/heavens.js';
+import * as E from '../ui/aqua/js/extras.js';
+import * as N from '../ui/aqua/js/nightlife.js';
+import * as G from '../ui/aqua/js/guide.js';
+import { layout } from '../ui/aqua/js/touch.js';
 import * as C from '../ui/aqua/js/caves.js';
 import { createMirrors, mirrorNear, ANSWERS } from '../ui/aqua/js/story.js';
 import { CAVES, inCaves } from '../ui/aqua/js/world.js';
@@ -217,14 +227,14 @@ test('shells, pale coral, houses and the chest all stand in open water', async (
 });
 
 test('every new shell can be swum to and picked up by touch', async () => {
+    const w = await lagoon(), l = w.lumi;
     for (let i = 12; i < shells.length; i++) {
         const s = shells[i];
-        const w = await lagoon(), l = w.lumi;
-        l.place(s.x, s.y + 0.2, s.z, 'under');
-        w.run(0.5);
+        dive.deep = true; l.place(s.x, s.y + 0.2, s.z, s.y > 20 ? 'land' : 'under');
+        w.run(0.5); dive.deep = false; if (s.y > 20) assert.ok(Math.abs(l.y - s.y) < 1.6, `sky shell ${i}: Lumi is at ${l.y.toFixed(1)}`);
         assert.ok(Math.hypot(l.x - s.x, l.z - s.z) < 1.5, `shell ${i}: pushed to ${l.x.toFixed(1)}, ${l.z.toFixed(1)}`);
-        w.physics.destroy();
     }
+    w.physics.destroy();
 });
 
 function swimTo(w, points, seconds, near = 2.2) {
@@ -317,7 +327,7 @@ const facts = (log, shellCount = 0, woken = 0) => known(log, Array.from({ length
 test('people, digging places, hiding places and stands are all in open water or on dry sand', () => {
     const open = p => rocks.every(r => Math.hypot((p.x - r.x) / (r.rx + 0.7), (p.y + 0.9 - r.y) / (r.ry + 0.7), (p.z - r.z) / (r.rz + 0.7)) > 1);
     for (const [name, p] of [...Object.entries(PEOPLE), ...Object.entries(DIGS), ...CHIMES.entries(), ...STANDS.entries()]) assert.ok(open(p), `${name} is inside a rock`);
-    for (const [name, p] of Object.entries(PEOPLE)) assert.equal(floorAt(p.x, p.z) > 0.3, ['pinch', 'pip', 'vesper', 'juno', 'kelo', 'bo'].includes(name), name);
+    for (const [name, p] of Object.entries(PEOPLE)) if (p.y < 20) assert.equal(floorAt(p.x, p.z) > 0.3, ['pinch', 'pip', 'vesper', 'juno', 'kelo', 'bo'].includes(name), name);
     for (const p of [...Object.values(DIGS), ...CHIMES]) assert.ok(p.y < -2.5, 'deep enough to dive to');
     for (const b of BABIES) assert.ok(rocks.every(r => Math.hypot((b.x - r.x) / r.rx, (b.y - r.y) / r.ry, (b.z - r.z) / r.rz) > 1.02), 'a little one is stuck');
     // one spin must never do two things
@@ -362,6 +372,8 @@ test('every errand can be finished, in order, with every reward', () => {
     assert.equal(say('oona'), 'offer'); PARTS.forEach((p, i) => log.push('part:' + i)); assert.equal(say('oona'), 'thanks'); assert.ok(log.includes('sub'));
     assert.match(errand(s()).title, /Oona could use a hand/); assert.equal(say('oona'), 'offer'); assert.equal(errand(s()).at, IRON[0]); log.push('iron:0', 'iron:1', 'iron:2');
     assert.equal(say('oona'), 'thanks'); assert.ok(log.includes('strong')); assert.match(errand(s()).title, /lighthouse/); assert.equal(say('pip'), 'offer'); assert.equal(errand(s()).at, LAMP); log.push('lamp'); assert.equal(say('pip'), 'thanks');
+    const next = (id, ready, gift) => { assert.equal(say(id), 'offer', id); assert.equal(talk(id, s()).kind, 'wait', id); assert.ok(errand(s()), id); log.push(...ready); assert.equal(say(id), 'thanks', id); if (gift) assert.ok(log.includes(gift), gift); };
+    next('oona', ['signal:0', 'signal:1', 'signal:2'], 'helmet');
     // Sunken Atlantis: the watchers, the stone pages, the wheels and the globe
     assert.equal(errand(s()).at, PEOPLE.bram); assert.equal(say('bram'), 'offer'); log.push('met:bram', 'palace'); assert.equal(say('bram'), 'thanks');
     assert.equal(errand(s()).at, PEOPLE.orin); assert.equal(say('orin'), 'offer'); PAGES.forEach((p, i) => { assert.equal(talk('orin', s()).kind, 'wait'); log.push('page:' + i); }); assert.equal(say('orin'), 'thanks');
@@ -375,6 +387,9 @@ test('every errand can be finished, in order, with every reward', () => {
     assert.equal(errand(s()).at, PEOPLE.bo); assert.equal(say('bo'), 'offer'); T.STONES.forEach((p, i) => { assert.equal(errand(s()).at, p); log.push('stone:' + i); }); assert.equal(say('bo'), 'thanks');
     assert.equal(say('bo'), 'offer'); T.LANTERNS.forEach((p, i) => { assert.equal(talk('bo', s()).kind, 'wait'); log.push('lantern:' + i); }); assert.equal(say('bo'), 'thanks'); assert.ok(log.includes('garland'));
     assert.equal(errand(s()).at, PEOPLE.kelo); assert.equal(say('kelo'), 'offer'); log.push('place:dot', 'place:west'); assert.equal(talk('kelo', s()).kind, 'wait'); log.push('place:ring'); assert.equal(say('kelo'), 'thanks'); assert.ok(log.includes('sail'));
+    // the Abyss, the Skywater Islands and the Forgotten Ocean, each played through its own rules
+    assert.equal(errand(s()).at, PEOPLE.nell); next('nell', [0, 1, 2, 3, 4].map(i => 'bloom:' + i), 'sense'); next('odo', [0, 1, 2, 3].map(i => 'piece:' + i)); next('odo', ['hush', 'song'], 'pulse');
+    assert.equal(errand(s()).at, PEOPLE.nim); next('nim', ['bell:0', 'bell:1', 'bell:2'], 'glider'); next('alba', [0, 1, 2, 3, 4, 5].map(i => 'sky:' + i), 'hop'); assert.equal(errand(s()).at, PEOPLE.captain); next('captain', ['cabin', 'sextant'], 'portal'); next('isla', ['wander']);
     assert.equal(errand(s()), null); assert.ok(QUESTS.every(q => log.includes('done:' + q.id)));
     assert.deepEqual(clean(log), log, 'everything earned survives a save');
 });
@@ -530,7 +545,7 @@ test('the city keeps clear of its people, its dragon, its streams and the shells
     assert.ok(DRAGON.parts > 9);
     for (const s of STREAMS) for (let t = 0; t <= 1; t += 0.02) { const [x, y, z] = ['x', 'y', 'z'].map(k => s.a[k] + (s.b[k] - s.a[k]) * t); assert.ok(!inside(x, y, z, 0.6), `stream in a wall at ${x.toFixed(1)}, ${z.toFixed(1)}`); }
     for (const id of ['bram', 'orin', 'sela']) { const p = PEOPLE[id]; assert.ok(inCity(p.x, p.z) < 1 && !inside(p.x, p.y + 1, p.z, 0.3), id); }
-    const count = [0, 0, 0, 0, 0]; shells.forEach((s, i) => { count[shellArea(i)]++; assert.equal(shellArea(i) === 2, inCity(s.x, s.z) < 1.15, 'shell ' + i); }); assert.deepEqual(count, [LAGOON_SHELLS, KINGDOM_SHELLS, 6, 6, 6]);
+    const count = [0, 0, 0, 0, 0, 0, 0, 0]; shells.forEach((s, i) => { count[shellArea(i)]++; assert.equal(shellArea(i) === 2, inCity(s.x, s.z) < 1.15, 'shell ' + i); }); assert.deepEqual(count, [LAGOON_SHELLS, KINGDOM_SHELLS, 6, 6, 6, 6, 6, 6]);
     assert.ok(Math.hypot(STAR.x - GLOBE.x, STAR.z - GLOBE.z) > 12);
 });
 
@@ -661,4 +676,86 @@ test('a school opens up for a giant, and one that strays comes back', () => {
     for (let i = 0; i < 2400; i++) { school.step(1 / 30, nobody); if (school.stray) strayed++; } assert.ok(strayed > 100 && strayed < 2000);
     const mid = k => school.fish.reduce((a, f) => a + f[k], 0) / school.fish.length, giant = { x: mid('x'), y: mid('y'), z: mid('z'), r: 1.6 };
     for (let i = 0; i < 90; i++) school.step(1 / 30, nobody, [giant]); assert.ok(school.fish.every(f => Math.hypot(f.x - giant.x, f.y - giant.y, f.z - giant.z) > 1.4));
+});
+
+// --- the last three regions: the Abyss, the Forgotten Ocean, the Skywater Islands ---
+// A small stand-in for main.js: it keeps the words, opens the doors and lets Lumi be moved about
+async function region(words = []) {
+    const w = await lagoon(), told = []; let log = words; const g = { lumi: () => w.lumi, facts: () => facts(log), gain: list => { log = [...new Set([...log, ...list])]; return list; }, note: t => told.push(t), toast() {}, announce: n => told.push(n), time: () => w.now(), sound() {}, fx() {}, joy() {}, open: k => w.physics.open(k), bell() {}, ringing() {}, rainbow() {}, wake() {}, enter: z => told.push(z ? z.id : '') };
+    const r = createRegions(g), swim = (seconds, input) => w.run(seconds, input, () => r.tick(TICK, '', null, w.lumi.mode === 'under'));
+    return { ...w, r, swim, told, has: x => log.includes(x) };
+}
+test('everything to find in the new regions stands in open water, and no animal swims through rock', () => {
+    const inside = (p, up = 0.9) => rocks.some(k => Math.hypot((p.x - k.x) / k.rx, (p.y + up - k.y) / k.ry, (p.z - k.z) / k.rz) < 1);
+    for (const [name, list] of Object.entries({ bloom: A.BLOOMS, piece: A.PIECES, plate: A.PLATES, bell: O.SHIPBELLS, lamp: O.LAMPS, signal: A.SIGNALS })) list.forEach((p, i) => assert.ok(!inside(p) && p.y >= floorAt(p.x, p.z) - 0.1, `${name} ${i}`));
+    const o = {}; for (let t = 0; t < 400; t += 0.5) for (const [name, p] of [['angler', A.anglerAt(0, t, {})], ['mother', A.motherAt(t, {})], ['chain', A.chainAt(t, 0, {})], ['oarfish', O.oarAt(t, 0, {})], ['Wander', O.wanderAt(t, {})]]) { assert.ok(p.y - 1 > floorAt(p.x, p.z), `${name} in the sand at ${t}`); assert.ok(!inside(p, 0), `${name} in a rock at ${t}`); }
+    for (let t = 0; t < 400; t += 0.5) { K.skyWhaleAt(t, o); assert.ok(K.SKYISLES.every(i => Math.hypot(o.x - i.x, o.z - i.z) > i.r + 4 || Math.abs(o.y - i.y) > 9), `the cloud whale meets an island at ${t}`); }
+});
+test('without the helmet the current keeps Lumi out of the Abyss, with it Lumi reaches the bottom', async () => {
+    const w = await lagoon(), { lumi } = w; const down = deep => { dive.deep = deep; lumi.place(-90, -20, 70, 'under'); w.run(16, { down: true, y: 0.4, yaw: Math.PI }); return lumi.y; };
+    const a = down(false), b = down(true); dive.deep = false; assert.ok(a > -36, `without: ${a.toFixed(1)}`); assert.ok(b < -42, `with: ${b.toFixed(1)}`); w.physics.destroy();
+});
+test('the Abyss: flowers open with a spin, three plates open the door, and the song is behind it', async () => {
+    dive.deep = true; const w = await region(['helmet']), { lumi, r } = w;
+    A.BLOOMS.forEach((p, i) => { lumi.place(p.x + 2.4, p.y + 1, p.z, 'under'); w.swim(0.2); r.spin(); assert.ok(r.strike(lumi.x, lumi.y, lumi.z, true), 'bloom ' + i); assert.ok(w.has('bloom:' + i)); }); assert.ok(w.told.includes('abyss'));
+    const shut = () => { lumi.place(A.DOOR.x - 3, A.DOOR.y + 0.8, A.DOOR.z, 'under'); w.swim(2.5, { y: 1, yaw: -Math.PI / 2 }); return lumi.x; }; assert.ok(shut() < A.DOOR.x + 0.3, 'the door is shut');
+    lumi.place(A.PLATES[0].x, A.PLATES[0].y + 1, A.PLATES[0].z, 'under'); w.swim(1.5, { down: true }); assert.ok(r.plates.left[0] > 20, 'a plate goes down'); lumi.place(-90, -40, 104, 'under'); w.swim(A.HOLD + 1); assert.equal(r.plates.left[0], 0, 'and comes up again');
+    // the round at a calm swim: from plate to plate before the first comes up
+    const to = p => { for (let i = 0; i < 60 * 20 && Math.hypot(p.x - lumi.x, p.z - lumi.z) > 0.9; i++) w.swim(TICK, { y: 1, fast: true, yaw: Math.atan2(lumi.x - p.x, lumi.z - p.z), pitch: lumi.y < p.y + 3 && Math.hypot(p.x - lumi.x, p.z - lumi.z) > 5 ? 0.3 : -0.2 }); w.swim(1.4, { down: true }); };
+    lumi.place(A.PLATES[0].x, A.PLATES[0].y + 1, A.PLATES[0].z, 'under'); w.swim(1, { down: true }); to(A.PLATES[1]); to(A.PLATES[2]); assert.ok(w.has('hush'), `plates: ${r.plates.left.map(v => v.toFixed(0))}`);
+    shut(); w.swim(3, { y: 1, yaw: -Math.PI / 2 }); assert.ok(w.has('song'), `stopped at ${lumi.x.toFixed(1)}`); dive.deep = false; w.physics.destroy();
+});
+test('the Forgotten Ocean: bells in the right order open the cabin, and five lamps wake Wander', async () => {
+    const w = await region(), { lumi, r } = w, go = p => { lumi.place(p.x + 1.4, p.y + 0.6, p.z, 'under'); w.swim(0.1); return r.use(true); };
+    assert.ok(go(O.SHIPBELLS[0])); assert.equal(r.watch.right, 0); for (const i of O.WATCH) assert.ok(go(O.SHIPBELLS[i]), 'bell ' + i); assert.ok(w.has('cabin')); assert.ok(w.told.includes('forgotten'));
+    const c = O.CABIN, s = O.SEXTANT; lumi.place(c.x + Math.sin(c.turn) * 2, s.y - 0.5, c.z + Math.cos(c.turn) * 2, 'under'); w.swim(3, { y: 1, yaw: Math.atan2(lumi.x - s.x, lumi.z - s.z) }); assert.ok(w.has('sextant'), `${Math.hypot(lumi.x - s.x, lumi.z - s.z).toFixed(1)} m away`);
+    // any start can be lit: try every set of at most five touches
+    let best = null; for (let m = 1; m < 32; m++) { const on = [...O.createLamps().on]; for (let i = 0; i < 5; i++) if (m >> i & 1) for (const k of [i, (i + 1) % 5, (i + 4) % 5]) on[k] = !on[k]; if (on.every(Boolean)) best = m; } assert.ok(best); for (let i = 0; i < 5; i++) if (best >> i & 1) assert.ok(go(O.LAMPS[i])); assert.ok(w.has('wander')); assert.ok(r.lamps.open); w.physics.destroy();
+});
+test('the Skywater Islands: the river lifts Lumi up, every island is reached, and a fall ends in the sea', async () => {
+    const w = await region(['glider']), { lumi, r } = w, ride = v => { const a = v.points[0]; lumi.place(a.x, a.y - 0.8, a.z, 'under'); w.swim(12); }, isle = id => { const i = K.SKYISLES.find(q => q.id === id); return Math.hypot(lumi.x - i.x, lumi.z - i.z) < i.r && Math.abs(lumi.y - i.y) < 7; };
+    K.air.fill = 1; K.air.bridge = true; const to = { rise: 'step', lake: 'lake', garden: 'garden', ruins: 'ruins', crown: 'crown' };
+    for (const v of K.RIVERS) { ride(v); assert.ok(isle(to[v.id]), `${v.id} ends at ${lumi.x.toFixed(0)}, ${lumi.y.toFixed(0)}, ${lumi.z.toFixed(0)}`); } assert.ok(w.told.includes('skywater')); K.air.fill = 0; K.air.bridge = false;
+    K.BELLS.forEach((p, i) => { lumi.place(p.x + 1, p.y + 0.6, p.z); w.swim(0.6); assert.ok(r.use(false), 'bell ' + i); }); K.CRYSTALS.slice(0, 4).forEach((p, i) => { lumi.place(p.x, p.y - 0.6, p.z, i === 1 ? 'under' : 'land'); w.swim(0.3); assert.ok(w.has('sky:' + i), 'crystal ' + i); });
+    [4, 5].forEach(i => { const p = K.CRYSTALS[i], l = K.LEAVES.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b)); lumi.place(l.x, l.y + 2, l.z); w.swim(2.5); assert.ok(w.has('sky:' + i), 'crystal over a leaf ' + i); });
+    lumi.glider = true; lumi.place(70, 60, -70); let slowest = 0; w.run(2, { up: true, y: 1, yaw: 0 }, i => { if (i > 60) slowest = Math.min(slowest, lumi.vel.y); }); assert.ok(slowest > -4 && lumi.gliding, `sinks at ${slowest.toFixed(1)}`);
+    lumi.glider = false; lumi.place(70, 60, -92); w.run(6); assert.ok(lumi.y < 0 && lumi.mode !== 'land', 'safe in the sea'); w.physics.destroy();
+});
+test('the sky turns from morning to night and back, and weather only ever changes slowly', () => {
+    const w = createWeather(); let was = null; for (let t = 0; t < 2400; t += 0.5) { w.step(0.5, t); const s = skyAt(hourAt(t), w), now = [...s.top, ...s.low, s.day, s.stars]; assert.ok(now.every(v => Number.isFinite(v) && v >= 0 && v < 3), `at ${t}`); if (was) now.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 0.06, `a jump at ${t}: ${was[i].toFixed(2)} to ${v.toFixed(2)}`)); was = now; }
+    assert.ok(skyAt(12, w).day > skyAt(0, w).day); assert.ok(Object.keys(WEATHERS).length >= 6);
+});
+test('ring races: every course is open water or open air, a swimmer who only aims for the next ring finishes, and the sky one falls at a glider\'s slope', async () => {
+    const w = await region(['glider', 'hop', 'helmet']), { lumi } = w;
+    for (const [i, c] of E.RACES.entries()) {
+        [c.start, ...c.rings].slice(1).forEach((p, k) => { const a = [c.start, ...c.rings][k]; assert.ok(w.physics.clear(a, p) > 0.99, `${c.id}: something stands before ring ${k + 1}`); });
+        lumi.glider = !!c.sky; lumi.place(c.start.x, c.start.y, c.start.z, c.sky ? 'land' : 'under'); const race = E.createRace(); race.begin(i); let end = '', left = 60 * 150, was = null;
+        while (!end && left-- > 0) { const p = race.course.rings[race.next], flat = Math.hypot(p.x - lumi.x, p.z - lumi.z); if (race.count <= 0) w.run(TICK, { y: 1, fast: true, up: c.sky ? was !== 'up' && lumi.y < p.y + 2 : false, yaw: Math.atan2(lumi.x - p.x, lumi.z - p.z), pitch: Math.atan2(p.y - lumi.y, flat) }); const e = race.step(TICK, lumi.x, lumi.y + CENTRE, lumi.z); if (e === 'finish' || e === 'left') end = e; }
+        if (!c.sky) assert.equal(end, 'finish', `${c.id}: ${end || 'still going'} at ring ${race.next}`);
+    }
+    // the race in the sky can be flown: no ring is higher than a glider starting at the crown can still reach
+    const sky = E.RACES[2]; assert.ok(sky.rings.slice(1).every((p, k) => { const a = sky.rings[k], flat = Math.hypot(p.x - a.x, p.z - a.z); return (a.y - p.y) / flat > 0.25; })); w.physics.destroy();
+});
+test('races never punish, Zip waits, and a race left behind ends by itself', () => {
+    const r = E.createRace(); r.begin(0); const said = []; for (let i = 0; i < 60 * 60 && r.on; i++) { const e = r.step(TICK, 13, -3, 22); if (e) said.push(e); } assert.ok(said.includes('go')); assert.ok(r.on, 'waiting at the start is allowed'); assert.ok(E.along(r.course, r.zip).x !== undefined);
+    let e = ''; for (let i = 0; i < 60 * 9 && r.on; i++) e = r.step(TICK, 100, 0, 100); assert.equal(e, 'left'); assert.ok(!r.on);
+});
+test('friends, stands and photos: earned, shown once each, and a damaged save is mended', () => {
+    const f = known([], [], []); assert.ok(E.FRIENDS.every(q => !E.comes(q, f))); const all = known(E.FRIENDS.map(q => q.need), [], []); assert.ok(E.FRIENDS.every(q => E.comes(q, all) && QUESTS.some(k => q.need === 'done:' + k.id))); assert.equal(E.looks(f), 1);
+    const have = known(['relic:cup', 'gem:1', 'saw:manta'], [], []), stands = Array(8).fill(''), seen = []; for (let i = 0; i < 4; i++) { stands[0] = E.nextShow(stands, 0, have); seen.push(stands[0]); } assert.equal(new Set(seen).size, 4); assert.ok(seen.includes('')); stands[0] = 'gem:1'; for (let i = 0; i < 4; i++) { stands[1] = E.nextShow(stands, 1, have); assert.notEqual(stands[1], 'gem:1'); }
+    const jpg = 'The lagoon|data:image/jpeg;base64,AAAA', s = { friend: 'nobody', look_: 9, stands: ['gem:1', 'gem:1', 4, 'relic:none'], door: [1, 2], best: ['x', 12], photos: [jpg, 'javascript:1', 5, ...Array(12).fill(jpg), 'x|data:image/jpeg;base64,' + 'A'.repeat(30000)] }; E.tidy(s);
+    assert.equal(s.friend, ''); assert.equal(s.look_, 0); assert.deepEqual(s.stands.filter(Boolean), ['gem:1']); assert.equal(s.stands.length, 8); assert.deepEqual(s.door, []); assert.equal(s.photos.length, 8); assert.ok(s.photos.every(p => p === jpg)); assert.ok(E.PHOTOS * E.PHOTO_LONG < 170000, 'the album fits in the save');
+    const near = E.sensed(f, [], 0, -2, 20); assert.ok(near.length > 3 && near.length <= E.SENSE.most); assert.ok(near.every((p, i) => !i || p.d >= near[i - 1].d)); assert.equal(E.clockOf(65.25), '1:05.2');
+});
+test('lamp jellies sleep in the sand by day and swim free of floor and surface at night', () => {
+    for (let i = 0; i < N.LAMPJELLIES.length; i++) for (let t = 0; t < 120; t += 3) { const d = N.lampjellyAt(i, t, 0, {}), n = N.lampjellyAt(i, t, 1, {}); assert.ok(d.size < 0.05); assert.ok(n.size > 0.3 && n.y < -0.8, `jelly ${i} at ${n.y}`); assert.ok(n.y > floorAt(n.x, n.z) + 0.3, `jelly ${i} in the sand`); }
+});
+test('compass: north is up the map, and the short way round is taken', () => {
+    assert.equal(G.headingOf(0), 0); assert.equal(Math.round(G.headingOf(Math.PI)), 180); assert.equal(Math.round(G.headingOf(-Math.PI / 2)), 90); assert.equal(G.bearingTo({ x: 0, z: 0 }, { x: 5, z: 0 }), 90); assert.equal(G.bearingTo({ x: 0, z: 0 }, { x: 0, z: 5 }), 180); assert.equal(G.turnTo(350, 10), 20); assert.equal(G.turnTo(10, 350), -20); assert.equal(G.clockText(9.52), '09:30'); assert.equal(G.clockText(24), '00:00');
+});
+test('thumb buttons: always one big one, never two alike, and every hint that needs E or Q can be answered', () => {
+    const base = { mode: 'land', air: false, aboard: '', riding: false, talking: false, near: '', has: () => true }, keys = s => Object.values(layout({ ...base, ...s })).map(b => b[0]);
+    const nears = ['', 'talk', 'ride', 'wander', 'fish', 'pull', 'sail', 'board', 'throw', 'take', 'read', 'turn', 'mirror', 'roll', 'race', 'show', 'dial', 'lamp', 'bell', 'ship', 'wake', 'bloom', 'dig', 'coin', 'ring', 'push'];
+    for (const mode of ['land', 'surface', 'under']) for (const near of nears) for (const has of [() => true, () => false]) { const k = keys({ mode, near, has }); assert.ok(k.length >= 2); assert.equal(new Set(k).size, k.length, `${mode} ${near}: ${k}`); assert.ok(k.includes('Space') && k.includes('KeyQ'), `${mode} ${near}: ${k}`); if (mode !== 'land') assert.ok(k.includes('KeyC')); if (near && nears.indexOf(near) < 20) assert.equal(layout({ ...base, mode, near, has }).main[0], 'KeyE', near); if (nears.indexOf(near) >= 20) assert.ok(k.includes('KeyQ')); }
+    for (const s of [{ aboard: 'boat' }, { aboard: 'sub' }, { riding: true }, { talking: true, more: true }]) assert.ok(keys(s).includes('KeyE')); assert.ok(keys({ aboard: 'sub' }).includes('KeyC'));
 });

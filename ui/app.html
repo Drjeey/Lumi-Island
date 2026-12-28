@@ -34,6 +34,7 @@
 <div class="group g4"><h2>Your Lumi</h2>
 <button class="nav" type="button" data-page="lumi">Lumi</button>
 <button class="nav" type="button" data-page="guides">Guides</button>
+<button class="nav" type="button" data-page="phone">Phone</button>
 </div>
 <div class="group g5"><h2>Settings</h2>
 <button class="nav" type="button" data-page="general">General</button>
@@ -206,6 +207,11 @@
             <div class="card">
                 <div class="row"><div class="label"><b>Show Lumi</b><span>Turn the character off and keep just the island</span></div>
                     <label class="switch"><input type="checkbox" id="lumi_visible"><span></span></label></div>
+                <div class="row" id="row-lumi-layout"><div class="label"><b>Where Lumi sits</b><span>In the pill, Lumi stays inside the island and nothing hangs over your page. Hover for the mic</span></div>
+                    <select id="lumi_layout" aria-label="Where Lumi sits">
+                        <option value="under">Under the island</option>
+                        <option value="pill">In the pill</option>
+                    </select></div>
                 <div class="row" id="row-lumi-idle"><div class="label"><b>When Lumi is quiet</b><span>Peeking keeps Lumi tucked under the island until it has something to say or your pointer comes near</span></div>
                     <select id="lumi_idle" aria-label="When Lumi is quiet">
                         <option value="peek">Peek from under the island</option>
@@ -250,6 +256,26 @@
                 <p class="tryout-note">A short walk through each part of Lumi Island, on the island itself. Also under Guides in the island's right-click menu, or type "guide" in the command bar.</p>
             </div>
         </section>
+
+<section id="page-phone" class="page" hidden>
+<h1>Lumi on your phone</h1>
+<p id="link-lead">Pair your phone once. Then Lumi can hop over to it, and your focus timer runs on both.</p>
+<div class="card link-card" id="link-start">
+<b>Pair your Android phone</b>
+<ol><li>On your phone, open <b>github.com/Drjeey/Lumi-Island/releases</b> and install the newest file that ends in <b>.apk</b> (0.2.0 or newer).</li><li>Put the phone on the same Wi-Fi as this PC.</li><li>In Lumi on the phone, open More, then Pair with your PC.</li></ol>
+<button type="button" class="btn primary" id="link-pair">Show the code</button>
+</div>
+<div class="card link-card link-code" id="link-code" hidden>
+<img id="link-qr" alt="QR code for pairing your phone" width="260" height="260">
+<div><b>Scan this with Lumi on your phone</b><p id="link-left" role="status"></p><p>If Windows asks about the firewall, allow access.</p><button type="button" class="btn" id="link-cancel">Cancel</button></div>
+</div>
+<div class="card" id="link-paired" hidden>
+<div class="row"><div class="label"><b id="link-name"></b><span id="link-status" role="status"></span></div><button type="button" class="btn" id="link-hop"></button></div>
+<div class="row"><div class="label"><b>Remove this phone</b><span>It can't connect again until you pair it with a new code</span></div><button type="button" class="btn" id="link-forget">Remove</button></div>
+</div>
+<p class="message error" id="msg-link" role="alert"></p>
+<p>The connection stays on your own network and is encrypted. Your phone sees your focus timer, the title of the music playing and whether Claude Code is waiting. It can start, pause and stop focus, and call Lumi over. It can't open files, run anything or answer an agent.</p>
+</section>
 
 <section id="page-general" class="page" hidden>
 <div class="hero"><img src="art/general.svg" alt="" width="960" height="300"><div class="hero-text"><h1>General</h1><p>How the island starts, sits and behaves.</p></div></div>
@@ -409,6 +435,7 @@
 <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script src="app-home.js"></script>
+<script src="app-phone.js"></script>
 <script src="app-nav.js"></script>
 <script src="lumi-skins.js"></script>
 <script src="lumi-guides.js"></script>

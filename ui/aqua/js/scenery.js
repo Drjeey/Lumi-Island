@@ -318,7 +318,12 @@ export function buildScenery(scene, found) {
         },
         thin(plants) { share = plants; },
         // the sun of Tropical Paradise: warmer and stronger. k: 0 to 1
-        warm(k) { sun.color.setRGB(1, 0.945 - k * 0.045, 0.84 - k * 0.14); sun.intensity = 0.5 + k * 0.12; day.intensity = 0.52 - k * 0.03; },
+        // s: the hour, from skyAt. under: how much the rock overhead shuts it out
+        warm(k, s, under = 0) {
+            const mixIn = (v, to) => v + (to - v) * under, dim = Math.max(0.3, s.water[0] * 0.3 + s.water[1] * 0.5 + s.water[2] * 0.2);
+            sun.color.setRGB(s.light[0], s.light[1] - k * 0.03, s.light[2] - k * 0.1); sun.intensity = mixIn((s.strength + k * 0.1) * s.beam, 0.5);
+            day.color.setRGB(mixIn(0.62 + s.low[0] * 0.28, 0.87), mixIn(0.66 + s.low[1] * 0.3, 0.95), mixIn(0.7 + s.low[2] * 0.32, 1)); day.groundColor.setRGB(0.91 * mixIn(0.6 + s.day * 0.4, 1), 0.81 * mixIn(0.68 + s.day * 0.32, 1), 0.63 * mixIn(1 + (1 - s.day) * 0.3, 1)); day.intensity = mixIn((0.6 - k * 0.04) * (0.42 + dim * 0.58), 0.52); fill.intensity = 0.2 + s.dusk * 0.14 + s.night * 0.08;
+        },
         hideSchool(i) { schools[i].visible = false; },
         drawSchool(i, school) {
             schools[i].visible = true;

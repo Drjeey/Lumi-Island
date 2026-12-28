@@ -1,5 +1,5 @@
 // Schools of fish: they keep together, drift between places, come to look at a calm Lumi and scatter from a rushing one.
-import { floorAt, random, rocks, solids, HEART, GARDEN, GATE, TRENCH, PLAZA, LAKE } from './world.js';
+import { floorAt, random, rocks, solids, HEART, GARDEN, GATE, TRENCH, PLAZA, LAKE, ABYSS, FORGOTTEN } from './world.js';
 import { pillars } from './city.js';
 import { keepOut } from './caves.js';
 
@@ -20,6 +20,9 @@ export const SCHOOLS = [
     { name: 'Glass tetra', n: 32, home: { x: LAKE.x - 3, z: LAKE.z + 2 }, roam: 5, color: 0x3F9CC8, tip: 0xE070C8, size: 0.27, speed: 2, bold: 1, glows: true, inside: true },
     // in the clear lagoon of Tropical Paradise. sunny: seen from above the water too
     { name: 'Sunstripe angelfish', n: 30, home: { x: 7, z: -98 }, roam: 6, color: 0xFFD84F, tip: 0x3F6FD8, size: 0.36, speed: 2, bold: 1, sunny: true },
+    // near the bottom of the Abyss, and among the wrecks of the Forgotten Ocean
+    { name: 'Ember sprat', n: 32, home: { x: ABYSS.x + 6, z: ABYSS.z - 3 }, roam: 9, color: 0xFF8A5A, tip: 0xFFE9A0, size: 0.3, speed: 2.1, bold: 1, low: 9, glows: true },
+    { name: 'Pewter moonfish', n: 28, home: { x: FORGOTTEN.x + 6, z: FORGOTTEN.z + 8 }, roam: 10, color: 0xA9BCC8, tip: 0xE9F2D8, size: 0.52, speed: 1.9, bold: 0.7, low: 11 },
 ];
 
 export function createSchool(def, seed) {

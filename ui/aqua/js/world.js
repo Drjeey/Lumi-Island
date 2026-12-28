@@ -1,5 +1,6 @@
 // The sea as data: the lagoon, the Coral Kingdom and the ground under Sunken Atlantis (its buildings are in city.js). Floor, rocks, jetty, floating things, shells, currents and where
 // everything in the kingdom stands. No browser needed.
+import { SKY_SHELLS, SKY_PEOPLE } from './skyland.js';
 export const TICK = 1 / 60;
 export const GRID = 256;             // height samples a side, one metre apart
 export const HALF = (GRID - 1) / 2;
@@ -101,7 +102,26 @@ function tropics(x, z, h) {
     }
     return h + (y - h) * m;
 }
-function shape(x, z) { return tropics(x, z, caves(x, z, city(x, z, outside(x, z, shore(x, z))))); }
+// The Abyss: a canyon leads out of the bottom of the trench into a wide basin, far below everything else
+export const ABYSS = { x: -90, z: 104, rx: 34, rz: 21, floor: -49 }, CANYON = [[-86, 56], [-93, 74], [-92, 94]];
+export const inAbyss = (x, z) => Math.hypot((x - ABYSS.x) / ABYSS.rx, (z - ABYSS.z) / ABYSS.rz);
+const offPath = (path, x, z) => { let off = 1e9; for (let i = 1; i < path.length; i++) { const [ax, az] = path[i - 1], [bx, bz] = path[i], t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); off = Math.min(off, Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t)); } return off; };
+function abyss(x, z, h) {
+    if (x > -48 || z < 40) return h;
+    const rough = (noise(x * 0.13, z * 0.13, 91) - 0.5), way = offPath(CANYON, x, z) + rough * 3, cut = -47 + rough * 2.4;
+    if (cut < h) h += (cut - h) * (1 - smooth(4.6, 9.5, way));
+    const k = 1 - smooth(0.76, 1.02, inAbyss(x, z) + rough * 0.12), low = ABYSS.floor + (noise(x * 0.1, z * 0.1, 92) - 0.5) * 4.4 + (noise(x * 0.34, z * 0.34, 93) - 0.5) * 0.9;
+    return low < h ? h + (low - h) * k : h;
+}
+// The Forgotten Ocean: a grey plain of wrecks in the north-west, and in it the Well, which goes down much further
+export const FORGOTTEN = { x: -96, z: -97, rx: 30, rz: 28, floor: -23 }, WELL = { x: -104, z: -103, r: 7, floor: -44 };
+export const inForgotten = (x, z) => Math.hypot((x - FORGOTTEN.x) / FORGOTTEN.rx, (z - FORGOTTEN.z) / FORGOTTEN.rz);
+function forgotten(x, z, h) {
+    const k = 1 - smooth(0.82, 1.06, inForgotten(x, z)); if (k <= 0) return h;
+    const y = FORGOTTEN.floor + (noise(x * 0.08, z * 0.08, 95) - 0.5) * 5 + (noise(x * 0.27, z * 0.27, 96) - 0.5) * 1.1, d = Math.hypot(x - WELL.x, z - WELL.z);
+    return h + (y - h) * k + (WELL.floor - FORGOTTEN.floor) * (1 - smooth(WELL.r - 1.5, WELL.r + 2, d));
+}
+function shape(x, z) { return forgotten(x, z, abyss(x, z, tropics(x, z, caves(x, z, city(x, z, outside(x, z, shore(x, z))))))); }
 function shore(x, z) {
     const r = Math.hypot(x - ISLAND.x, z - ISLAND.z) + (noise(x * 0.055, z * 0.055, 1) - 0.5) * 9;
     const base = profile(Math.max(0, r)), sea = smooth(1, 7, -base);
@@ -188,6 +208,7 @@ const stand = (x, z, turn, r) => ({ x, z, y: floorAt(x, z), turn, r });
 export const PEOPLE = { pinch: stand(8.6, -15.5, 2.9, 0.5), marlow: stand(-6.9, 88, 1.9, 1.35), fern: stand(19.4, 83.4, -1.9, 0.4), pip: stand(94, -29.5, -1.2, 0.45), oona: { ...before(VAULT.r + 9.5, 4), turn: VAULT.door + Math.PI, r: 0.9 },
     bram: stand(61.5, 84, -1.3, 0.95), orin: stand(80.5, 61.2, 0.2, 0.7), sela: stand(105.5, 74.5, -0.9, 0.5),
     wick: stand(-78.6, -22.6, 1.5, 0.5), vesper: stand(-82.4, -31.6, -1.4, 0.4),
+    nell: stand(-86.6, 96.6, 0.4, 0.75), odo: stand(-105.8, 104.2, 1.9, 0.75), captain: stand(-93.6, -86, 0.9, 0.6), isla: stand(-89.4, -99.4, -1.2, 0.5), ...SKY_PEOPLE,
     juno: stand(22.6, -80, 0.5, 0.45), kelo: stand(36, -83.6, 0.6, 0.4), bo: stand(-23.4, -88.6, 2.6, 0.75) };
 // Buried treasure, the baby seahorses' hiding places, and the stands where finds are put on show
 const spot = (x, z, up = 0) => ({ x, z, y: floorAt(x, z) + up });
@@ -203,8 +224,26 @@ export const COINS = [spot(-9, 26), spot(25, 29), spot(-33, 86), spot(19, 100), 
 export const IRON = [spot(-68, 45, 0.9), spot(-80, 84, 0.9), spot(-104, 40, 0.9)];
 export const LAMP = spot(TRENCH.x, TRENCH.z, 1.6);
 // Great stones of the trench: leaning pillars on the shelf, and an arch to pass under on the way down
-for (const [x, z, w, h] of [[-72, 58, 3, 9], [-74, 70, 2.6, 7], [-100, 66, 3.4, 11], [-98, 50, 2.6, 8], [-80, 36, 3, 8], [-92, 78, 3.2, 9], [-88, 31, 2.4, 6]]) rock(x, floorAt(x, z) + h * 0.55, z, w, h, w * 0.9);
+for (const [x, z, w, h] of [[-72, 58, 3, 9], [-74, 70, 2.6, 7], [-100, 66, 3.4, 11], [-98, 50, 2.6, 8], [-80, 36, 3, 8], [-82.5, 76.5, 2.8, 9], [-88, 31, 2.4, 6]]) rock(x, floorAt(x, z) + h * 0.55, z, w, h, w * 0.9);
 arch(-85, 46, 0.4, 6.5, 1.9, 0.8);
+// A round room of stone with one doorway. door: which way it looks
+function den(p, sizes = [2, 2, 1.9]) {
+    for (const [lift, n, size] of [[0.1, 13, sizes[0]], [0.64, 10, sizes[1]], [1.12, 6, sizes[2]], [1.57, 1, sizes[2]]]) for (let i = 0; i < n; i++) {
+        const a = p.door + (i + (lift < 0.5 ? 0.5 : 0)) / n * Math.PI * 2;
+        if (lift < 0.5 && (i === 0 || i === n - 1) || n === 10 && i === 0) continue;
+        rock(p.x + Math.sin(a) * Math.cos(lift) * p.r, p.y + (lift < 0.5 ? -0.2 : 0.35) + Math.sin(lift) * p.r, p.z + Math.cos(a) * Math.cos(lift) * p.r, size);
+    }
+}
+// The Abyss: one great arch over the basin, spires, a cave that bends, and the shut room of the old listeners
+export const SPAN = { x: -92, z: 105, turn: 0.35, radius: 13 }; arch(SPAN.x, SPAN.z, SPAN.turn, SPAN.radius, 2.5, 1.5);
+export const HUSH = { x: -69.5, z: 106, r: 5.6, door: -Math.PI / 2 }; HUSH.y = floorAt(HUSH.x, HUSH.z); den(HUSH);
+export const DEEPCAVE = [[-108, 92.5, 2.2], [-112.5, 95.5, 2.45], [-115.4, 99.8, 2.8], [-116.6, 104.6, 3.1]].map(([x, z, turn]) => ({ x, z, turn })); for (const t of DEEPCAVE) arch(t.x, t.z, t.turn, 4.7, 1.6, 0.6);
+for (const [x, z, w, h] of [[-81, 92, 2.4, 12], [-103, 116, 2.6, 15], [-78, 116.5, 2.2, 10], [-84.5, 101.5, 1.3, 5], [-71, 95, 2.4, 9], [-96, 118.5, 1.8, 7]]) rock(x, floorAt(x, z) + h * 0.5, z, w, h, w * 0.9);
+// The Forgotten Ocean: standing stones round the Well, a passage under a fallen ridge, and loose rock
+export const RINGSTONES = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2 + 0.2, x = WELL.x + Math.sin(a) * 11.4, z = WELL.z + Math.cos(a) * 11.4; return { x, z, y: floorAt(x, z), a, h: 5 + (i * 5 % 4) * 0.9 }; });
+export const RIDGE = [[-85, -80, 2.35], [-81.8, -83, 2.2], [-79.6, -86.8, 1.9], [-79, -91, 1.65]].map(([x, z, turn]) => ({ x, z, turn: turn + Math.PI / 2 - 1.1 }));
+for (const t of RIDGE) arch(t.x, t.z, t.turn, 4.7, 1.6, 0.6);
+for (const [x, z, w, h] of [[-118, -88, 3, 6], [-112, -118, 3.4, 7], [-88, -119, 2.6, 4.6], [-72, -100, 2.6, 5], [-108, -82, 2, 3.4]]) rock(x, floorAt(x, z) + h * 0.35, z, w, h, w * 0.92);
 
 // Plain round things to bump into
 export const solids = [...Object.values(PEOPLE).map(p => ({ x: p.x, y: p.y + p.r * 0.8, z: p.z, r: p.r })), ...HOUSES.map(h => ({ x: h.x, y: h.y + h.r * 0.75, z: h.z, r: h.r })), { x: HEART.x, y: floorAt(HEART.x, HEART.z) + 0.6, z: HEART.z, r: 1.3 }];
@@ -252,16 +291,24 @@ export const shells = [
     shell(-72.6, -17.2), shell(-83.8, -16.4), shell(-74.2, -41.4), shell(-82.6, -51.2), shell(-96, -33.6), shell(-93.6, -54.4),
     // in Tropical Paradise, from here on
     shell(-20.4, -100.6), shell(-15.4, -111.6), shell(26, -74.6), shell(48.4, -97.6), shell(2.6, -108.6), shell(-56.8, -83.6),
+    // in the Abyss, from here on
+    shell(-94, 87), shell(DEEPCAVE[2].x, DEEPCAVE[2].z, 1), shell(-85, 118), shell(-74.6, 99.4), shell(HUSH.x + 2, HUSH.z + 1.6, 0.8), shell(-111, 111),
+    // in the Forgotten Ocean, from here on
+    shell(RIDGE[2].x, RIDGE[2].z, 1), shell(-116, -98), shell(WELL.x + 2.4, WELL.z - 2, 0.7), shell(-99, -119), shell(-76, -106), shell(-93, -75.5),
+    // on the Skywater Islands, from here on: these stand on islands of their own, see skywater.js
+    ...SKY_SHELLS,
 ];
-export const LAGOON_SHELLS = 12, KINGDOM_SHELLS = 8, CITY_SHELLS = 6, CAVE_SHELLS = 6;
-// Which place a shell belongs to: 0 the lagoon, 1 the Coral Kingdom, 2 Sunken Atlantis, 3 the Crystal Caves, 4 Tropical Paradise
-const UPTO = [LAGOON_SHELLS, KINGDOM_SHELLS, CITY_SHELLS, CAVE_SHELLS].map((n, i, all) => all.slice(0, i + 1).reduce((a, b) => a + b)); export const shellArea = i => { const a = UPTO.findIndex(n => i < n); return a < 0 ? 4 : a; };
+export const LAGOON_SHELLS = 12, KINGDOM_SHELLS = 8, CITY_SHELLS = 6, CAVE_SHELLS = 6, TROPIC_SHELLS = 6, ABYSS_SHELLS = 6, OLD_SHELLS = 6;
+// Which place a shell belongs to: 0 the lagoon, 1 the Coral Kingdom, 2 Sunken Atlantis, 3 the Crystal Caves, 4 Tropical Paradise, 5 the Abyss, 6 the Forgotten Ocean, 7 the Skywater Islands
+const UPTO = [LAGOON_SHELLS, KINGDOM_SHELLS, CITY_SHELLS, CAVE_SHELLS, TROPIC_SHELLS, ABYSS_SHELLS, OLD_SHELLS].map((n, i, all) => all.slice(0, i + 1).reduce((a, b) => a + b)); export const shellArea = i => { const a = UPTO.findIndex(n => i < n); return a < 0 ? 7 : a; };
 
 // --- currents -------------------------------------------------------------------------------------------------
 // Streams that carry you: from the arch to the grotto, from the lagoon over the drop to the kingdom's gate and back again,
 // along the old road to Atlantis and back, and west to the hollow hill
 // The river under the hill leaves the lake, bends twice and comes out in the open sea. Its pieces join, so it never lets go halfway
 export const RIVER = [[-97, -8, -25.5], [-101.5, -8.2, -20], [-101.5, -8.2, -13.5], [-96, -8.2, -9.5], [-88, -8, -8.5], [-79, -7.8, -7.5], [-70, -7.4, -5]].map(([x, y, z]) => ({ x, y, z }));
+// Warm water rises from the vents of the Abyss
+export const VENTS = [[-99, 100.5], [-86.5, 111], [-77.5, 104.6]].map(([x, z]) => ({ x, z, y: floorAt(x, z) }));
 export const STREAMS = [
     { a: { x: 12, y: -4, z: 20 }, b: { x: -19, y: -6.5, z: 25 }, radius: 2.8, speed: 5.5 },
     { a: { x: -2, y: -4.2, z: 27 }, b: { x: 0, y: -7, z: 66 }, radius: 3, speed: 6.5 },
@@ -270,14 +317,19 @@ export const STREAMS = [
     { a: { x: 60, y: -9, z: 71 }, b: { x: 38, y: -4.8, z: 76 }, radius: 3, speed: 6.5 },
     { a: { x: -36, y: -2.4, z: -12 }, b: { x: -61, y: -5.6, z: -24.5 }, radius: 1.9, speed: 5.5 },
     { a: { x: 24, y: -2.8, z: -69 }, b: { x: 15.5, y: -2.5, z: -75.5 }, radius: 2.2, speed: 5 },
+    { a: { x: -64.5, y: -3, z: -93 }, b: { x: -80, y: -12.5, z: -99 }, radius: 2.6, speed: 6 }, { a: { x: -80, y: -12.5, z: -105 }, b: { x: -64, y: -3, z: -99 }, radius: 2.4, speed: 6 },
+    ...VENTS.map(v => ({ a: { x: v.x, y: v.y + 0.5, z: v.z }, b: { x: v.x, y: v.y + 17, z: v.z }, radius: 2, speed: 5, warm: true })),
     ...RIVER.slice(1).map((b, i) => ({ a: RIVER[i], b, radius: 2.1, speed: 6.5, river: true })),
 ];
 export const STREAM = STREAMS[0];
-const SHORES = [{ x: 0, z: 0, rx: EDGE, rz: EDGE }, KINGDOM, { x: ISLET.x, z: ISLET.z, rx: ISLET.r, rz: ISLET.r }, { x: CITY.x, z: CITY.z, rx: CITY.rx, rz: CITY.rz }, { x: 51, z: 80, rx: 13, rz: 11 }, { x: CAVES.x, z: CAVES.z, rx: CAVES.rx, rz: CAVES.rz }, TROPICS, { x: 4, z: -72, rx: 46, rz: 14 }];
+const SHORES = [{ x: 0, z: 0, rx: EDGE, rz: EDGE }, KINGDOM, { x: ISLET.x, z: ISLET.z, rx: ISLET.r, rz: ISLET.r }, { x: CITY.x, z: CITY.z, rx: CITY.rx, rz: CITY.rz }, { x: 51, z: 80, rx: 13, rz: 11 }, { x: CAVES.x, z: CAVES.z, rx: CAVES.rx, rz: CAVES.rz }, TROPICS, { x: 4, z: -72, rx: 46, rz: 14 },
+    { x: FORGOTTEN.x, z: FORGOTTEN.z, rx: 37, rz: 31 }, { x: 97, z: -86, rx: 28, rz: 36 }, { ...ABYSS, deep: true }, { ...TRENCH, deep: true }, { x: -92, z: 86, rx: 12, rz: 10, deep: true }];
+// With the glass helmet Lumi can follow the Long Dark all the way down; without it the water there lifts and turns it back
+export const dive = { deep: false }, HELMET = 62, lowest = () => (dive.deep ? HELMET : DEEPEST);
 // The nearest place where Lumi can swim, and how many metres outside it this is
 export function shoreOf(x, z) {
     let past = 1e9, home = null;
-    for (const h of SHORES) { const far = (Math.hypot((x - h.x) / h.rx, (z - h.z) / h.rz) - 1) * h.rz; if (far < past) { past = far; home = h; } }
+    for (const h of SHORES) { if (h.deep && !dive.deep) continue; const far = (Math.hypot((x - h.x) / h.rx, (z - h.z) / h.rz) - 1) * h.rz; if (far < past) { past = far; home = h; } }
     return { past, home };
 }
 // The river goes along its nearest piece, and draws you to its middle so the bends do not catch you
@@ -310,6 +362,6 @@ export function flowAt(x, y, z, out = { x: 0, y: 0, z: 0 }) {
     // The edge of all places together: whichever is nearest pulls you back. Below DEEPEST the water lifts a swimmer
     const { past, home } = shoreOf(x, z);
     if (past > 0) { const k = Math.min(16, past * 3) / Math.hypot(x - home.x, z - home.z); out.x -= (x - home.x) * k; out.z -= (z - home.z) * k; }
-    if (y < -DEEPEST) out.y += Math.min(8, (-DEEPEST - y) * 2);
+    const low = lowest(); if (y < -low) out.y += Math.min(8, (-low - y) * 2);
     return out;
 }

@@ -55,6 +55,18 @@ class FocusManager:
                 self._started += waited
         self._tick()
 
+    @property
+    def session(self):
+        return self._session
+
+    def snapshot(self):
+        """The running timer for Lumi on the phone: which session, seconds left and in all. None when nothing runs."""
+        with self._lock:
+            if not self.active:
+                return None
+            return {'session': self._session, 'kind': self.kind, 'paused': self._paused_at is not None, 'total': self._total,
+                    'left': max(0, round(self._end - (self._paused_at or time.monotonic()), 1))}
+
     def _tick(self):
         seconds = max(0, round(self._end - (self._paused_at or time.monotonic())))
         m, s = divmod(seconds, 60)

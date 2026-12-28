@@ -1,13 +1,29 @@
 // Aqua Adventures: menus, saving, and the loop around the fixed-step physics and swimmer.
-import { buildSea, sea, waterOf, WATER_LAYER, FRONT_LAYER, UNDER_LAYER } from './sea.js';  // first: it teaches every material about water
-import { TICK, START, shells, floorAt, inKingdom, LAGOON_SHELLS, PALE, CHEST, HEART, GATE, ROOM, VAULT, CHIMES, DIGS, PARTS, IRON, COINS, LAMP, BERTHS, inTrench, shoreOf, smooth, shellArea, inCity, CITY, KINGDOM_SHELLS, CITY_SHELLS, CAVES, CAVE_SHELLS, inTropics, LANDING } from './world.js';
+import { buildSea, sea, waterOf, skyOf, WATER_LAYER, FRONT_LAYER, UNDER_LAYER } from './sea.js';  // first: it teaches every material about water
+import { TICK, START, PEOPLE, shells, floorAt, inKingdom, LAGOON_SHELLS, PALE, CHEST, HEART, GATE, ROOM, VAULT, CHIMES, DIGS, PARTS, IRON, COINS, LAMP, BERTHS, inTrench, shoreOf, smooth, shellArea, inCity, CITY, KINGDOM_SHELLS, CITY_SHELLS, CAVES, CAVE_SHELLS, inTropics, LANDING, TROPIC_SHELLS, ABYSS_SHELLS, OLD_SHELLS, dive } from './world.js';
+import { createRegions, ZONES, hidden } from './regions.js';
+import { buildDeep, anglerMesh, motherMesh, chainPortrait, angelfishMesh, wormPortrait, wanderMesh, oarPortrait } from './deepsea.js';
+import { buildSky, skyWhale, skyRay } from './skyview.js';
+import { ANGLERS, anglerAt, motherAt, CHAIN, chainAt, ANGELS, angelAt, WORMS } from './abyss.js';
+import { wanderAt, OARS, oarAt } from './oldsea.js';
+import { skyWhaleAt, RAYS, skyRayAt, PUFFS, puffAt } from './skywater.js';
+import { FOLK } from './folk.js';
+import { buildKit } from './kit.js';
+import { buildCompany, friendMesh } from './company.js';
+import { gemMesh } from './crystals.js';
+import { createPlay, DIAL, POSES } from './play.js';
+import { tidy } from './extras.js';
+import { warmShaders } from './warm.js';
+import { buildWeather, lampjellyMesh } from './weatherview.js';
+import { LAMPJELLIES, lampjellyAt } from './nightlife.js';
 import { WATCHERS, PAGES, WHEELS, GLOBE, DOORS, STAR, DRAGON, dragonAt } from './city.js';
 import { buildAtlantis } from './atlantis.js';
 import { MIRRORS, GEMS, HOARD, CURTAIN, SEAL, GREAT, FALL, SNAILS, snailAt, underHill } from './caves.js';
 import { buildCaves, snailMesh } from './crystals.js';
 import { FALLS, STONES, stoneNear, LANTERNS, FISHING, CATCH, fishingNear, createFishing, DOLPHINS, dolphinAt, HERMITS, hermitAt } from './tropics.js';
 import { buildIslands, dolphinMesh, hermitMesh } from './islands.js';
-import { waterAt } from './waves.js';
+import { waterAt, wind } from './waves.js';
+import { skyAt, hourAt, createWeather, DAY, MORNING, WEATHERS } from './heavens.js';
 import { createPhysics } from './physics.js';
 import { createSwimmer, CENTRE } from './swimmer.js';
 import { createBoat, createSub, BOAT, SUB } from './craft.js';
@@ -25,6 +41,8 @@ import { createFx } from './fx.js';
 import { createCamera } from './camera.js';
 import { createAudio } from './audio.js';
 import { createInput } from './input.js';
+import { createTouch } from './touch.js';
+import { createGuide } from './guide.js';
 import { createSwimPose, leaveWater } from './swim-pose.js';
 import { buildLumi } from '../../battle/js/lumi-model.js';
 import { SKINS, resolveLook } from '../../battle/js/skins.js';
@@ -32,13 +50,13 @@ import { SKINS, resolveLook } from '../../battle/js/skins.js';
 const THREE = window.THREE, $ = id => document.getElementById(id), SAVE = 'lumiAqua';
 
 // --- what is remembered ---------------------------------------------------------------------------------------
-const defaults = { sound: false, music: true, volume: 0.7, look: 1, invert: false, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto', tuned: 2, skin: 'mine', found: [], learned: [], woken: [], chest: false, seen: [], log: [], follow: '' };
+const defaults = { sound: false, music: true, volume: 0.7, look: 1, invert: false, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto', tuned: 2, hours: true, skin: 'mine', found: [], learned: [], woken: [], chest: false, seen: [], log: [], follow: '', friend: '', look_: 0, stands: [], door: [], best: [], photos: [], guide: true, touch: 'auto', touchSize: 1, leftHanded: false };
 const settings = { ...defaults, particles: 1, prism: false };
 try { const kept = JSON.parse(localStorage.getItem(SAVE)) || {}; for (const k in defaults) if (typeof kept[k] === typeof defaults[k] && Array.isArray(kept[k]) === Array.isArray(defaults[k])) settings[k] = kept[k]; } catch (e) {}
 settings.found = [...new Set(settings.found.filter(i => Number.isInteger(i) && i >= 0 && i < shells.length))];
 settings.woken = [...new Set(settings.woken.filter(i => Number.isInteger(i) && i >= 0 && i < PALE.length))];
 for (const k of ['learned', 'seen']) settings[k] = settings[k].filter(x => typeof x === 'string');
-settings.log = clean(settings.log);
+settings.log = clean(settings.log); tidy(settings);
 if (settings.skin !== 'mine' && !SKINS.some(s => s.id === settings.skin)) settings.skin = 'mine';
 const save = () => { const out = {}; for (const k in defaults) out[k] = settings[k]; try { localStorage.setItem(SAVE, JSON.stringify(out)); } catch (e) {} };
 
@@ -59,6 +77,9 @@ const harbour = buildHarbour(scene, scenery.addStill);
 const watchers = createWatchers(facts.has('palace')), wheels = createWheels(WHEELS.map((w, i) => i).filter(i => facts.has('wheel:' + i))), atlantis = buildAtlantis(scene, scenery.addStill, facts);
 const puzzles = { curtain: createMirrors('curtain', facts.has('curtain')), crystal: createMirrors('crystal', facts.has('crystal')) }, caves = buildCaves(scene, scenery.addStill, facts);
 const fishing = createFishing(id => facts.has('fish:' + id), () => facts.has('bell')), islands = buildIslands(scene, scenery.addStill, facts);
+const make = (kind, id) => pictured(kind, id), kit = buildKit(scene), company = buildCompany(scene, scenery.addStill, make);
+const skies = buildWeather(scene);
+const deepsea = buildDeep(scene, scenery.addStill, facts), skyview = buildSky(scene, scenery.addStill, facts);
 const schools = SCHOOLS.map((d, i) => createSchool(d, 11 + i));
 
 // plants: share of what grows that is drawn. reach: metres at which the water has hidden things anyway
@@ -111,15 +132,32 @@ function adapt(dt) {
 // One picture of the world, one copy of it, then the water that bends the copy, then what is on our side of it
 const corner = new THREE.Vector2(0, 0);
 let drawn = 0;
+const span = new THREE.Box3(), hid = [];
+// How far a thing reaches from where it stands, measured once
+function sizeOf(o) {
+    if (o.userData.span === undefined) { o.updateMatrixWorld(); span.setFromObject(o); const p = o.position; o.userData.span = span.isEmpty() ? 1e6 : Math.hypot(Math.max(span.max.x - p.x, p.x - span.min.x), Math.max(span.max.y - p.y, p.y - span.min.y), Math.max(span.max.z - p.z, p.z - span.min.z)) * 1.4; }
+    return o.userData.span;
+}
+// Whatever stands beyond what the water lets through is left out of the picture
+function hideFar() {
+    const e = camera.position, wet = sea.uUnder.value > 0.5, limit = wet ? level.reach + 8 : level.reach * 0.9;
+    for (const c of scene.children) {
+        if (!c.visible || c.isLight || c.isInstancedMesh || !c.matrixAutoUpdate) continue;
+        const p = c.position, d = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z); if (d < limit) continue;
+        const r = sizeOf(c); if (d - r > limit && p.y + r < -0.5) { c.visible = false; hid.push(c); }
+    }
+}
 function draw() {
+    hideFar();
     scenery.fill.position.copy(camera.position); scenery.fill.target.position.copy(model.root.position);
-    scene.updateMatrixWorld();
+    for (const c of scene.children) if (c.visible) c.updateMatrixWorld();  // what is hidden need not be placed
     sea.uEye.value.copy(camera.position);
     renderer.clear();
     fx.uSide.value = 0; camera.layers.set(UNDER_LAYER); renderer.shadowMap.needsUpdate = drawn++ % level.shadowEvery === 0; renderer.render(scene, camera);
     renderer.copyFramebufferToTexture(corner, picture);
     camera.layers.set(WATER_LAYER); renderer.render(scene, camera);
     fx.uSide.value = 1; camera.layers.set(FRONT_LAYER); renderer.render(scene, camera);
+    for (const c of hid) c.visible = true; hid.length = 0;
 }
 
 // --- Lumi -----------------------------------------------------------------------------------------------------
@@ -136,6 +174,7 @@ function dress() {
 
 let boat = null, sub = null, aboard = '', inside = false, scooter = false, wasBoat = {}, wasSub = {}, dark = 0, ping = 0;  // aboard: '', 'boat' or 'sub'. inside: looking out of its window
 let below = false, cave = 0, pouring = 0;  // under the hollow hill, and the same eased from 0 to 1
+let lostness = 0, abyssal = 0, sky_ = 0;  // the Forgotten Ocean, the Abyss and the Skywater Islands, eased from 0 to 1
 let sunny = false, isle = 0;  // the same for Tropical Paradise, above the water too
 let old = false, ruins = 0;  // the same for Sunken Atlantis
 let there = false, reef = 0, riding = null, singing = false;  // there: in the Coral Kingdom. reef: the same, eased from 0 to 1
@@ -145,7 +184,7 @@ const input = createInput(canvas, settings, { onLock: on => { if (!on && mode ==
 // --- hints: each is shown until you have done it once ---------------------------------------------------------
 const HINTS = {
     walk: ['W A S D', 'to walk. Click, then move the mouse to look'], swim: ['Shift', 'to swim faster'], dive: ['C', 'to dive'],
-    under: ['W', 'swims where you look. Space up, C down'], burst: ['Q', 'for a burst of speed'], leap: ['Shift + W', 'up at the surface to leap out'], take: ['E', 'to pick it up'], ride: ['E', 'to ride the turtle'], off: ['E', 'to let go. Look and press W to steer'], wake: ['Q', 'to spin, and wake this pale coral'], dig: ['Q', 'to spin, and dig here'], ring: ['Q', 'to spin, and ring this stone'], talk: ['E', () => `to talk to ${NAMES[personNear()] || 'somebody'}`], throw: ['E', 'to throw it'], sail: ['E', 'to climb into the boat'], dock: ['E', 'to step out'], steer: ['W A S D', 'to sail and steer. Shift for more wind'], board: ['E', 'to climb into Bubble'], pilot: ['W', 'goes where you look. Space up, C down, V to look out'], coin: ['Q', 'to spin, and dig here'], read: ['E', 'to read the stone page'], turn: ['E', 'to turn this watcher. The next one turns with it'], mirror: ['E', 'to turn the mirror, and the light with it'], push: ['Q', () => (wheels.speed[wheelNear(lumi.x, lumi.y, lumi.z)] > 0.1 ? 'to spin again, before it slows down' : 'to spin, and push the wheel')], zoom: ['F', 'for the sea scooter'], roll: ['E', 'to roll the stone out of the brook'], fish: ['E', 'to throw the ribbon in'],
+    under: ['W', 'swims where you look. Space up, C down'], burst: ['Q', 'for a burst of speed'], leap: ['Shift + W', 'up at the surface to leap out'], take: ['E', 'to pick it up'], ride: ['E', 'to ride the turtle'], off: ['E', 'to let go. Look and press W to steer'], wake: ['Q', 'to spin, and wake this pale coral'], bloom: ['Q', 'to spin, and tell this flower it is morning'], bell: ['E', 'to ring the cloud bell'], ship: ['E', 'to ring the ship\'s bell'], race: ['E', 'to race Zip through the rings'], show: ['E', 'to put one of your finds on this stand'], dial: ['E', 'to turn the sundial, and the day with it'], lamp: ['E', 'to touch this lamp. Its neighbours change too'], wander: ['E', 'to ride on Wander'], glide: ['Space', 'held in the air, opens the leaf glider'], hop: ['Space', 'again in the air, for a bubble jump'], dig: ['Q', 'to spin, and dig here'], ring: ['Q', 'to spin, and ring this stone'], talk: ['E', () => `to talk to ${NAMES[personNear()] || 'somebody'}`], throw: ['E', 'to throw it'], sail: ['E', 'to climb into the boat'], dock: ['E', 'to step out'], steer: ['W A S D', 'to sail and steer. Shift for more wind'], board: ['E', 'to climb into Bubble'], pilot: ['W', 'goes where you look. Space up, C down, V to look out'], coin: ['Q', 'to spin, and dig here'], read: ['E', 'to read the stone page'], turn: ['E', 'to turn this watcher. The next one turns with it'], mirror: ['E', 'to turn the mirror, and the light with it'], push: ['Q', () => (wheels.speed[wheelNear(lumi.x, lumi.y, lumi.z)] > 0.1 ? 'to spin again, before it slows down' : 'to spin, and push the wheel')], zoom: ['F', 'for the sea scooter'], roll: ['E', 'to roll the stone out of the brook'], fish: ['E', 'to throw the ribbon in'],
     pull: ['E', () => ({ bite: 'now! Pull!', up: 'Hello, you!' }[fishing.state] || 'to pull, once the float goes right under. Walk away to stop')],
 };
 let hint = '', hintFor = 0;
@@ -162,16 +201,17 @@ function wantHint() {
     if (craftNear()) return craftNear() === 'boat' ? 'sail' : 'board';
     if (lumi.mode !== 'land' && coinHere() >= 0) return 'coin';
     if (lumi.mode === 'under') { if (digNear(lumi.x, lumi.y, lumi.z, facts)) return 'dig'; if (facts.has('on:door') && chimeNear() >= 0) return 'ring'; if (paleNear(lumi.x, lumi.y, lumi.z, settings.woken) >= 0) return 'wake'; if (turtleNear() && !settings.learned.includes('ride')) return 'ride'; }
-    const free = id => !settings.learned.includes(id);
+    const free = id => !settings.learned.includes(id), odd = regions && regions.near(lumi.mode === 'under') || play && play.hint(); if (odd) return odd; if (regions && regions.wanderNear(lumi.mode === 'under')) return 'wander'; if (lumi.aloft && facts.has('glider') && free('glide')) return 'glide'; if (lumi.aloft && facts.has('hop') && free('hop')) return 'hop';
     if (lumi.mode === 'land') return free('walk') ? 'walk' : physics.reach(lumi.x, lumi.y + CENTRE, lumi.z) && free('take') ? 'take' : '';
     if (lumi.mode === 'surface') return free('dive') ? 'dive' : free('swim') ? 'swim' : '';
     return free('under') ? 'under' : free('burst') ? 'burst' : free('leap') ? 'leap' : facts.has('scooter') && free('zoom') ? 'zoom' : '';
 }
+let wantNow = '';
 function hud(dt) {
-    const want = wantHint();
+    const want = wantNow = wantHint(); guides(dt);
     hintFor += dt;
-    if (want !== hint && (hintFor > 1.2 || !hint || want === 'talk' || ['talk', 'sail', 'board', 'read', 'turn', 'mirror', 'push', 'roll', 'fish', 'pull'].includes(hint) || want === 'pull')) { hint = want; hintFor = 0; $('hint').hidden = !hint; if (hint) { $('hintKey').textContent = HINTS[hint][0]; if (typeof HINTS[hint][1] === 'string') $('hintText').textContent = HINTS[hint][1]; } }
-    if (hint && typeof HINTS[hint][1] === 'function') { const text = HINTS[hint][1](); if ($('hintText').textContent !== text) $('hintText').textContent = text; }
+    if (want !== hint && (hintFor > 1.2 || !hint || want === 'talk' || ['talk', 'sail', 'board', 'read', 'turn', 'mirror', 'push', 'roll', 'fish', 'pull'].includes(hint) || want === 'pull')) { hint = want; hintFor = 0; $('hint').hidden = !hint || fingers && !THUMB[hint]; $('hintKey').hidden = fingers; if (hint && fingers) $('hintText').textContent = THUMB[hint] || ''; else if (hint) { $('hintKey').textContent = HINTS[hint][0]; if (typeof HINTS[hint][1] === 'string') $('hintText').textContent = HINTS[hint][1]; } }
+    if (hint && !fingers && typeof HINTS[hint][1] === 'function') { const text = HINTS[hint][1](); if ($('hintText').textContent !== text) $('hintText').textContent = text; }
     const under = lumi.mode === 'under';
     $('depth').hidden = !under; gauges(dt);
     if (under) { const d = lumi.depth, down = d / Math.max(d + 0.1, lumi.water - floorAt(lumi.x, lumi.z)); $('depthText').textContent = `${d.toFixed(1)} m`; $('depthMark').style.top = `${Math.min(100, down * 100)}%`; }
@@ -192,21 +232,54 @@ function gauges(dt) {
     $('finder').hidden = !near;
     if (near) { const lamps = Math.min(5, 1 + Math.floor(near * 5.2)); [...$('finder').querySelectorAll('i')].forEach((l, i) => l.classList.toggle('on', i < lamps && (ping > 0.08 || i < lamps - 1))); text('finderText', c.d < 2.8 ? 'Right here' : near > 0.6 ? 'Very close' : near > 0.3 ? 'Closer' : 'Something is buried'); if ((ping -= dt) < 0) { ping = 1.3 - near * 1.12; audio.play('ping', near); } }
 }
+// --- fingers: the touch controls appear at the first touch, or from the start on a phone ---
+let fingers = false; const guide = createGuide({ compass: $('compass'), map: $('minimap'), clock: $('clock') });
+const setFingers = on => { if (fingers === on) return; fingers = on; document.body.classList.toggle('touching', on); hint = ''; $('hint').hidden = true; };
+const wantFingers = () => settings.touch === 'on' || settings.touch === 'auto' && (fingers || matchMedia('(hover: none) and (pointer: coarse)').matches);
+const touch = createTouch({ press(c) { if (mode === 'play') { if (cam && cam.film) cam.skip(); audio.unlock(); input.press(c); } }, release: c => input.release(c), stick: v => input.stick(v), wake() { audio.unlock(); if (cam && cam.film) cam.skip(); } }, settings, { openMap: () => { if (mode === 'play') openJournal('map'); } });
+addEventListener('pointerdown', e => { if (settings.touch === 'auto') { if (e.pointerType === 'touch') setFingers(true); else if (e.pointerType === 'mouse' && fingers && !matchMedia('(hover: none)').matches) setFingers(false); } }, true);
+$('bubble').addEventListener('pointerdown', () => { if (mode === 'play' && fingers) { input.press('KeyE'); input.release('KeyE'); } });
+// The words of the hints that name keys, for thumbs
+const THUMB = { walk: 'Drag on the left to walk, on the right to look about', swim: 'Push the ring further out to swim faster', dive: 'Dive goes under', under: 'The ring swims where you look. The arrows go up and down', leap: 'Swim fast and up at the surface to leap out', steer: 'The ring sails and steers', pilot: 'The ring goes where you look', glide: 'Hold Glide in the air to open the leaf glider', hop: 'Jump again in the air for a bubble jump', off: 'The ring steers. Let go when you like', zoom: 'Try the scooter button' };
+const PINS = { boat: '#E2574C', sub: '#B47A00', friend: '#FF7A59' };
+function guides(dt) {
+    setFingers(wantFingers()); touch.show(fingers && !cam.film && !play.photo.on);
+    if (touch.on) touch.set({ mode: lumi.mode, air: lumi.aloft, aboard, riding: !!riding, talking: !!talking, more: talking && talking.line < talking.lines.length - 1, near: wantNow, turtle: turtleNear(), has: id => facts.has(id) });
+    const c = $('compass'), show_ = settings.guide && !cam.film; if (c.hidden === show_) { c.hidden = $('minimap').hidden = !show_; }
+    if (!show_) return; const pins = [[boat.x, boat.z, PINS.boat, 2.4]]; if (facts.has('sub')) pins.push([sub.x, sub.z, PINS.sub, 2.4]); for (const id in PEOPLE) pins.push([PEOPLE[id].x, PEOPLE[id].z, facts.has('met:' + id) ? PINS.friend : '#8FA9B5', 1.9]);
+    guide.update(dt, { me: aboard ? aboard === 'boat' ? boat : sub : lumi, yaw: cam.yaw, goal: goal && goal.at, pins, hour: sky.hour, kind: weather.kind, night: sky.night > 0.5, aloft: lumi.aloft || lumi.y > 18 });
+}
 let noteTimer = 0;
 function note(text, seconds = 3) { $('note').textContent = text; $('note').classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), seconds * 1000); }
 // The shells of the place you are in: 0 the lagoon, 1 the kingdom, 2 Atlantis, 3 the caves, 4 the islands
-const AREAS = ['in the lagoon', 'in the Coral Kingdom', 'in Sunken Atlantis', 'in the Crystal Caves', 'in Tropical Paradise'], SHELLS_OF = [LAGOON_SHELLS, KINGDOM_SHELLS, CITY_SHELLS, CAVE_SHELLS]; SHELLS_OF.push(shells.length - SHELLS_OF.reduce((a, b) => a + b));
+const AREAS = ['in the lagoon', 'in the Coral Kingdom', 'in Sunken Atlantis', 'in the Crystal Caves', 'in Tropical Paradise', 'in the Abyss', 'in the Forgotten Ocean', 'on the Skywater Islands'], SHELLS_OF = [LAGOON_SHELLS, KINGDOM_SHELLS, CITY_SHELLS, CAVE_SHELLS, TROPIC_SHELLS, ABYSS_SHELLS, OLD_SHELLS]; SHELLS_OF.push(shells.length - SHELLS_OF.reduce((a, b) => a + b));
 const mine = area => settings.found.filter(i => shellArea(i) === area).length;
-function count() { const a = sunny ? 4 : below ? 3 : old ? 2 : there ? 1 : 0; $('shells').textContent = `${mine(a)} / ${SHELLS_OF[a]}`; }
+function count() { const a = regions && regions.zone ? regions.zone.area : sunny ? 4 : below ? 3 : old ? 2 : there ? 1 : 0; $('shells').textContent = `${mine(a)} / ${SHELLS_OF[a]}`; }
+let regions = null;  // the rules of the Abyss, the Forgotten Ocean and the Skywater Islands
+let play = null;     // friends, races, the sanctuary, the powers and the camera
+const setPlay = () => createPlay({
+    lumi: () => lumi, facts: () => facts, settings, save, gain, note, announce, sound: (id, x) => audio.play(id, x), fx: (...a) => fx.play(...a), joy: n => { happy = Math.max(happy, n); }, aboard: () => aboard || riding, zone: () => regions.zone, hour: () => hourAt(clock),
+    turnDay(h) { haste += h; }, spin() { rung = shoved = false; regions.spin(); },
+    // Whatever a spin does, done from over there
+    spinAll(x, y, z) { const a = [lumi.x, lumi.y, lumi.z], wet = y < waterAt(x, z, time) && !lumi.aloft; Object.assign(lumi, { x, y, z }); regions.strike(x, y, z, wet); if (wet) { wake(); dig(); ring(); shove(); } [lumi.x, lumi.y, lumi.z] = a; },
+    travel(x, y, z, yaw) { fishing.stop(); lumi.place(x, y, z, y < 18 && y < waterAt(x, z, time) - 0.6 ? 'under' : 'land'); lumi.yaw = yaw; cam.yaw = yaw + Math.PI; cam.snap(lumi); was = { x, y, z }; },
+    shown(on) { if (on) touch.show(false); cam.photo = on ? play.photo : null; $('hud').hidden = on; $('photo').hidden = !on; if (on) { input.free(); showPose(); lumi.yaw = cam.yaw + 0.35; if (!wasWet) model.snap(lumi.yaw); } else canvas.focus(); },
+});
+const showPose = () => { $('pose').textContent = POSES[play.photo.pose]; $('album').textContent = `${settings.photos.length} of 8 in the album`; };
+const setRegions = () => createRegions({
+    lumi: () => lumi, facts: () => facts, gain, note, toast, announce, time: () => time, sound: (id, x) => audio.play(id, x), fx: (...a) => fx.play(...a), joy: n => { happy = Math.max(happy, n); }, open: key => physics.open(key),
+    bell: i => deepsea.ring(i), ringing: i => skyview.ring(i), rainbow: () => skyview.rainbow(), wake: () => { deepsea.wake(); if (!settings.reducedMotion) cam.watch({ x: -104, y: -30, z: -103 }, 8, 24); },
+    enter(z) { count(); if (!z) return; announce(z.name, z.text(facts)); audio.play(z.sound); if (!settings.seen.includes(z.id)) { settings.seen.push(z.id); save(); } },
+});
 let placeTimer = 0;
 function announce(name, text) { $('placeName').textContent = name; $('placeText').textContent = text; $('place').classList.add('on'); clearTimeout(placeTimer); placeTimer = setTimeout(() => $('place').classList.remove('on'), 4600); }
 
 // --- people, errands and finds ----------------------------------------------------------------------------------
 const news = []; let newsFor = 0;
 const toast = text => news.push(text);
-function gain(words) { const fresh = words.filter(w => !settings.log.includes(w)); if (fresh.length) settings.log.push(...fresh); facts = known(settings.log, settings.found, settings.woken); if (fresh.length) save(); track(); return fresh; }
+function gain(words) { const fresh = words.filter(w => !settings.log.includes(w)); if (fresh.length) settings.log.push(...fresh); const was = facts; facts = known(settings.log, settings.found, settings.woken); if (fresh.length) { save(); if (play) play.news(was, facts); } track(); return fresh; }
 let goal = null;
-function track() { goal = errand(facts, settings.follow); $('errand').hidden = !goal; if (goal && $('errand').textContent !== goal.title) $('errand').textContent = goal.title; }
+function track() { goal = errand(facts, settings.follow); $('errand').hidden = !goal; if (goal && $('errandText').textContent !== goal.title) $('errandText').textContent = goal.title; }
 
 let talking = null; const chats = {}, who = {};
 // Where everybody is now. top: where a sign or a speech bubble goes
@@ -214,7 +287,7 @@ function census() {
     for (const id in NAMES) {
         const p = personAt(id), n = id.startsWith('folk') ? life.neighbours.list[Number(id[4])] : null;
         const w = who[id] || (who[id] = {}); w.x = n ? n.x : p.x; w.y = n ? n.y : p.y; w.z = n ? n.z : p.z; w.home = !n || n.out > 0.7;
-        w.top = w.y + (n ? 1.15 : { pinch: 1.45, marlow: 2.3, fern: 2.65, oona: 2.4, pip: 2.4, bram: 3.1, orin: 2.3, sela: 3.9, wick: 2.3, vesper: 3.5, juno: 2.35, kelo: 2.05, bo: 2.6 }[id]); w.room = n ? 3 : 3.6 + p.r * 0.7; w.wants = wants(id, facts);
+        w.top = w.y + (n ? 1.15 : { pinch: 1.45, marlow: 2.3, fern: 2.65, oona: 2.4, pip: 2.4, bram: 3.1, orin: 2.3, sela: 3.9, wick: 2.3, vesper: 3.5, juno: 2.35, kelo: 2.05, bo: 2.6, nell: 3.1, odo: 2.6, captain: 2.4, isla: 3.4, nim: 2.5, alba: 3.5 }[id]); w.room = n ? 3 : 3.6 + p.r * 0.7; w.wants = wants(id, facts);
     }
 }
 function personNear() {
@@ -234,7 +307,7 @@ function speak(id) {
 function say() {
     if (++talking.line >= talking.lines.length) { hush(); return; }
     $('bubble').hidden = false; $('bubbleName').textContent = talking.name || NAMES[talking.id]; $('bubbleText').textContent = talking.lines[talking.line];
-    $('bubbleMore').textContent = talking.line < talking.lines.length - 1 ? 'E for more' : '';
+    $('bubbleMore').textContent = talking.line < talking.lines.length - 1 ? fingers ? 'Tap for more' : 'E for more' : '';
     talking.left = 7; audio.play('voice', talking.name ? 'page' : talking.id);
 }
 function hush() {
@@ -397,11 +470,11 @@ function notice(dt) {
     look = 0.35;
     const place = PLACES.find(p => !facts.has('place:' + p.id) && aboard !== 'boat' && (!p.deep || -lumi.y > p.deep) && (!p.high || lumi.y > p.high) && Math.hypot(p.x - lumi.x, p.z - lumi.z) < p.r);
     if (place) { gain(['place:' + place.id]); if (place.id !== 'beach' && place.id !== 'gate') toast(`${place.secret ? 'A hidden place' : 'New place'}: ${place.name}`); }
-    const dry = lumi.mode !== 'under' && aboard !== 'sub'; if (dry && !sunny || lumi.speed > 8 && !aboard) return;
+    const dry = lumi.mode !== 'under' && aboard !== 'sub'; if (dry && !sunny && !lumi.aloft || lumi.speed > 8 && !aboard && !lumi.aloft) return;
     const far = p => Math.hypot(p.x - lumi.x, p.y - lumi.y, p.z - lumi.z);
     CREATURES.forEach((c, i) => {
         if (facts.has('saw:' + c.id) || dry && !c.dry) return;
-        let d = 99;
+        let d = 99; const each = (n, f) => { for (let k = 0; k < n; k++) d = Math.min(d, far(f(k))); };
         if (i < schools.length) for (const f of schools[i].fish) d = Math.min(d, far(f));
         else if (c.id === 'turtle') for (const a of life.turtles) d = Math.min(d, far(a));
         else if (c.id === 'jelly') for (let n = 0; n < JELLIES; n++) d = Math.min(d, far(jellyAt(n, time, at_)));
@@ -411,7 +484,10 @@ function notice(dt) {
         else if (c.id === 'dolphin') for (let n = 0; n < DOLPHINS; n++) d = Math.min(d, far(dolphinAt(n, time, at_)));
         else if (c.id === 'hermit') { if (dry) for (let n = 0; n < HERMITS.length; n++) d = Math.min(d, far(hermitAt(n, time, at_))); }
         else if (c.id === 'dragon') for (let n = 0; n < DRAGON.length; n += 3) d = Math.min(d, far(dragonAt(time, n, at_)));
-        else if (whaleAt(time, at_).here) d = far(at_);
+        else if (c.id === 'angler') each(ANGLERS, k => anglerAt(k, time, at_)); else if (c.id === 'mother') d = far(motherAt(time, at_)); else if (c.id === 'chain') each(CHAIN, k => chainAt(time, k, at_)); else if (c.id === 'seaangel') each(ANGELS.length, k => angelAt(k, time, at_)); else if (c.id === 'worm') each(WORMS.length, k => WORMS[k]);
+        else if (c.id === 'oarfish') each(OARS, k => oarAt(time, k, at_)); else if (c.id === 'wander') { if (facts.has('wander')) d = far(wanderAt(time, at_)); }
+        else if (c.id === 'skywhale') { if (lumi.aloft) d = far(skyWhaleAt(time, at_)); } else if (c.id === 'skyray') each(RAYS, k => skyRayAt(k, time, at_)); else if (c.id === 'lampjelly') { if (sky.night > 0.5) each(LAMPJELLIES.length, k => lampjellyAt(k, time, sky.night, at_)); } else if (c.id === 'puff') each(PUFFS.length, k => puffAt(k, time, at_));
+        else if (c.id === 'whale' && whaleAt(time, at_).here) d = far(at_);
         if (d < c.see) { gain(['saw:' + c.id]); toast(`New in your journal: ${c.name}`); audio.play('errand'); }
     });
 }
@@ -431,18 +507,24 @@ function overlay(dt) {
     if ($('way').hidden) return;
     let { x, y, behind } = onScreen(to.x, (to.y ?? floorAt(to.x, to.z)) + 3, to.z);
     if (behind) { x = x < innerWidth / 2 ? innerWidth : 0; y = innerHeight / 2; }
-    $('way').style.transform = `translate(${Math.round(Math.max(26, Math.min(innerWidth - 80, x)))}px, ${Math.round(Math.max(x < 340 ? 165 : 110, Math.min(innerHeight - (aboard || !$('finder').hidden ? 215 : 110), y)))}px) translate(-50%, -100%)`;
+    $('way').style.transform = `translate(${Math.round(Math.max(26, Math.min(innerWidth - (fingers && y < 250 ? 170 : 80), x)))}px, ${Math.round(Math.max(x < 340 ? 165 : 110, Math.min(innerHeight - (aboard || !$('finder').hidden ? 215 : 110), y)))}px) translate(-50%, -100%)`;
     $('way').lastChild.textContent = `${Math.round(d)} m`;
 }
 
 // --- pictures for the journal: the real models, drawn once each ---------------------------------------------------
+const ODD = { lampjelly: () => { const m = lampjellyMesh(1); m.setMatrixAt(0, new THREE.Matrix4()); return m; }, angler: anglerMesh, mother: () => { const m = motherMesh(); m.setMatrixAt(0, new THREE.Matrix4()); return m; }, chain: chainPortrait, seaangel: () => { const m = angelfishMesh(1); m.setMatrixAt(0, new THREE.Matrix4()); return m; }, worm: wormPortrait, wander: () => wanderMesh().root, oarfish: oarPortrait, skywhale: skyWhale, skyray: () => { const m = skyRay(); m.setMatrixAt(0, new THREE.Matrix4()); m.count = 1; return m; }, puff: () => { const m = jellyMesh(); m.setMatrixAt(0, new THREE.Matrix4()); m.count = 1; return m; } };
 const shot = 256, plate = new THREE.WebGLRenderTarget(shot * 2, shot * 2), stage = new THREE.Scene(), lens = new THREE.PerspectiveCamera(24, 1, 0.1, 200), pictures = {};
 { const key = new THREE.DirectionalLight(0xFFF6E0, 0.55); key.position.set(3, 5, 4); stage.add(new THREE.HemisphereLight(0xFFFFFF, 0xBFD8E8, 0.62), key); }
+// A model of anything in the journal
+function pictured(kind, id) {
+    const i = CREATURES.findIndex(c => c.id === id), one = m => { m.setMatrixAt(0, new THREE.Matrix4()); m.count = 1; return m; };
+    if (kind === 'friend') return friendMesh(...id.split('/').map((v, n) => (n ? +v : v))).root; if (kind === 'gem') return gemMesh(+id);
+    return kind === 'relic' ? relicMesh(id) : kind === 'person' ? { pinch: crabMesh, oona: octopusMesh, fern: seahorseMesh, marlow: marlowMesh, pip: puffinMesh, bram: golemMesh, orin: nautilusMesh, sela: angelMesh, wick: axolotlMesh, vesper: batMesh, juno: otterMesh, kelo: geckoMesh, bo: capybaraMesh, ...FOLK }[id]().root : i < schools.length ? one(fishMesh({ ...SCHOOLS[i], n: 1 })) : id === 'turtle' ? turtleMesh(1).root : id === 'jelly' ? one(jellyMesh()) : id === 'manta' ? one(mantaMesh()) : id === 'whale' ? whaleMesh() : id === 'dragon' ? atlantis.portrait() : id === 'snail' ? snailMesh() : id === 'dolphin' ? dolphinMesh() : id === 'hermit' ? hermitMesh() : ODD[id] ? ODD[id]() : seahorseMesh().root;
+}
 function portrait(kind, id) {
     const name = kind + id;
     if (!pictures[name]) {
-        const i = CREATURES.findIndex(c => c.id === id), one = m => { m.setMatrixAt(0, new THREE.Matrix4()); m.count = 1; return m; };
-        const o = kind === 'relic' ? relicMesh(id) : kind === 'person' ? { pinch: crabMesh, oona: octopusMesh, fern: seahorseMesh, marlow: marlowMesh, pip: puffinMesh, bram: golemMesh, orin: nautilusMesh, sela: angelMesh, wick: axolotlMesh, vesper: batMesh, juno: otterMesh, kelo: geckoMesh, bo: capybaraMesh }[id]().root : i < schools.length ? one(fishMesh({ ...SCHOOLS[i], n: 1 })) : id === 'turtle' ? turtleMesh(1).root : id === 'jelly' ? one(jellyMesh()) : id === 'manta' ? one(mantaMesh()) : id === 'whale' ? whaleMesh() : id === 'dragon' ? atlantis.portrait() : id === 'snail' ? snailMesh() : id === 'dolphin' ? dolphinMesh() : id === 'hermit' ? hermitMesh() : seahorseMesh().root;
+        const o = pictured(kind, id);
         const box = new THREE.Box3(), part = new THREE.Box3(); stage.add(o); o.updateMatrixWorld(true);
         o.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); box.union(part.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } });
         const mid = box.getCenter(new THREE.Vector3()), span = box.getSize(new THREE.Vector3()), size = span.length() * (id === 'marlow' ? 0.72 : span.y > span.length() * 0.75 ? 1.15 : 1), side = kind === 'creature' && id !== 'seahorse' && id !== 'jelly', a = side ? 1.0 : 0.45;
@@ -469,22 +551,22 @@ $('openJournal').addEventListener('click', () => openJournal());
 $('closeJournal').addEventListener('click', closeJournal);
 
 // --- playing --------------------------------------------------------------------------------------------------
-function show(id) { for (const s of ['menu', 'pause', 'settings', 'journal']) $(s).hidden = s !== id; $('hud').hidden = mode !== 'play'; }
+function show(id) { for (const s of ['menu', 'pause', 'settings', 'journal']) $(s).hidden = s !== id; $('hud').hidden = mode !== 'play' || !!play && play.photo.on; $('photo').hidden = !(mode === 'play' && play && play.photo.on); if (mode !== 'play') touch.show(false); }
 function start() {
     if (!lumi) return;
-    mode = 'play'; show(null); input.clear(); acc = 0;
-    letGo(); there = old = below = sunny = false; fishing.stop(); wait = 5; moor();
+    mode = 'play'; show(null); input.clear(); acc = 0; play.welcome();
+    letGo(); there = old = below = sunny = false; regions.leave(); fishing.stop(); wait = 5; moor();
     lumi.place(START.x, floorAt(START.x, START.z) + 0.1, START.z);
     lumi.yaw = Math.PI; cam.yaw = Math.PI; cam.pitch = -0.16; cam.snap(lumi); model.snap(0); lumi.yaw = 0;
     if (!settings.reducedMotion) cam.arrive(lumi, 4.5);
     canvas.focus(); count(); gain([]);
 }
-function pause() { if (mode !== 'play') return; mode = 'pause'; input.free(); audio.stop(); $('kingdom').hidden = !settings.seen.includes('kingdom'); $('city').hidden = !settings.seen.includes('city'); $('caves').hidden = !settings.seen.includes('caves'); $('tropics').hidden = !settings.seen.includes('tropics'); show('pause'); $('resume').focus(); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; input.free(); audio.stop(); $('kingdom').hidden = !settings.seen.includes('kingdom'); $('city').hidden = !settings.seen.includes('city'); $('caves').hidden = !settings.seen.includes('caves'); $('tropics').hidden = !settings.seen.includes('tropics'); for (const z of ZONES) $(z.id).hidden = !settings.seen.includes(z.id) || !!z.go.need && !facts.has(z.go.need); show('pause'); $('resume').focus(); }
 function resume() { mode = 'play'; show(null); input.clear(); canvas.focus(); audio.unlock(); }
 
 function moor() { aboard = ''; inside = scooter = false; boat.home(); sub.home(); wasBoat = place(boat); wasSub = place(sub); }
 const turtleNear = () => life.turtles.find((a, i) => i < 2 && Math.hypot(a.x - lumi.x, a.y - lumi.y - 0.5, a.z - lumi.z) < 3.4);  // the smallest is too small to ride
-function letGo() { if (!riding) return; riding.ridden = false; riding.mood = 'roaming'; riding.rest = 5; riding = null; }
+function letGo() { if (!riding) return; riding.ridden = false; if (riding.wander) { riding = null; return; } riding.mood = 'roaming'; riding.rest = 5; riding = null; }
 function use() {
     if (talking) { say(); return; }
     if (aboard) { stepOut(); return; }
@@ -493,6 +575,9 @@ function use() {
     const id = personNear(); if (id) { speak(id); return; }
     if (!physics.held) { const p = pageHere(); if (p >= 0) { read_(p); return; } const w = watcherHere(); if (w >= 0) { turnWatcher(w); return; } const m = mirrorHere(); if (m >= 0) { turnMirror(m); return; } const r = stoneHere(); if (r >= 0) { rollStone(r); return; } const i = fishHere(); if (i >= 0) { castOff(i); return; } }
     const c = craftNear(); if (c) { board(c); return; }
+    if (!physics.held && play.use()) return;
+    if (!physics.held && regions.use(lumi.mode === 'under')) return;
+    if (!physics.held && regions.wanderNear(lumi.mode === 'under')) { riding = regions.mount(); happy = 2; audio.play('wander'); return; }
     const a = !physics.held && lumi.mode === 'under' && turtleNear();
     if (a) { riding = a; a.ridden = true; happy = 1.5; learn('ride'); audio.play('turtle'); return; }
     if (physics.held) {
@@ -504,7 +589,7 @@ function use() {
 function tick(read) {
     was = { x: lumi.x, y: lumi.y, z: lumi.z };
     const press = { x: read.x, y: read.y, yaw: cam.yaw, pitch: cam.pitch, up: read.up, down: read.down, fast: read.fast, burst: read.burst };
-    if (cam.film) Object.assign(press, { x: 0, y: 0, up: false, down: false, burst: false });
+    if (cam.film || play.photo.on) Object.assign(press, { x: 0, y: 0, up: false, down: false, burst: false });
     fishTick(press);
     const f = Math.cos(cam.pitch), steer = { on: read.y > 0.2 && !cam.film, x: -Math.sin(cam.yaw) * f * 8, y: Math.sin(cam.pitch) * 8, z: -Math.cos(cam.yaw) * f * 8 };
     const me = { x: lumi.x, y: lumi.y + CENTRE, z: lumi.z, speed: lumi.speed, wet: lumi.mode !== 'land', yaw: lumi.yaw };
@@ -518,8 +603,9 @@ function tick(read) {
     else for (const e of lumi.step(press, time)) {
         const low = e.type === 'burst' || e.type === 'breath' ? lumi.y + CENTRE : e.y;
         fx.play(e.type, e.x, low, e.z, e.size); audio.play(e.type, e.size);
-        if (e.type === 'dive') learn('dive'); if (e.type === 'burst') { learn('burst'); rung = shoved = false; } if (e.type === 'breach') { learn('leap'); happy = Math.max(happy, 1.1); if (facts.has('garland')) fx.play('petals', e.x, lumi.y, e.z); }
+        if (e.type === 'dive') learn('dive'); if (e.type === 'burst') { learn('burst'); rung = shoved = false; regions.spin(); } if (e.type === 'spring') { skyview.bounce(e.size); happy = Math.max(happy, 0.8); } if (e.type === 'bubble') learn('hop'); if (e.type === 'breach') { learn('leap'); happy = Math.max(happy, 1.1); if (facts.has('garland')) fx.play('petals', e.x, lumi.y, e.z); }
     }
+    if (lumi.gliding) learn('glide'); if (lumi.burst > 0.2) regions.strike(lumi.x, lumi.y, lumi.z, lumi.mode === 'under');
     if (lumi.burst > 0.2 && lumi.mode === 'under') { wake(); dig(); ring(); shove(); } else if (lumi.burst > 0.2 && lumi.mode === 'surface' && coinHere() >= 0) dig();  // all the way through a spin, not only where it began
     if (physics.held) physics.carryTo(lumi.x + Math.sin(lumi.yaw) * 0.3, lumi.y + 2.35, lumi.z + Math.cos(lumi.yaw) * 0.3);
     for (const e of physics.step(time)) { fx.play('splash', e.x, e.y, e.z, e.size); if (Math.hypot(e.x - lumi.x, e.z - lumi.z) < 30) audio.play('splash', e.size * 0.5); }
@@ -538,11 +624,11 @@ function tick(read) {
         note('A glowing pearl! It wants to come with you.', 4.5);
     }
     if (there && Math.random() < TICK * 2) fx.play('breath', ROOM.x, floorAt(ROOM.x, ROOM.z) + 6.5, ROOM.z);  // air leaking from the hidden room gives it away
-    census(); notice(TICK);
+    census(); notice(TICK); regions.tick(TICK, aboard, sub, lumi.mode === 'under'); if (play.step(TICK) > 0) { lumi.vel.x *= 0.8; lumi.vel.z *= 0.8; }
     const sounding = chimes.step(TICK, lumi.mode === 'under' && Math.hypot(lumi.x - CHIMES[1].x, lumi.z - CHIMES[1].z) < 17);
     if (sounding >= 0) { const p = CHIMES[sounding]; audio.play('chime', NOTES[sounding]); fx.play('chime', p.x, p.y, p.z, CHIME_COLORS[sounding]); }
     const inside_ = inKingdom(lumi.x, lumi.z);
-    if (there ? inside_ > 1.15 : inside_ < 0.98 && aboard !== 'boat') {
+    if (there ? inside_ > 1.15 : inside_ < 0.98 && aboard !== 'boat' && !regions.zone) {
         there = !there; count();
         if (there) { announce('Coral Kingdom', settings.woken.length < PALE.length ? 'Some of its coral has gone pale. Can you wake it?' : 'Every colour is home again'); audio.play('arrive'); if (!settings.seen.includes('kingdom')) { settings.seen.push('kingdom'); save(); } }
     }
@@ -557,7 +643,7 @@ function tick(read) {
         if (below) { announce('The Crystal Caves', facts.has('crystal') ? 'The whole hill hums with light' : 'The hill is hollow, and it glows'); audio.play('caves'); if (!settings.seen.includes('caves')) { settings.seen.push('caves'); save(); } }
     }
     const near_ = inTropics(lumi.x, lumi.z);
-    if (sunny ? near_ > 1.14 : near_ < 1) {
+    if (sunny ? near_ > 1.14 || lumi.aloft : near_ < 1 && !lumi.aloft) {
         sunny = !sunny; count();
         if (sunny) { announce('Tropical Paradise', facts.has('done:lanterns') ? 'The lanterns are lit, and the falls are singing' : 'Warm sand, clear water and nowhere to be'); audio.play('tropics'); if (!settings.seen.includes('tropics')) { settings.seen.push('tropics'); save(); } }
     }
@@ -583,6 +669,7 @@ function animate(dt, blend) {
     model.root.scale.setScalar(aboard === 'sub' ? 0.84 : 1); model.root.visible = !inside; model.root.rotation.x = aboard === 'boat' ? -boat.pitch * 0.5 : 0;
     const wet = lumi.mode !== 'land' || !lumi.grounded && wasWet && lumi.vel.y > 1.5;  // a leap keeps its swimming shape on the way up
     happy -= dt;
+    if (play.photo.on && play.photo.pose) { if (wasWet) { leaveWater(model); wasWet = false; } happy = 0.5; model.snap(cam.yaw + 0.25); model.animate({ state: 'free', t: 0, move: null, moveKey: null, chain: 0, charged: 0, face: cam.yaw + 0.25, vel: { x: 0, y: 0, z: 0 }, grounded: true, guard: 100, hurtFlash: 0, won: play.photo.pose === 2, react: null }, dt, time); play.pose(model.parts, time); return; }
     if (wet) pose(lumi, dt, time, { happy: riding ? Math.max(happy, 0.1) : happy, holding: !!physics.held, riding: !!riding || scooter });
     else {
         if (wasWet) { leaveWater(model); model.snap(lumi.yaw); }
@@ -600,15 +687,15 @@ $('skin').add(new Option('My Lumi from the Nook', 'mine'));
 for (const s of SKINS) $('skin').add(new Option(s.name, s.id));
 $('skin').value = settings.skin;
 $('skin').addEventListener('change', e => { settings.skin = e.target.value; save(); dress(); });
-const OPTIONS = [['sound', 'Sound', 'check'], ['music', 'Music', 'check'], ['volume', 'Volume', 'range', 0, 1], ['look', 'Mouse speed', 'range', 0.3, 2.5], ['invert', 'Look up by moving down', 'check'], ['reducedMotion', 'Reduce motion', 'check'], ['quality', 'Graphics', 'select']];
+const OPTIONS = [['sound', 'Sound', 'check'], ['music', 'Music', 'check'], ['volume', 'Volume', 'range', 0, 1], ['look', 'Mouse speed', 'range', 0.3, 2.5], ['invert', 'Look up by moving down', 'check'], ['hours', 'Day, night and weather', 'check'], ['reducedMotion', 'Reduce motion', 'check'], ['quality', 'Graphics', 'select'], ['guide', 'Compass and little map', 'check'], ['touch', 'Touch controls', 'select', ['auto', 'on', 'off']], ['touchSize', 'Touch button size', 'range', 0.8, 1.3], ['leftHanded', 'Touch controls for the left hand', 'check']];
 function drawSettings() {
     $('options').textContent = '';
     for (const [key, label, type, low, high] of OPTIONS) {
         const row = document.createElement('label'), name = document.createElement('span'), box = document.createElement(type === 'select' ? 'select' : 'input');
         name.textContent = label;
-        if (type === 'select') { for (const q of Object.keys(QUALITY)) box.add(new Option(q[0].toUpperCase() + q.slice(1), q)); box.value = settings[key]; }
+        if (type === 'select') { for (const q of low || Object.keys(QUALITY)) box.add(new Option(q[0].toUpperCase() + q.slice(1), q)); box.value = settings[key]; }
         else { box.type = type === 'check' ? 'checkbox' : 'range'; if (type === 'check') box.checked = settings[key]; else { box.min = low; box.max = high; box.step = 0.1; box.value = settings[key]; } }
-        box.addEventListener('change', () => { settings[key] = type === 'check' ? box.checked : type === 'range' ? Number(box.value) : box.value; save(); if (key === 'quality') applyQuality(); if (key === 'sound' && !settings.sound) audio.stop(); else audio.unlock(); });
+        box.addEventListener('change', () => { settings[key] = type === 'check' ? box.checked : type === 'range' ? Number(box.value) : box.value; save(); touch.apply(); if (key === 'quality') applyQuality(); if (key === 'sound' && !settings.sound) audio.stop(); else audio.unlock(); });
         row.append(name, box); $('options').append(row);
     }
 }
@@ -617,18 +704,21 @@ document.querySelectorAll('[data-open="settings"]').forEach(b => b.addEventListe
 $('closeSettings').addEventListener('click', () => show(settingsFrom));
 $('start').addEventListener('click', start);
 $('resume').addEventListener('click', resume);
-const ashore = () => { fishing.stop(); letGo(); moor(); talking = null; $('bubble').hidden = true; there = old = below = sunny = false; count(); physics.release(0, 0, 0); lumi.place(START.x, floorAt(START.x, START.z) + 0.1, START.z); if (wasWet) { leaveWater(model); wasWet = false; } model.snap(lumi.yaw); cam.snap(lumi); };
+const ashore = () => { fishing.stop(); letGo(); moor(); talking = null; $('bubble').hidden = true; there = old = below = sunny = false; regions.leave(); count(); physics.release(0, 0, 0); lumi.place(START.x, floorAt(START.x, START.z) + 0.1, START.z); if (wasWet) { leaveWater(model); wasWet = false; } model.snap(lumi.yaw); cam.snap(lumi); };
 $('beach').addEventListener('click', () => { ashore(); resume(); });
 $('kingdom').addEventListener('click', () => { letGo(); moor(); physics.release(0, 0, 0); lumi.place(GATE.x, -7.4, GATE.z - 7, 'under'); lumi.yaw = 0; cam.yaw = Math.PI; cam.pitch = -0.05; cam.snap(lumi); resume(); });
 $('city').addEventListener('click', () => { letGo(); moor(); physics.release(0, 0, 0); lumi.place(CITY.x - 34, CITY.floor + 5, CITY.z + 1, 'under'); lumi.yaw = Math.PI / 2; cam.yaw = -Math.PI / 2; cam.pitch = -0.05; cam.snap(lumi); resume(); });
 $('caves').addEventListener('click', () => { letGo(); moor(); physics.release(0, 0, 0); lumi.place(-59, -6.6, -25, 'under'); lumi.yaw = -Math.PI / 2; cam.yaw = Math.PI / 2; cam.pitch = -0.05; cam.snap(lumi); resume(); });
 $('tropics').addEventListener('click', () => { fishing.stop(); letGo(); moor(); physics.release(0, 0, 0); lumi.place(LANDING.x, LANDING.y + 0.1, -76); if (wasWet) { leaveWater(model); wasWet = false; } lumi.yaw = Math.PI; model.snap(lumi.yaw); cam.yaw = 0; cam.pitch = -0.1; cam.snap(lumi); resume(); });
+for (const z of ZONES) $(z.id).addEventListener('click', () => { const g = z.go; fishing.stop(); letGo(); moor(); physics.release(0, 0, 0); lumi.place(g.x, g.dry ? g.y : Math.max(g.y, floorAt(g.x, g.z) + 3), g.z, g.dry ? 'land' : 'under'); if (g.dry && wasWet) { leaveWater(model); wasWet = false; } lumi.yaw = g.yaw; model.snap(lumi.yaw); cam.yaw = g.yaw + Math.PI; cam.pitch = -0.08; cam.snap(lumi); resume(); });
+$('posed').addEventListener('click', () => { play.photo.pose = (play.photo.pose + 1) % POSES.length; showPose(); }); $('snap').addEventListener('click', () => { play.photo.snap = true; }); $('photoDone').addEventListener('click', () => play.camera(false));
 $('quit').addEventListener('click', () => { mode = 'menu'; ashore(); show('menu'); $('start').focus(); });
 $('leave').addEventListener('click', () => parent.postMessage({ lumiAqua: 'leave' }, location.origin));
 $('leave').hidden = parent === window;  // only means something inside Lumi's window
 canvas.addEventListener('pointerdown', () => { audio.unlock(); if (cam) cam.skip(); });
 addEventListener('keydown', e => {
     if (cam && cam.film && mode === 'play') cam.skip();
+    if (mode === 'play' && play && play.photo.on) { const n = 'Digit123456'.indexOf(e.code.slice(-1)); if (/^Digit[1-6]$/.test(e.code)) { play.photo.pose = n - 5; showPose(); } else if (e.code === 'Escape') { play.camera(false); return; } }
     if (!$('journal').hidden && (e.code === 'Escape' || e.code === 'KeyJ')) { closeJournal(); return; }
     if (e.code !== 'Escape') return;
     if (!$('settings').hidden) $('closeSettings').click(); else if (mode === 'pause') resume(); else pause();
@@ -647,12 +737,21 @@ function frame(now) {
     advance(dt, mode === 'play' ? input.read(dt) : null);
     if (mode === 'play') adapt(dt);
 }
+// --- the hour and the weather ---
+const weather = createWeather(); let clock = 0, sky = skyAt(MORNING, weather), haste = 0;  // haste: hours still to run through quickly, after turning the sundial
+function turnSky(dt) {
+    if (haste > 0) { const h = Math.min(haste, dt * 3.2); haste -= h; clock += h / 24 * DAY; } else if (settings.hours) clock += dt;
+    const e = weather.step(dt, clock, !settings.hours && !weather.kept); wind.swell = weather.swell;
+    if (e.thunder && mode === 'play') setTimeout(() => audio.play('thunder'), 700);
+    sky = skyAt(hourAt(clock), weather);
+}
 let looked = 0; const peek = new THREE.Vector3(), ahead = new THREE.Vector3();
 function advance(dt, read) {
     let level_, under = false;
     if (read) {
         if (read.pause) { pause(); return; }
-        cam.turn(read.turnX, read.turnY);
+        if (play.photo.on) { const p = play.photo; p.dist = Math.max(2.6, Math.min(13, p.dist - read.y * dt * 5)); p.lift = Math.max(-1, Math.min(3, p.lift + ((read.up ? 1 : 0) - (read.down ? 1 : 0)) * dt * 2)); cam.yaw += read.x * dt * 1.4; if (read.use) p.snap = true; if (read.photo || read.pause) play.camera(false); for (const k of ['use', 'call', 'view', 'tool', 'journal', 'pause', 'sense', 'pulse', 'door']) read[k] = false; } else if (read.photo && !cam.film && !inside) play.camera(true);
+        cam.turn(read.turnX, read.turnY); if (read.sense) play.call(); if (read.pulse) play.push(cam.yaw, cam.pitch); if (read.door) play.doorKey();
         if (read.journal && !cam.film) { openJournal(); return; }
         if (read.use) use();
         if (read.call) whistle();
@@ -683,7 +782,8 @@ function advance(dt, read) {
     under = camera.position.y < level_ && floorAt(camera.position.x, camera.position.z) < 0;
     physics.props.forEach((p, i) => scenery.placeProp(i, physics.pose(p)));
     const share = read ? acc / TICK : 1, soft = (c, w) => ({ x: blended(w.x, c.x, share), y: blended(w.y, c.y, share), z: blended(w.z, c.z, share), yaw: c.yaw, pitch: blended(w.pitch, c.pitch, share), roll: blended(w.roll, c.roll, share), speed: c.speed, lean: c.lean, spin: c.spin, depth: c.depth, strong: c.strong });
-    dark += (smooth(17, 38, waterAt(0, 0, time) - camera.position.y) * smooth(1.25, 0.9, inTrench(camera.position.x, camera.position.z)) - dark) * (1 - Math.exp(-dt * 2));
+    const deepHere = Math.max(smooth(1.25, 0.9, inTrench(camera.position.x, camera.position.z)), smooth(-54, -62, camera.position.x) * smooth(26, 40, camera.position.z));
+    dark += (smooth(17, 38, waterAt(0, 0, time) - camera.position.y) * deepHere - dark) * (1 - Math.exp(-dt * 2));
     camera.getWorldDirection(ahead);
     harbour.update(dt, time, camera.position, under, level.reach, { facts, aboard, inside, dark, boat: soft(boat, wasBoat), sub: soft(sub, wasSub), scooter: scooter && read, lumi: { x: model.root.position.x, y: model.root.position.y, z: model.root.position.z, yaw: lumi.yaw, pitch: lumi.pitch, roll: lumi.roll }, look: ahead, aspect: camera.aspect, turn: camera.quaternion });
     const seen = read ? { x: lumi.x, y: lumi.y + CENTRE, z: lumi.z, speed: lumi.speed, wet: lumi.mode !== 'land' || aboard === 'sub' } : nobody;
@@ -693,8 +793,11 @@ function advance(dt, read) {
     creatures.update(camera.position, under, seen, level.reach);
     // Schools too far to see rest; from above only the nearest one in the lagoon shows
     schools.forEach((s, i) => { const h = s.def.home; if (under ? Math.hypot(h.x - camera.position.x, h.z - camera.position.z) > level.reach + 6 : i > 0 && !(s.def.sunny && Math.hypot(h.x - camera.position.x, h.z - camera.position.z) < 45)) { scenery.hideSchool(i); return; } s.step(Math.min(dt, 0.05), seen, giants); scenery.drawSchool(i, s); });
-    reef += ((read && there ? 1 : 0) - reef) * (1 - Math.exp(-dt * 0.7)); ruins += ((read && old ? 1 : 0) - ruins) * (1 - Math.exp(-dt * 0.7)); { const e = camera.position; cave += ((underHill(e.x, e.y, e.z) + underHill(lumi.x, lumi.y, lumi.z)) / 2 - cave) * (1 - Math.exp(-dt * 1.8)); if (cave < 0.002) cave = 0; pouring = Math.max(0, 1 - Math.hypot(e.x - FALL.x, e.z - FALL.z) / 24) * cave; } isle += ((read && sunny ? 1 : 0) - isle) * (1 - Math.exp(-dt * 0.8)); waterOf(reef, time, under ? dark : 0, ruins, cave, isle); scenery.warm(isle);
+    reef += ((read && there ? 1 : 0) - reef) * (1 - Math.exp(-dt * 0.7)); ruins += ((read && old ? 1 : 0) - ruins) * (1 - Math.exp(-dt * 0.7)); { const e = camera.position; cave += ((underHill(e.x, e.y, e.z) + underHill(lumi.x, lumi.y, lumi.z)) / 2 - cave) * (1 - Math.exp(-dt * 1.8)); if (cave < 0.002) cave = 0; pouring = Math.max(0, 1 - Math.hypot(e.x - FALL.x, e.z - FALL.z) / 24) * cave; } isle += ((read && sunny ? 1 : 0) - isle) * (1 - Math.exp(-dt * 0.8)); lostness += ((read && regions && regions.lost ? 1 : 0) - lostness) * (1 - Math.exp(-dt * 0.7)); abyssal += ((read && regions && regions.deep ? 1 : 0) - abyssal) * (1 - Math.exp(-dt * 0.6)); turnSky(dt); waterOf(reef, time, under ? dark : 0, ruins, cave, isle, under ? lostness : 0, under ? abyssal : 0, deepsea.share); skyOf(sky, weather, Math.max(cave, under ? dark : 0), isle); sea.uCaustic.value *= Math.min(1, 0.35 + sky.day); scenery.warm(isle, sky, cave);
     caves.shineOn(time, camera.position, cave, under ? dark : 0, model.root.position, dt, facts); caves.update(dt, time, camera.position, under, level.reach, { facts, puzzles });
+    deepsea.shineOn(camera.position, under ? Math.max(smooth(0.15, 0.7, dark), lostness * 0.9) * (1 - cave) : 0, facts.has('helmet') && read ? abyssal : 0, model.root.position); if (lumi) kit.update(dt, time, model.root.position, lumi, facts.has('helmet') && read && lumi.mode === 'under' && !lumi.aloft && lumi.y < -26, !!read && !inside && model.root.visible); $('veil').className = read && lumi.aloft && lumi.mode === 'under' ? 'on' : ''; deepsea.update(dt, time, camera.position, under, level.reach, { facts, plates: regions.plates, lamps: regions.lamps, watch: regions.watch, lumi }); skyview.update(dt, time, camera.position, under, { facts });
+    { const p = model.root.position, h = sea.uHero.value; h.set(p.x, p.y + 0.85, p.z, model.root.visible ? 1.75 : 0.001); }
+    if (play) company.update(dt, time, camera, { lumi: model.root.position, yaw: read ? lumi.yaw : 0, view: cam.yaw, wants: play.friend && !inside ? play.friend.id : '', look: settings.look_, near: play.near, happy, race: play.race, sense: play.sense, pulse: play.pulse, door: settings.door, stands: settings.stands, on: !!read, facts });
     islands.update(dt, time, camera.position, under, level.reach, { facts, fishing, lumi: model.root.position });
     atlantis.update(dt, time, camera.position, under, level.reach, { facts, watchers, wheels, lumi: { x: model.root.position.x, y: model.root.position.y, z: model.root.position.z, yaw: lumi.yaw } });
     kingdom.update(dt, time, camera.position, under, life, seen, level.reach);
@@ -704,24 +807,30 @@ function advance(dt, read) {
     kingdom.light.visible = settings.chest;
     if (settings.chest) { const l = kingdom.light.position, a = time * 0.8, p = model.root.position, k = 1 - Math.exp(-dt * 4); l.x += (p.x + Math.sin(a) * 1.35 - l.x) * k; l.y += (p.y + 1.75 + Math.sin(time * 1.7) * 0.18 - l.y) * k; l.z += (p.z + Math.cos(a) * 1.35 - l.z) * k; kingdom.light.children[1].quaternion.copy(camera.quaternion); }
     if (read) { const w = whaleAt(time, {}); if (w.here && !singing && there) audio.play('whale'); singing = w.here; }
+    { const e = skies.update(dt, time, camera.position, under, level.reach, { on: weather.rain * (1 - cave), night: sky.night, shower: weather.kind === 'stars', swell: weather.swell, clear: weather.cloud < 0.6 && cave < 0.1 }); if (e && read) audio.play('star'); if (weather.rain > 0.1 && !under && floorAt(camera.position.x, camera.position.z) < 6 && Math.random() < dt * weather.rain * 9) water.ripple(camera.position.x + (Math.random() - 0.5) * 22, camera.position.z + (Math.random() - 0.5) * 22, 0.13); }
+    settings.glow = sky.night; if (read) audio.weather(weather.rain, sky.night, under, Math.max(cave, ruins * 0.3), lumi.mode === 'land');
     fx.update(dt, camera.position, under);
     scenery.update(time, model.root.position, sea.uSun.value);
     water.update(time, camera, level_, under, level.shafts * (1 - cave));
     const roar = Math.max(0, 1 - Math.hypot(camera.position.x - FALLS.x, camera.position.z - FALLS.z) / 34) * isle * (0.2 + islands.flow * 0.8), surf = sunny ? 1 - Math.min(1, Math.abs(floorAt(lumi.x, lumi.z)) / 5) : 1 - Math.min(1, Math.abs(lumi.z + 9) / 26);
-    if (read) audio.update(time, under, surf, aboard === 'sub' ? sub.depth : lumi.depth, reef, ruins, cave, Math.max(pouring, roar), isle);
+    sky_ += ((read && regions.sky ? 1 : 0) - sky_) * (1 - Math.exp(-dt * 0.8)); const airy = sky_ * Math.max(0, 1 - Math.hypot(lumi.x - 116, lumi.z + 90) / 30) * (0.2 + skyview.fill * 0.6);
+    lumi.glider = facts.has('glider'); lumi.bubbles = facts.has('hop') ? 1 : 0; dive.deep = facts.has('helmet');
+    if (read) audio.update(time, under, surf, aboard === 'sub' ? sub.depth : lumi.depth, reef, ruins, cave, Math.max(pouring, roar, airy), isle, lostness, abyssal, sky_);
     if (read) audio.motor(aboard === 'sub' ? 1 : scooter ? 0.6 : 0, aboard === 'sub' ? sub.speed : lumi.speed);
     draw();
+    if (read && play.photo.on && play.photo.snap && play.take(canvas)) { showPose(); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); }
     if (read) overlay(dt);
 }
 
 // --- start ----------------------------------------------------------------------------------------------------
 applyQuality(); count();
-createPhysics().then(p => {
-    physics = p; lumi = createSwimmer(p); cam = createCamera(camera, p, settings); boat = createBoat(p); sub = createSub(p); moor();
-    if (chimes.open) p.open(); if (watchers.open) p.open('palace'); if (facts.has('done:pages')) p.open('shelf'); if (facts.has('curtain')) p.open('curtain'); if (facts.has('crystal')) p.open('seal'); STONES.forEach((q, i) => { if (facts.has('stone:' + i)) p.open('stone' + i); }); settings.prism = facts.has('prism');
-    scenery.setProps(p.props); dress(); census(); track();
+dress(); const warm = warmShaders(renderer, scene, camera); resize();
+Promise.all([createPhysics(), warm.ready]).then(([p]) => {
+    physics = p; lumi = createSwimmer(p); cam = createCamera(camera, p, settings); boat = createBoat(p); sub = createSub(p); regions = setRegions(); play = setPlay(); dive.deep = facts.has('helmet'); moor();
+    if (chimes.open) p.open(); if (watchers.open) p.open('palace'); if (facts.has('done:pages')) p.open('shelf'); if (facts.has('curtain')) p.open('curtain'); if (facts.has('crystal')) p.open('seal'); if (facts.has('hush')) p.open('hush'); if (facts.has('cabin')) p.open('cabin'); STONES.forEach((q, i) => { if (facts.has('stone:' + i)) p.open('stone' + i); }); settings.prism = facts.has('prism');
+    scenery.setProps(p.props); model.snap(lumi.yaw); census(); track();
     for (let i = 0; i < 90; i++) { lumi.step({ x: 0, y: 0, yaw: 0, pitch: 0 }, i * TICK); p.step(i * TICK); }
-    renderer.compile(scene, camera);  // now, so nothing stutters the first time it comes into view
+    renderer.compile(scene, camera); warm.done();  // now, so nothing stutters the first time it comes into view
     $('loading').textContent = ''; $('start').disabled = false; $('start').focus();
     requestAnimationFrame(frame);
     parent.postMessage({ lumiAqua: 'ready' }, location.origin);
@@ -732,9 +841,9 @@ createPhysics().then(p => {
 
 // For tests and tuning from the console: step(seconds, keys) plays without waiting for real time
 window.aquaDebug = {
-    renderer, settings, scene, kingdom, small, atlantis, watchers, wheels, puzzles, caves, islands, fishing, get isle() { return isle; }, life, use, people, chimes, who, portrait, openJournal, whistle, board, stepOut, harbour, get boat() { return boat; }, get sub() { return sub; }, get aboard() { return aboard; }, get scooter() { return scooter; }, gain, get facts() { return facts; }, get talking() { return talking; }, get riding() { return riding; }, camera, sea, scenery, draw, get lumi() { return lumi; }, get cam() { return cam; }, get mode() { return mode; }, get physics() { return physics; }, schools, start, pause, resume,
+    get regions() { return regions; }, get play() { return play; }, company, deepsea, skyview, renderer, settings, scene, kingdom, small, atlantis, watchers, wheels, puzzles, caves, islands, fishing, get isle() { return isle; }, life, use, people, chimes, who, portrait, openJournal, whistle, board, stepOut, harbour, get boat() { return boat; }, get sub() { return sub; }, get aboard() { return aboard; }, get scooter() { return scooter; }, gain, get facts() { return facts; }, get talking() { return talking; }, get riding() { return riding; }, camera, sea, scenery, draw, get lumi() { return lumi; }, get cam() { return cam; }, get mode() { return mode; }, get physics() { return physics; }, schools, start, pause, resume,
     get level() { return auto; },
     step(seconds, keys = {}) { cam.skip(); mode = 'held'; for (let i = 0; i < seconds * 60; i++) advance(TICK, { x: 0, y: 0, up: false, down: false, fast: false, burst: false, turnX: 0, turnY: 0, ...keys }); $('hud').hidden = false; },
-    later(seconds) { time += seconds; },
+    later(seconds) { time += seconds; }, weather, get sky() { return sky; }, hour(h, kind = 'fair') { clock = (h - MORNING) / 24 * DAY; weather.kept = kind; Object.assign(weather, WEATHERS[kind]); wind.swell = weather.swell; },
     go() { mode = 'play'; },
 };

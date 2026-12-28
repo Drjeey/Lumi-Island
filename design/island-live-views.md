@@ -10,7 +10,7 @@ Rebuilt the same day after the user called the first version boring and cheap. E
 |---|---|
 | Focus running, break | Espresso timer: a lit ruler that burns down |
 | Focus setup | UV chart (colour belongs to the height) and the washing machine's bar |
-| Dashboard | Now / Sunset / Dusk sky strip |
+| Dashboard | Plain clock and what's next (was a sky strip until 28 Dec 2026) |
 | Music | Book card: the cover, blurred, lights the whole card |
 | Controls | Streak and headset gauges |
 | Stopwatch | Race lap list |
@@ -32,13 +32,30 @@ Rebuilt the same day after the user called the first version boring and cheap. E
 7. **Motion says what changed.** Shapes change on the one spring (0.42 s open, 0.28 s close, inside the usual 100-500 ms). Values step once a second, not on every frame: each frame redraws the whole see-through window.
 8. **Reachable.** Targets at least 24 px, text 4.5:1, shapes 3:1, every picture has words for a screen reader.
 
+## Lumi in the pill, against Apple's Live Activities guidance
+
+Assessed 28 Dec 2026. Apple's page was read in part (through its Dynamic Island sections).
+
+| Principle | Lumi in the pill |
+|---|---|
+| As narrow as possible | Met: 46 px quiet, 161 px while an agent works |
+| Nothing pokes into the rounded edge | Met after a fix: tall skins are drawn smaller, big moves end at the edge |
+| Nothing overlaps during a change | Met after a fix: Lumi returns once a closing panel's content has gone |
+| Expanded reads as a larger compact | Partly: answers, cards, chat, agents and permission keep Lumi; other panels hide it |
+| Only essential, changing information | Met: a steady "Claude working"; the steps are one click away |
+| Few controls | Partly: one mic while something is on, two buttons when quiet |
+| Every part of the pill opens the same thing | Not met, on purpose: Lumi opens chat, the rest opens what's showing |
+| Stays clear of content | Not met: a phone has a camera there, a PC has windows. Tucking away when quiet would help |
+
+`python tests/verify_pill_native.py` (with `tests/run_character.py` running) looks for anything Lumi covers, in every state.
+
 ## Where each view gets its data
 
 | View | Source |
 |---|---|
 | Song place, seeking | Windows media session (`media.py`, `track_time`) |
 | Cover colour | The cover itself, read in the page (`coverColour`) |
-| Day line | Focus log and reminders |
+| What's next | Reminders, then deadlines (`comingUp`) |
 | Seven days, streak | Focus log |
 | Countdown | `reminders.py`, `upcoming` |
 | Power | Windows power status (`BatteryWatch`) |

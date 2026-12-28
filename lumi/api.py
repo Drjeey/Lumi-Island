@@ -291,8 +291,8 @@ class IslandAPI:
         self._ctrl.config.save()
 
     # --- window plumbing ---
-    def set_hit_areas(self, shapes, page_width, content_height=0, seq=None):
-        return self._ctrl.update_hit_areas(shapes, page_width, content_height, seq)
+    def set_hit_areas(self, shapes, page_width, content_height=0, seq=None, wait=False):
+        return self._ctrl.update_hit_areas(shapes, page_width, content_height, seq, wait)
     def track_pointer(self, on): self._ctrl.set_pointer_tracking(bool(on))
     def activity_snapshot(self): return self._ctrl.activity.snapshot()
     def cancel_run(self): return self._ctrl.cancel_run()

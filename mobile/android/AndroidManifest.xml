@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.drjeey.lumi">
+    <!-- INTERNET is Android's permission for any network, the home Wi-Fi included. Link.java only connects to the paired PC. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <application android:label="Lumi" android:icon="@mipmap/ic_launcher" android:theme="@style/Lumi" android:allowBackup="true"
+        android:fullBackupContent="@xml/backup" android:dataExtractionRules="@xml/backup_rules" android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The pairing code, read by the phone's own camera app; Lumi asks before using it -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lumi" android:host="pair" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".Scan" android:exported="false" android:screenOrientation="portrait" />
+        <receiver android:name=".FocusDone" android:exported="false" />
+    </application>
+</manifest>

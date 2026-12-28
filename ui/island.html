@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="island.css">
     <link rel="stylesheet" href="lumi-skins.css">
     <link rel="stylesheet" href="lumi-character.css">
+    <link rel="stylesheet" href="island-pill.css">
 </head>
 <body>
     <!-- Icons are bundled so they work offline -->
@@ -142,12 +143,14 @@
         <div class="content compact" id="next-ui" aria-hidden="true"><span class="gauge" id="next-gauge"></span><span class="ellipsis" id="next-title"></span><span id="next-left"></span></div>
         <div class="content compact" id="battery-ui" aria-hidden="true"><span class="cell" id="bt-cell"></span><span class="ellipsis" id="bt-text"></span><span id="bt-level"></span></div>
 
+        <!-- With Lumi in the pill: shown when the pointer is near (island-pill.js) -->
+        <div id="pill-tools"><button type="button" id="pill-mic" aria-label="Talk to Lumi" title="Talk to Lumi" hidden><svg class="icon"><use href="#i-mic"/></svg></button><button type="button" id="pill-more" aria-label="Open the dashboard" title="Open the dashboard" hidden><svg class="icon"><use href="#i-grid"/></svg></button></div>
+
         <!-- Expanded panels -->
         <div class="content" id="dashboard-ui">
             <div class="day">
-                <div class="day-names" id="day-names" aria-hidden="true"></div>
-                <div class="day-rail" id="day-rail" role="img"></div>
-                <div class="day-names under" id="day-times" aria-hidden="true"></div>
+                <div class="day-now"><span class="day-time"><span id="day-clock"></span><small id="day-half"></small></span><span class="day-sub" id="day-date"></span></div>
+                <button class="day-next" type="button" id="day-next" hidden><span class="day-what ellipsis" id="day-what"></span><span class="day-sub"><b id="day-lead"></b> · <span id="day-when"></span></span></button>
             </div>
             <div class="dash-main" id="dash-main">
                 <div class="dash-now" id="dash-now"><span class="dash-big" id="dash-big">0</span><span class="dash-sub ellipsis" id="dash-sub">min focused today</span></div>
@@ -294,7 +297,7 @@
             <button class="menu-item" type="button" id="menu-quit"><svg class="icon"><use href="#i-power"/></svg>Quit</button>
         </div>
         <div class="content" id="command-ui">
-            <div class="cmd-row"><div class="cmd-lumi" aria-hidden="true"></div><input id="cmd-input" type="text" placeholder="Search apps, start focus, or add a note…" aria-label="Search apps or type a command" autocomplete="off" spellcheck="false" role="combobox" aria-controls="cmd-results" aria-expanded="false" aria-autocomplete="list"></div>
+            <div class="cmd-row"><div class="cmd-lumi" aria-hidden="true"></div><input id="cmd-input" type="text" placeholder="Ask Lumi, open an app or start focus…" aria-label="Search apps or type a command" autocomplete="off" spellcheck="false" role="combobox" aria-controls="cmd-results" aria-expanded="false" aria-autocomplete="list"><button type="button" id="cmd-mic" aria-label="Talk to Lumi" title="Talk to Lumi"><svg class="icon"><use id="cmd-mic-icon" href="#i-mic"/></svg></button></div>
             <div class="cmd-pins" id="cmd-pins" role="listbox" aria-label="Pinned apps"></div>
             <ul id="cmd-results" role="listbox" aria-label="Results"></ul>
             <div class="cmd-footer"><span><kbd>↑↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
@@ -315,6 +318,7 @@
     <script src="island-actions.js"></script>
     <script src="island-tools.js"></script>
     <script src="island-live.js"></script>
+    <script src="island-pill.js"></script>
     <script src="lumi-care.js"></script>
 </body>
 </html>

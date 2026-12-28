@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="peach">#FFD9C4</color>
+    <style name="Lumi" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/peach</item>
+        <item name="android:colorPrimary">@color/peach</item>
+        <item name="android:colorAccent">#1C1C1E</item>
+    </style>
+</resources>

@@ -1,5 +1,5 @@
 // The boat and the submarine: how they move, at the same fixed 60 steps a second as Lumi. No browser needed.
-import { TICK, HALF, floorAt, BERTHS, SUBDOCK, DEEPEST } from './world.js';
+import { TICK, HALF, floorAt, BERTHS, SUBDOCK, lowest } from './world.js';
 import { waterAt } from './waves.js';
 
 export const BOAT = { sail: 8.5, full: 13, back: 3, turn: 1.15, r: 1.45, seat: { y: 0.45, z: -0.8 }, near: 3.9 };
@@ -95,7 +95,7 @@ export function createSub(physics) {
         b.speed = Math.hypot(v.x, v.y, v.z); b.depth = Math.max(0, water - b.y); b.spin += TICK * (1 + b.speed * 2.4);
         return events;
     };
-    b.canLeave = () => b.y > -DEEPEST + 1;
+    b.canLeave = () => b.y > -lowest() + 1;
     b.seat = () => ({ x: b.x + Math.sin(b.yaw) * 0.25, y: b.y - 0.26, z: b.z + Math.cos(b.yaw) * 0.25 });
     return b;
 }

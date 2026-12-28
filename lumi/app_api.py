@@ -102,6 +102,26 @@ class AppAPI(PracticalAPI, SettingsAPI):
             return ''
         return str(path)
 
+    # --- Lumi on your phone (phone_link.py) ---
+    def phone_state(self):
+        return self._ctrl.phone.state()
+
+    def phone_pair(self):
+        found = self._ctrl.phone.begin_pairing()
+        if found.get('error'):
+            return {'error': found['error']}
+        try:
+            import segno
+        except ImportError:
+            self._ctrl.phone.cancel_pairing()
+            return {'error': 'The QR code package is missing. Run: pip install -r requirements.txt'}
+        code = segno.make(found['url'], error='l', micro=False)
+        return {'qr': code.svg_data_uri(scale=6, border=4, dark='#1C1C1E', light='#FFFFFF'), 'seconds': found['seconds']}
+
+    def phone_cancel(self): self._ctrl.phone.cancel_pairing()
+    def phone_hop(self, to): return self._ctrl.phone.hop(to)
+    def phone_forget(self): self._ctrl.phone.forget()
+
     # --- Play on phone: a QR code for the Battle Realm's web copy ---
     def battle_phone(self):
         from . import phone

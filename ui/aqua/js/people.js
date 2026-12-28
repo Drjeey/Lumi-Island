@@ -5,6 +5,7 @@ import { moving } from './sea.js';
 import { mat, C, join, at } from './scenery.js';
 import { turtleMesh } from './kingdom.js';
 import { RELICS, MAPS } from './story.js';
+import { FOLK, moveFolk } from './folk.js';
 
 const THREE = window.THREE, PI = Math.PI, W = 0xffffff, INK = 0x1C1C1E;
 const V = (more = {}) => mat(W, 0.8, { vertexColors: true, ...more });
@@ -19,6 +20,8 @@ function taper(points, from, to, sides = 7, steps = 14) {
     for (let i = 0; i <= steps; i++) { path.getPointAt(i / steps, c); const w = from + (to - from) * i / steps; for (let j = 0; j <= sides; j++) { const k = i * (sides + 1) + j; p.setXYZ(k, c.x + (p.getX(k) - c.x) * w, c.y + (p.getY(k) - c.y) * w, c.z + (p.getZ(k) - c.z) * w); } }
     return g;
 }
+
+export { V, ball, cone, eyes, smile, cast, taper };
 
 export function crabMesh() {
     const red = 0xFF7A59, deep = 0xE25B48, parts = [[ball(0.5, 18), red, at(0, 0.45, 0, 0, 0, 0, 1.08, 0.66, 0.82)], [ball(0.46, 14), 0xFFD9B8, at(0, 0.36, 0.05, 0, 0, 0, 0.98, 0.55, 0.8)]];
@@ -194,7 +197,7 @@ export function capybaraMesh() {
     const root = new THREE.Group(); root.add(new THREE.Mesh(join(parts), V())); return { root: cast(root) };
 }
 
-const LAND = new Set(['pinch', 'pip', 'vesper', 'juno', 'kelo', 'bo']);  // the ones who live in the air
+const LAND = new Set(['pinch', 'pip', 'vesper', 'juno', 'kelo', 'bo', 'nim', 'alba']);  // the ones who live in the air
 export function buildPeople(scene, addStill, facts) {
     // What never moves: the stands, the rings of pebbles, the door frame's lamps
     const still = [], r = random(91);
@@ -220,7 +223,7 @@ export function buildPeople(scene, addStill, facts) {
     // Treasures: in the vault or on their stands, and one rising out of the sand just after a dig
     const relics = Object.keys(RELICS).map((key, i) => { const m = relicMesh(key); scene.add(m); return { m, key, i, rise: 9, from: null }; });
 
-    const folk = { pinch: crabMesh(), marlow: marlowMesh(), fern: seahorseMesh(), oona: octopusMesh(), pip: puffinMesh(), bram: golemMesh(), orin: nautilusMesh(), sela: angelMesh(), wick: axolotlMesh(), vesper: batMesh(), juno: otterMesh(), kelo: geckoMesh(), bo: capybaraMesh() }, state = {};
+    const folk = { pinch: crabMesh(), marlow: marlowMesh(), fern: seahorseMesh(), oona: octopusMesh(), pip: puffinMesh(), bram: golemMesh(), orin: nautilusMesh(), sela: angelMesh(), wick: axolotlMesh(), vesper: batMesh(), juno: otterMesh(), kelo: geckoMesh(), bo: capybaraMesh(), ...Object.fromEntries(Object.entries(FOLK).map(([id, make]) => [id, make()])) }, state = {};
     for (const [id, f] of Object.entries(folk)) { const p = PEOPLE[id]; f.root.rotation.order = 'YXZ'; scene.add(f.root); state[id] = { yaw: p.turn, talk: 0, joy: 0, shy: 0 }; }
     const babies = BABIES.map((b, i) => { const m = seahorseMesh([0xFFD98A, 0x9FE8D0, 0xFFB0D0][i], [0xFF8FA8, 0x5FB8D8, 0xB07BFF][i], false); m.root.scale.setScalar(0.42); scene.add(m.root); return { ...m, x: b.x, y: b.y, z: b.z, yaw: i }; });
     // A golden sign over whoever has something for you
@@ -239,13 +242,14 @@ export function buildPeople(scene, addStill, facts) {
                 const p = PEOPLE[id], s = state[id], land = LAND.has(id);
                 f.root.visible = id === 'vesper' ? near(p, 34) : land ? near(p, 60) : under && near(p);
                 if (!f.root.visible) continue;
-                const away = Math.hypot(lumi.x - p.x, lumi.z - p.z), close = away < 8 && lumi.y < 4, busy = talking === id;
+                const away = Math.hypot(lumi.x - p.x, lumi.z - p.z), close = away < 8 && Math.abs(lumi.y - p.y) < 7, busy = talking === id;
                 s.yaw = turn(s.yaw, close ? Math.atan2(lumi.x - p.x, lumi.z - p.z) : p.turn, ease(dt, id === 'marlow' ? 0 : 3.5));
                 s.talk += ((busy ? 1 : 0) - s.talk) * ease(dt, 6); s.joy = Math.max(0, s.joy - dt);
                 s.shy += ((lumi.wet && lumi.speed > 7 && away < 6 ? 1 : 0) - s.shy) * ease(dt, 7);  // a rush makes them flinch
                 const chat = s.talk * Math.sin(t * 11) * 0.05, hop = Math.min(1, s.joy) * Math.abs(Math.sin(t * 7)) * 0.35;
                 f.root.rotation.y = s.yaw;
-                if (id === 'pinch') {
+                if (FOLK[id]) moveFolk(id, f, s, p, t, dt, { chat, hop, close, busy, ease });
+                else if (id === 'pinch') {
                     f.root.position.set(p.x + (close ? 0 : Math.sin(t * 0.7) * 0.35 * Math.cos(p.turn)), p.y + hop + Math.abs(Math.sin(t * 7)) * (close ? 0 : 0.03), p.z - (close ? 0 : Math.sin(t * 0.7) * 0.35 * Math.sin(p.turn)));
                     f.root.scale.set(1.15 - chat, 1.15 + chat, 1.15);
                     const wave = close && !busy ? 1 : 0; s.wave = (s.wave || 0) + (wave - (s.wave || 0)) * ease(dt, 5);

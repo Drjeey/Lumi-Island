@@ -1,6 +1,6 @@
 # Lumi Island privacy policy
 
-*Last updated 25 December 2026*
+*Last updated 28 December 2026*
 
 **The short version:** Lumi has no account, no ads and no tracking. Your stuff stays on your PC, and I (Jeremy Kasule, who makes Lumi) never see it.
 
@@ -14,6 +14,12 @@ Two things are off until you turn them on, and are only ever kept in memory unti
 - **Recent copies:** the last 25 pieces of text you copied. Copies that password managers mark as private are skipped.
 
 Neither is saved to a file or sent anywhere.
+
+## Lumi on your phone, only if you pair one
+
+Your PC and phone talk directly over your own network, encrypted, and nothing goes through the internet or to me. The phone gets your focus timer, the title of the music playing and whether Claude Code is waiting for you. It can start, pause and stop focus, and call Lumi over. While a phone is paired, Lumi listens for it on your network. Remove the phone on Lumi's Phone page at any time.
+
+The phone app uses the camera only to read the pairing code. No pictures are saved.
 
 ## What goes online, only when you use it
 

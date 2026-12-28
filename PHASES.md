@@ -4122,3 +4122,124 @@ Checked: browser pane at 1280x720, frames compared in phases 1 and 3, a lunge la
 - **Checked in the browser pane:** the Tail Lash draws; with reduced motion the Serpent holds still.
 
 63/63 battle tests. Not checked: hand play, sounds by ear, a real phone, a controller.
+
+## Lumi on mobile: concept (27 Dec 2026)
+
+- Added `design/mobile/` (concept page, clickable phone and PC mock-up, four AI-made pictures). Nothing in the app changed.
+- Tested in the browser pane at 1200 and 390 px wide, light and dark: hop, note, focus on both screens and answering an agent work in the mock-up. No real phone tried.
+- Next: the user's three decisions listed in HANDOFF.md.
+
+### Second round of concepts (27 Dec 2026)
+
+- Added `design/mobile/concepts.html` and five AI-made pictures; corrected `index.html`, which had called answering agents the main reason for a phone app.
+- Checked in the browser pane at 1200 px light and 390 px dark: all four moments in all three styles, pictures, no sideways scroll. Not tried on a real phone. Nothing in the app changed.
+
+## Looping video (28 Dec 2026, Claude Code)
+
+- `design/loop-video/`: a 14-second film of the island morphing through music, volume, focus, the command bar and an agent asking permission. `index.html` and `film.js` work everything out from time, `render.mjs` films it, `sound.py` makes the soundtrack. No app code changed.
+- **Checked:** `seek(14)` and `seek(0)` screenshots are identical; the island and cursor stay inside the frame at all 3,360 moments; 840 frames, 14.0 s; one still per beat looked at; song kicks within 6 ms of the beat grid; -13.8 LUFS.
+- **Not checked:** listening to the mix by ear, and playback on phones or after a social site re-compresses it.
+- **Second version, same day:** 28 seconds. Adds voice, note, dashboard, stopwatch, reminder, a second activity beside the island, charging, recall card, deadline, break, cat, bunny, bear and robot outfits, and the toolbox. **Checked:** seek(28) and seek(0) screenshots are identical; the island and cursor stay in frame at all 6,720 moments; 1,680 frames, 28.0 s; one frame per beat looked at; -13.8 LUFS. The song's clap starts about 23 ms early from 16 s; its kicks stay on the beat. **Not checked:** the mix by ear, and phones.
+
+### All Lumi prototype (28 Dec 2026)
+
+- The user chose the All Lumi look. Added `design/mobile/all-lumi.html`, a self-contained phone prototype.
+- Fixed while testing: the smile after a finished session carried over into the next mood.
+- Checked in the browser pane at 390 x 844 and 844 x 390: tap, stroke, hold, a full 30 second session with pause and carry on, the shelf, colours, every sample mood, and a session that ended while the page was closed. Not tried on a real phone, and keeping the screen on is untested.
+
+### Lumi for Android 0.1.0 (28 Dec 2026)
+
+- Added `mobile/android/`: the All Lumi page as a full-screen Android app (Android 8 or newer, no internet permission). It saves Lumi's state, rings when focus ends, stays awake while focusing or charging, and dims at bedtime.
+- `all-lumi.html` now talks to the phone when it runs in the app, and the time buttons no longer wrap.
+- Checked on an Android 14 emulator: install, update over the top with the shelf kept, focus end alert with the phone asleep and the app process gone, alarm cancelled on pause and set again on carry on, Back closing the menu, bedtime dimming, sideways layout, icon.
+- The user installed it on their own Android phone and says it works (28 Dec 2026).
+- Not checked: the notification permission prompt being tapped (it was granted by command), sound, Android versions other than 14. The emulator was too slow to judge smoothness or battery use.
+- An alert is lost if the phone restarts mid-session, until Lumi is opened again.
+
+### Aqua Adventures: the rest of the water world (28 Dec 2026, Claude Code)
+
+Not committed. All in `ui/aqua/`.
+
+- **New regions:** the Abyss, the Skywater Islands and the Forgotten Ocean (`abyss.js`, `skyland.js`, `skywater.js`, `oldsea.js`, `deepsea.js`, `skyview.js`, `folk.js`, `regions.js`).
+- **Things to do:** companions, powers (sense, pulse, tide door), a sanctuary with stands, races against Zip, a photo mode with an album (`play.js`, `company.js`, `kit.js`, `extras.js`).
+- **Look:** hours of the day, weather, layered sky with piled clouds, far headlands, stars, moon and rainbow, colour grading, livelier water, rain, lamp jellies at night (`heavens.js`, `weatherview.js`, `nightlife.js`, `sea.js`).
+- **Phone controls:** joystick, one big button that changes with the moment, small ones fanned round it, icon row, compass, round map, clock (`touch.js`, `guide.js`). Left-handed, size and on/off options in Settings.
+- **Speed work:** shaders are compiled side by side while physics loads (`warm.js`); things hidden by the water are not drawn (`hideFar` in `main.js`); hidden objects are not placed; the compass and map no longer force page layouts; cheaper cloud reflections.
+- **Tests:** 73 Aqua tests pass after the last code change. Before the speed work: 63 battle and 6 character tests passed, and Python ran 112 with 1 failure, the Battle Realm "cannot go online" test that has failed since 25 Dec.
+- **Speed, real window, Medium, on battery, other programs busy:** before this work 38 to 44 fps on the beach and 31 to 38 in the village; now 31 to 37 and 26 to 31. So it is still slower. Opening took 11 to 12 s against 12 to 14 s before, but 21 to 25 s in some runs (after shader changes, and with the processor busy).
+- **To do:** measure old against new again on a quiet, plugged-in laptop. The last comparisons are not reliable: the processor was at 100% from other programs. No single feature stood out as the cause.
+- **Not checked:** played by hand, a real phone, sound heard, a falling star seen on screen.
+
+### Lumi on PC and phone connected, Android 0.2.0 (28 Dec 2026, Claude Code)
+
+Not committed.
+
+- **PC:** `lumi/phone_link.py` pairs one phone by a QR code that works once for two minutes, then talks to it over the home network, encrypted. The certificate is in Windows Credential Manager; `config.json` keeps only a hash of the phone's key. New Phone page in Lumi's window, and a tray item. It listens only while a phone is paired or being paired.
+- **Phone:** scans the code, follows and controls the PC's focus timer, shows the music's title and when Claude Code waits, and calls Lumi over. Lumi leaves the PC while on the phone and comes back 20 seconds after the phone app closes.
+- **Bugs found by testing the built app and fixed:** the shrinker removed what lets the page reach the app (nothing saved, no hops) and something the QR reader needs (crash on scanning); the "code has expired" message never showed; removing a phone just as it joined left it connected.
+- **Checked on an Android 14 emulator against the real link code:** update over 0.1.0 with the shelf kept, pairing by camera and by link, an expired code, start, pause, carry on and finish from either side, a session finishing while the phone app is closed, the PC dropping out and coming back with a pause made meanwhile, music, waiting agent, hopping both ways, removal. 11 new Python tests.
+- **Test results:** every Python and JavaScript test passes except the Battle Realm "cannot go online" test, which has failed since 25 Dec.
+- The user paired their own phone with the PC (28 Dec 2026). Timer, hopping and music on that phone are not reported yet.
+- **Not checked:** finding the PC again after its address changes (only the PC's half is tested), the packaged Windows app, the island's hop in the real window (checked in a browser).
+- **Limits:** if you pause on the PC while the phone app is closed, the phone still rings at the old time. Guest or office Wi-Fi often stops devices from seeing each other.
+
+### Lumi in the pill, a layout choice (28 Dec 2026, Claude Code)
+
+Not committed. Asked for because the hanging Lumi covered the page and showed two faces while an agent worked.
+
+- **Setting:** "Where Lumi sits" (`lumi_layout`): `under` (as before, the default) or `pill`. Files: `ui/island-pill.js`, `ui/island-pill.css`, hooks in `ui/island.js` through `inPill()`.
+- **In the pill:** one Lumi, half size, inside the island. Quiet, the island is 44 px wide. The pointer brings out the mic, and a dashboard button when nothing is on. Answers and cards grow the island downwards. An agent shows a steady "Claude working" instead of each step.
+- **Panels:** Lumi sits in the header of chat, agents and permission, and is hidden in the others. Flower, crown, mug and umbrella are not drawn in this layout.
+- **Bug found in the real window and fixed:** the clickable area missed the pointer at the pill's edges while the buttons slid out.
+- **Checked:** `tests/island-pill.test.mjs`, `tests/test_layout.py`; positions and click areas in the real window with throwaway settings; looks in a browser. All tests pass except the Battle Realm "cannot go online" one, failing since 25 Dec.
+- **Not checked:** used by hand with a real mouse, talking through the new mic button, other skins, two screens, the packaged app.
+- **Not built:** creating pictures (needs an AI service that makes them).
+
+### Clock and what's next on the dashboard (28 Dec 2026, Claude Code)
+
+Not committed. The user found the coloured day bar unattractive and picked this from three mock-ups.
+
+- The bar is gone. The top now shows the time, the date and the next thing coming: a reminder today, otherwise the sooner of a later reminder and a deadline. Click it to open reminders or deadlines. With neither, only the clock shows.
+- The figure at the bottom left is always focus now; a reminder there would repeat the top.
+- `comingUp()` and `renderDay()` in `ui/island-live.js`, three new tests in `tests/island-live.test.mjs`. Python still sends the day's focus sessions (`day`), which nothing draws now.
+- **Checked** in the real window: soon, long text, deadline, nothing, focus running, and both clicks. Not checked with a 24-hour Windows clock.
+
+### Dark blocks during transitions (28 Dec 2026, Claude Code)
+
+Not committed. The user saw a black blur during transitions. Filming the real window over white showed three causes:
+
+- **The click area behind the page (#0c0c0c) stuck out.** In the pill it was tied to the left edge while a panel closed. In both layouts it could also shrink later than the island. Now the island holds still until `set_hit_areas(..., wait=True)` says the smaller area is on screen (`holdShrink()` in `ui/island.js`), about 0.1 s.
+- **Lumi's answer faded as a grey slab** in the pill. It now grows out of the pill and back, always solid.
+- **A card's click area could arrive before the card.** It is now painted 0.1 s after.
+- As a panel closes, the pill's text now waits until Lumi is back in place (`pill-closing`).
+
+**Result:** no dark block in the last 735 filmed frames over both layouts (18 transitions each), nor in 660 more of the pill after the final changes.
+**Open:** Lumi's face went blank for one frame three times in the pill. It did not come back in about 1,500 frames of trying, so the cause isn't known.
+`tests.test_phone_link` (hop home when the phone leaves) fails now and then on its own; not touched here.
+
+### Lumi in the pill: overlaps and Dynamic Island check (28 Dec 2026, Claude Code)
+
+Not committed. The user said Lumi covers some things.
+
+- **Found by scanning every state in the real window:** Lumi came back on top of a closing panel (eight panels), nine skins poked up to 3 px out of the top, and twirls and snow spilled over the page.
+- **Fixed** in `ui/island-pill.css`: no overlaps left in 11 compact views (with and without the pointer), a bubble, a card and 11 panels opening, open and closing; all 19 skins stay inside. The agent pill lost its icon while working and is 26 px narrower.
+- New `tests/verify_pill_native.py` repeats the scan. The assessment is in `design/island-live-views.md`.
+- **Limits:** while a snack waits, big moves can still spill out. The pill still covers whatever window is under it.
+
+### A mic in the command bar (28 Dec 2026, Claude Code)
+
+Not committed.
+
+- A mic at the right end of the bar does what typing `talk` does. While Lumi is busy it is a Stop button. `syncCmdMic()` in `ui/island.js`.
+- The bar's hint now reads "Ask Lumi, open an app or start focus…", and the command bar guide has a step about the mic.
+- **Checked:** in the real window with throwaway settings and the calls to Python stubbed: place, both layouts, keyboard focus, what it sends, Stop. Test results as above.
+- **Not checked:** speaking through it.
+
+### Release 1.4.0 (28 Dec 2026, Claude Code)
+
+- **Version** 1.4.0 in `lumi/config.py`, `installer/LumiIsland.iss` and the README. The user chose to publish Lumi for Android 0.2.0 with it, so the Phone page now says where to get it.
+- **Bug fixed, phone link:** the PC read and wrote the encrypted connection at the same moment, which sometimes failed with `BlockingIOError` and dropped the phone (about 3 of 32 test runs). They now take turns. New test: 1,500 messages both ways; the old code fails it at once.
+- **Bug fixed, packaging:** `segno` was missing from `.runtime`, so the installed app could not have shown a pairing code or the Battle Realm's phone code.
+- **Tests corrected:** the Battle Realm "cannot go online" test expected `connect-src 'none'`; the page has used `'self'` since Effekseer came in on 24 Dec. The phone link tests pick a port Windows allows for both TCP and UDP.
+- **Checked:** every Python and JavaScript test file, Python ones on 3.15 and on 3.13 with `.runtime`; `tests/verify_packaged_release.py`; the packaged app started with a throwaway profile; the APK's signature.
+- **Not checked:** running the installer itself, pairing a real phone with the packaged app, the phone link fix on a real phone, the worlds played inside the packaged app.

@@ -15,7 +15,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Lumi Island:** a Windows "Dynamic Island" overlay with Lumi, a small AI pet. Python + pywebview, UI in HTML/CSS/JS. Repo: `Drjeey/Lumi-Island`.
 - **Run:** `pip install -r requirements.txt`, then `python island7.py`. An installed copy of Lumi may already be running on this PC.
 - **Code map:** see "Code layout" in `README.md`. Agent following is in `lumi/agents.py`.
-- **Version:** 1.3.2 is released as `v1.3.2` (12 Dec 2026); 1.3.1 on 11 Dec; 1.3.0 was released on GitHub as `v1.3.0` on 11 Dec 2026 (1.2.0 was released 10 Dec 2026) at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
+- **Version:** 1.4.0 is prepared (28 Dec 2026; check `git tag` to see whether it is published). 1.3.2 is released as `v1.3.2` (12 Dec 2026); 1.3.1 on 11 Dec; 1.3.0 was released on GitHub as `v1.3.0` on 11 Dec 2026 (1.2.0 was released 10 Dec 2026) at the user's request (confirm with `gh release view v1.2.0`). Not yet installed on this PC. Installer spec: `installer/LumiIsland.spec`.
 - **Web prototype (the island world):** `design/prototype/`, served with `python -m http.server 8765 --directory design/prototype`. It is meant as a tour of Lumi's features, with a soft, never-fail tone. Public deployment is postponed until the user says so.
 - **Licence:** code is MIT (© Jeremy Kasule). The Lumi name, character and artwork are not.
 
@@ -26,6 +26,34 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Branch:** `release-1.1.1` holds 1.2.0 and is merged into `main`.
 - **Uncommitted, not in 1.2.0:** fewer first-run pop-ups, deadline countdown, quiz me, recall cards, the single Lumi window that replaces the Tools and Settings windows, snacks plus a daily check-in, and an island redesign with focus pause (11 Dec, see PHASES.md). The window's home is now Lumi's room, offline (`ui/room/`, built by `design/make_room.py`).
 - **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
+
+## Release 1.4.0 (28 Dec 2026, Claude Code)
+
+- Everything since 1.3.2, plus the Android app 0.2.0 on the same release page (user's choice). Installer `installer/Output/LumiIsland-Setup-1.4.0-Windows.exe`, notes `installer/Output/RELEASE-NOTES-v1.4.0.md`. SHA-256 values are in the notes.
+- The Phone page sends people to the releases page for the newest `.apk`, so keep an APK easy to find there.
+- `.runtime` had no `segno`: the packaged app could not have shown QR codes. Added, and `tests/verify_packaged_release.py` now checks for it. When `requirements.txt` changes, update `.runtime` too (Python 3.13).
+- `lumi/phone_link.py`: reading and writing the encrypted socket at once dropped the phone now and then. `_Phone` now makes them take turns.
+- Details and what's untested: end of `PHASES.md`.
+
+## Lumi in the pill (28 Dec 2026, Claude Code, uncommitted)
+
+- New layout choice in Settings, "Where Lumi sits" (`lumi_layout`: `under` is the default, or `pill`). Code: `ui/island-pill.js`, `ui/island-pill.css`; `inPill()` in `ui/island.js`. Tests: `tests/island-pill.test.mjs`, `tests/test_layout.py`.
+- The command bar has a mic too (Stop while Lumi is busy).
+- The dashboard's day bar was replaced by a clock and what's next (`comingUp()`).
+- Dark blocks during transitions fixed: anything that shrinks must wait for its click area (`holdShrink()`). See PHASES.md for one rare flash still open.
+- Overlaps fixed and checked against Dynamic Island principles (`design/island-live-views.md`). Open question to the user: should the quiet pill tuck away at the screen edge?
+- Next, if the user wants: creating pictures. Details and what's untested: end of `PHASES.md`.
+
+## Lumi on mobile, connected to the PC (28 Dec 2026, Claude Code, uncommitted)
+
+- Brainstorm page with a clickable mock-up and four AI-made pictures: `design/mobile/index.html`.
+- Proposal: one Lumi that hops between PC and phone; pairing by QR; a relay that carries end-to-end encrypted messages; web page first, then agent approvals, Android, iPhone.
+- Second round: `design/mobile/concepts.html` (three visual directions, seven ideas, research with sources). Suggested first version: a paired web page with **Lumi's window** (phone on a stand shows Lumi's room beside the PC) and **Quiet builder** (Lumi builds something during focus; nothing breaks if you stop). Claude and Codex phone apps already answer agents, so Lumi should only alert and link to them.
+- **Look chosen (28 Dec 2026): All Lumi**, the whole screen is Lumi's face. Working prototype: `design/mobile/all-lumi.html` (touch, focus with Quiet builder, shelf, colours, bedtime, sample PC moments, upright and on its side). It is not connected to the PC yet. Next: the user tries it on a real phone, then pairing.
+- **Android app 0.1.0 (28 Dec 2026):** the user has an Android phone. `mobile/android/` wraps the All Lumi page; build steps, tools and the signing key are in its README. File: `dist/Lumi-Android-0.1.0.apk`. The user installed it on their phone and says it works. Not on GitHub Releases or any store.
+- **Connected (28 Dec 2026), Android 0.2.0:** one Lumi that hops, one focus timer, real music and agent moments. PC side: `lumi/phone_link.py`, the Phone page (`ui/app-phone.js`), `hop` in `ui/island.js`. Phone side: `Link.java`, `Scan.java`, `follow()` in `all-lumi.html`. File: `dist/Lumi-Android-0.2.0.apk`. Needs the desktop source from this tree; the released 1.3.2 has no link. Home network only; no relay (user's choice).
+- The PC owns the timer while connected. The phone only sees that an agent waits, never what it asks, and can't answer it.
+- **Real phone:** the user paired theirs with the PC over their own network (28 Dec 2026). Next: decide on releasing the desktop side (new installer, `cryptography` added to requirements).
 
 ## Island live views (26 Dec 2026, Claude Code, committed, not released)
 
@@ -167,6 +195,8 @@ Don't chase Coucou's mail, crypto, payments or background agents. Lumi's strengt
 
 ## Log (newest first)
 
+- **28 Dec 2026, Claude Code: looping video made, now 28 seconds.** `design/loop-video/lumi-loop.mp4` (1440 square, 60 fps); the first 14-second cut is `lumi-loop-14s.mp4`. Built from `design/lumi-loop-video-prompt.md`. Song: "Electro Dreams" by Arulo, Mixkit free licence (social and online ads yes; TV, radio and games no). How to remake it: `design/loop-video/README.md`. Nobody has listened to the mix yet. Not committed or published.
+- **28 Dec 2026, Claude Code: Aqua Adventures, remaining regions, sky and weather, phone controls.** Everything planned is built, not committed. 73 Aqua tests pass. Still about 15% slower than before in a real window; measure again on a quiet, plugged-in laptop. Not played by hand, not tried on a real phone, sound not heard. Details at the end of `PHASES.md`.
 - **23 Dec 2026, Claude Code: Aqua Adventures visual evolution.** New surfaces, light, corals, fish bodies and small reef animals in the same world. 61 Aqua, 19 other Node and 70 Python tests pass. Costs about a fifth of the frame rate in the village and 4 seconds at opening. Not committed.
 - **23 Dec 2026, Claude Code: living room phase 9.** Swept all actions, 850 random operations, world switching and broken saves; fixed a sprite leak. 111 Node and 70 Python tests pass. Real-window fps too noisy to judge; new room draws about 325 calls a frame against 80 to 190 released. Committed 24 Dec.
 - **23 Dec 2026, Claude Code: Aqua Adventures phase 6, third region, Tropical Paradise.** Islands with a village, waterfall, hidden lagoon, ribbon fishing, three people and four errands. 57 Aqua, 19 battle and character, and 70 Python tests pass; 40 to 60 fps there in a real window (Medium). Not played by hand, sound not heard. Not committed. Details in PHASES.md.

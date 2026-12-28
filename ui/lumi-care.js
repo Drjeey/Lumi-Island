@@ -38,7 +38,8 @@ snackButton.addEventListener('pointerdown', e => {
 });
 snackButton.addEventListener('pointermove', e => {
     if (!snackDrag) return;
-    const x = e.clientX - snackDrag.x, y = e.clientY - snackDrag.y;
+    const zoom = inPill() ? 2 : 1;  // Lumi, and what it holds, is drawn at half size there
+    const x = (e.clientX - snackDrag.x) * zoom, y = (e.clientY - snackDrag.y) * zoom;
     if (Math.hypot(x, y) > 5) snackDragged = true;
     if (snackDragged) snackButton.style.translate = `${x}px ${y}px`;
 });

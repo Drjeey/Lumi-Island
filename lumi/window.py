@@ -32,6 +32,7 @@ from .hotkey import GlobalHotkey
 from .media import MediaWatcher
 from .notifications import NotificationCentre, WindowsNotifications, clean_clock
 from .pcwatch import PcWatcher
+from .phone_link import PhoneLink
 from .reminders import Reminders
 from .system import MONITORINFO, BatteryWatch, SystemHelpers, Volume, battery_saver_on, list_monitors
 
@@ -68,6 +69,7 @@ class IslandController:
         self._keyed_out = False  # the see-through background is set up (see _key_out_background)
         self._backdrop_guard = None
         self._scale = None  # physical pixels per CSS pixel, learned from the page
+        self._paint_waiters = []  # calls waiting for their click area to be on screen
         self._hit_seq = 0  # number of the newest click-area update from the page
         self._pending_paint = None  # the newest click areas still to be painted
         self._paint_queued = False
@@ -83,6 +85,7 @@ class IslandController:
         self._snap_timer = None
         self._shake = {'x': None, 'dir': 0, 'turns': [], 'quiet_until': 0.0}
         self.hotkey_error = None
+        self.phone = PhoneLink(self)  # Lumi on your phone; does nothing until you pair one
         self.api = IslandAPI(self)
         self.apps = AppIndex()
         self.media = MediaWatcher(lambda state: self.push('media', state))
@@ -172,11 +175,12 @@ class IslandController:
 
     # --- talking to the page ---
     def push(self, state, data=None):
+        self.phone.noticed(state, data)
         if self.window:
             safe_json = json.dumps({'state': state, 'data': data or {}})
             self.window.evaluate_js(f"window.updateState && window.updateState({safe_json})")
 
-    PREF_KEYS = ('motion', 'lumi_visible', 'lumi_idle', 'scroll_volume', 'hotkey', 'lumi_color', 'celebrations',
+    PREF_KEYS = ('motion', 'lumi_visible', 'lumi_layout', 'lumi_idle', 'scroll_volume', 'hotkey', 'lumi_color', 'celebrations',
                  'skin', 'seasonal_skins', 'sounds', 'sound_volume', 'island_priority',
                  'outfits', 'snacks', 'checkin', 'dash_tools', 'voice_hotkey')
     # Who your Lumi is: changing one sends the page its new prefs
@@ -201,7 +205,19 @@ class IslandController:
         values['accessory'] = bond.worn_accessory(self.config)
         values['bond_moves'] = bond.state(self.config)['moves']
         values['raining'] = self.weather.raining
+        values['lumi_visible'] = bool(values['lumi_visible']) and not self.phone.lumi_away
         return values
+
+    def lumi_hopped(self, away):
+        """Lumi went to the phone, or came back: there is only one Lumi."""
+        if away:
+            self.push('hop', {'away': True})
+            gone = threading.Timer(0.5, lambda: self.push('prefs', self.prefs()))  # after the jump
+            gone.daemon = True
+            gone.start()
+        else:
+            self.push('prefs', self.prefs())
+            self.push('hop', {'away': False})
 
     # --- your friendship with Lumi ---
     def award(self, kind):
@@ -265,6 +281,7 @@ class IslandController:
         if key == 'skin' and value not in SKINS: return 'Unknown skin.'
         if key == 'sound_volume' and not 0 <= value <= 100: return 'Choose a volume from 0 to 100.'
         if key == 'monitor' and value < 0: return 'Unknown display.'
+        if key == 'lumi_layout' and value not in ('under', 'pill'): return 'Unknown choice.'
         if key == 'lumi_idle' and value not in ('peek', 'always'): return 'Unknown choice.'
         if key == 'island_priority' and value not in ('focus', 'agent'): return 'Unknown choice.'
         if key == 'voice_mode' and value not in ('standard', 'live'): return 'Unknown voice mode.'
@@ -510,6 +527,8 @@ class IslandController:
                  lambda: self.focus.stop() if self.focus.active else self.focus.start(25)),
                 (lambda: 'End quiet time' if self.notices.quiet_reason() == 'asked' else 'Quiet for 1 hour',
                  lambda: self.notices.set_quiet(0 if self.notices.quiet_reason() == 'asked' else 60)),
+                (lambda: 'Call Lumi back' if self.phone.lumi_away else 'Phone',
+                 lambda: self.phone.hop('pc') if self.phone.lumi_away else self.open_app('phone')),
                 None,
                 ('Lumi Tools', self.open_tools),
                 ('Settings', self.open_settings),
@@ -529,6 +548,7 @@ class IslandController:
         self._selection_hotkey.unregister();self._dictation_hotkey.unregister()
         if self.app_window: self.app_window.destroy()
         self.permissions.stop()
+        self.phone.stop()
         self.agents.stop()
         if self.window: self.window.destroy()
 
@@ -786,9 +806,10 @@ class IslandController:
         recap.daemon = True
         recap.start()
 
-    def update_hit_areas(self, shapes, page_width, content_height=0, seq=None):
+    def update_hit_areas(self, shapes, page_width, content_height=0, seq=None, wait=False):
         # Keyed-out pixels let the mouse through, so paint the form behind the page in HIT_COLOR
-        # wherever the page has a solid shape; returns False if the window isn't ready yet
+        # wherever the page has a solid shape; returns False if the window isn't ready yet.
+        # wait: return once it's on screen (or after 0.3 s), for a page about to draw something smaller
         form = self.window.native if self.window else None
         if form is None or not page_width or not self._hwnd:
             return False
@@ -809,7 +830,10 @@ class IslandController:
         def paint():
             self._paint_queued = False
             shapes, page_width, content_height = self._pending_paint  # the newest, whichever call queued this
+            waiting, self._paint_waiters = self._paint_waiters, []
             picture(shapes, page_width)
+            for done in waiting:
+                done.set()
             # Resized only after the new picture is on screen: growing the window takes a moment, and the old
             # picture would stay up all that time
             if content_height:
@@ -862,7 +886,12 @@ class IslandController:
         # milliseconds and the page can send one every frame; queued one each, the screen fell further and further
         # behind, leaving the paint under things that had already closed or moved
         self._pending_paint = (shapes, page_width, content_height)
+        done = threading.Event()
+        if wait:
+            self._paint_waiters.append(done)
         if self._paint_queued:
+            if wait:
+                done.wait(0.3)
             return True
         self._paint_queued = True
         try:
@@ -871,6 +900,8 @@ class IslandController:
             self._paint_queued = False
             print(f"Hit Area Error: {e}")
             return False
+        if wait:
+            done.wait(0.3)
         return True
 
     # --- start ---
@@ -882,6 +913,7 @@ class IslandController:
         self.media.start()
         self.agents.start()
         self.permissions.start()
+        threading.Thread(target=self.phone.start_if_paired, daemon=True).start()
         self.hotkey_error = self.hotkey.register(self.config.get('hotkey', 'Win+Alt+Space'))
         if self.config.get('voice_hotkey') and (problem := self.voice_hotkey.register(self.config['voice_hotkey'])):
             print(f'Voice shortcut: {problem}')

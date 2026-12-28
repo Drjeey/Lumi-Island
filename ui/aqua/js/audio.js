@@ -102,6 +102,29 @@ export function createAudio(settings) {
         bird: s => { if (Math.random() < 0.3) { for (let i = 0; i < 3; i++) tone(1250 - i * 60, 820, 0.22, 0.018 * s, i * 0.27, 'triangle', music); return; } const f = 1900 + Math.random() * 1500; for (let i = 0; i < 2 + Math.random() * 4; i++) tone(f * (0.9 + Math.random() * 0.25), f * (1.05 + Math.random() * 0.3), 0.07, 0.02 * s, i * 0.11, 'sine', music); },
         clicks: s => { for (let i = 0; i < 7; i++) tone(2300 + i * 120, 2600, 0.025, 0.014 * s, i * 0.05); tone(1400, 2500, 0.3, 0.02 * s, 0.45); },
     });
+    Object.assign(sounds, {
+        thunder: () => { wash(3.6, 190, 50, 0.34); wash(2.2, 120, 45, 0.26, 0.5); tone(58, 34, 3, 0.12, 0.1, 'triangle'); },
+    });
+    Object.assign(VOICES, { nell: [300, 'sine', 0.12], odo: [130, 'triangle', 0.17], captain: [420, 'triangle', 0.075], isla: [560, 'sine', 0.11], nim: [690, 'square', 0.05], alba: [500, 'triangle', 0.11] });
+    const bells = (list, long, loud, gap = 0.14, kind = 'sine', from = 0) => list.forEach((f, i) => tone(f, f, long, loud, from + i * gap, kind, music));
+    Object.assign(sounds, {
+        abyss: () => { tone(65, 65, 6, 0.13, 0, 'sine', music); bells([196, 294, 392, 587], 4.5, 0.045, 0.6); }, forgotten: () => { bells([220, 262, 330, 247], 4.4, 0.045, 0.55, 'triangle'); tone(110, 107, 5, 0.08, 0.2, 'sine', music); }, skywater: () => { bells([392, 494, 587, 740, 988, 1175], 2.6, 0.045, 0.12, 'triangle'); wash(3, 700, 3000, 0.07); },
+        // the three notes of the listeners: each post hums one of them
+        hum: i => { const f = [147, 196, 220][i] || 196; tone(f, f, 2.4, 0.13); tone(f * 1.5, f * 1.5, 1.8, 0.03, 0.1); }, song: () => { [[147, 0], [196, 0.9], [220, 1.8], [294, 2.9], [440, 3.2], [392, 4], [587, 4.6]].forEach(([f, t]) => { tone(f, f, 3.6, 0.09, t, 'sine', music); tone(f * 2, f * 2, 2.4, 0.02, t + 0.06, 'triangle', music); }); },
+        bloom: i => { wash(1.6, 300, 1700, 0.12); bells([262, 330, 392, 494, 587, 784].map(f => f * (1 + (i || 0) * 0.06)), 2.2, 0.055, 0.11, 'triangle', 0.15); }, plate: down => { tone(down ? 98 : 120, down ? 73 : 150, 0.5, 0.13, 0, 'triangle'); wash(0.5, 300, 140, 0.14); if (down) tone(440, 440, 1.6, 0.04, 0.25, 'sine', music); },
+        cloudbell: i => { const f = [523, 659, 784][i] || 587; tone(f, f, 3.4, 0.09); tone(f * 2.01, f * 2.01, 2.2, 0.035); tone(f * 2.76, f * 2.76, 1.2, 0.02); tone(f / 2, f / 2, 2.8, 0.05); }, rainfall: () => { wash(5, 900, 4200, 0.17); wash(4, 260, 900, 0.16, 0.6); bells([392, 494, 587, 740, 784, 988, 1175], 2.8, 0.05, 0.2, 'triangle', 0.4); },
+        shipbell: f => { for (const k of [0, 0.42]) { tone(f, f, 2.6, 0.1, k); tone(f * 2.4, f * 2.4, 1.3, 0.035, k); tone(f * 3.9, f * 3.9, 0.6, 0.014, k); } }, lamp: on => (on ? bells([330, 494, 659], 1.3, 0.05, 0.07, 'triangle') : tone(330, 220, 0.6, 0.05, 0, 'triangle')),
+        wander: () => { tone(73, 98, 4.2, 0.17); tone(110, 165, 3.8, 0.08, 0.7); tone(196, 147, 3, 0.05, 2.2); wash(4, 90, 260, 0.2); }, spring: () => { tone(180, 720, 0.28, 0.1, 0, 'triangle'); tone(360, 1080, 0.22, 0.03, 0.05); }, bubble: () => { tone(420, 1100, 0.16, 0.07); blub(5); },
+    });
+    Object.assign(sounds, {
+        count: go => tone(go ? 988 : 494, go ? 988 : 494, go ? 0.7 : 0.2, 0.09, 0, 'triangle'), hoop: n => { const f = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760][Math.min(9, n - 1)]; tone(f, f, 0.5, 0.08, 0, 'triangle'); tone(f * 1.5, f * 1.5, 0.4, 0.04, 0.07); },
+        cheer: () => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.7, 0.07, i * 0.1, 'triangle')); wash(1.6, 1200, 3800, 0.08, 0.5); }, dial: () => { for (let i = 0; i < 9; i++) tone(700 + i * 60, 640 + i * 60, 0.05, 0.035, i * 0.1, 'triangle'); bells([392, 494, 587, 784], 1.8, 0.05, 0.16, 'triangle', 0.5); },
+        sense: n => { tone(392, 784, 1.4, 0.07); tone(588, 1176, 1.6, 0.035, 0.1); for (let i = 0; i < Math.min(6, n); i++) tone(1175 + i * 90, 1175 + i * 90, 0.7, 0.03, 0.5 + i * 0.16); }, pulse: () => { wash(0.7, 260, 1500, 0.16); tone(147, 294, 0.5, 0.12, 0, 'triangle'); }, door: k => { wash(k === 2 ? 1.5 : 0.8, k ? 400 : 1600, k ? 2200 : 300, 0.14); bells(k ? [294, 440, 587, 880] : [587, 440, 294], 1.4, 0.05, 0.08, 'triangle'); },
+        friend: i => { const f = [1050, 720, 1240, 880, 980][i] || 900; tone(f, f * 1.35, 0.1, 0.05); tone(f * 1.2, f * 1.6, 0.13, 0.05, 0.14); }, shutter: () => { tone(1900, 900, 0.05, 0.08, 0, 'triangle'); wash(0.12, 3000, 1200, 0.1); tone(1300, 700, 0.06, 0.06, 0.11, 'triangle'); },
+    });
+    sounds.star = () => [1568, 2093, 2637].forEach((f, i) => tone(f, f * 0.94, 1.1, 0.014, i * 0.12, 'sine', music));
+    let pour_ = null, nextCricket = 0;
+    const GLOOM = [147, 175, 196, 220, 294, 349, 392, 440], MIST = [220, 247, 262, 330, 392, 440, 494, 659], ALOFT = [392, 440, 494, 587, 740, 784, 880, 988];
     let nextBird = 0; const SUNNY = [349, 392, 440, 523, 587, 698, 784];  // light and plucked, for the islands
     let hum = null, fall = null, nextDrip = 0;
     const HILL = [233, 262, 311, 349, 466, 523, 622, 698];  // glassy and slow, for the caves
@@ -112,7 +135,7 @@ export function createAudio(settings) {
         unlock: ready,
         play(name, size = 1) { if (ready() && sounds[name]) sounds[name](size); },
         // near: 0 far inland to 1 at the water's edge. depth in metres
-        update(t, under, near, depth, reef = 0, city = 0, cave = 0, pour = 0, isle = 0) {
+        update(t, under, near, depth, reef = 0, city = 0, cave = 0, pour = 0, isle = 0, lost = 0, abyss = 0, sky = 0) {
             if (!ready()) return;
             const now = ac.currentTime, swell = 0.6 + 0.4 * Math.sin(t * 0.55);
             world.frequency.setTargetAtTime(under ? Math.max(500, 1500 - depth * 60) : 16000, now, 0.09);
@@ -129,17 +152,27 @@ export function createAudio(settings) {
             if (!settings.music) return;
             if (nextNote < now) nextNote = now + 0.1;
             while (nextNote < now + 0.4) {  // slow and sparse; lower and slower with depth
-                const hill = cave > 0.5, old = under && city > 0.5, kingdom = under && reef > 0.5 && !old, sun = isle > 0.5, scale = sun ? SUNNY : hill ? HILL : old ? OLD : kingdom ? KINGDOM : under ? DEEP : SHORE, i = note++, at = nextNote - now, down = under && !kingdom && !old && !hill && !sun && depth > 6 ? 0.5 : 1;
+                const hill = cave > 0.5, old = under && city > 0.5, kingdom = under && reef > 0.5 && !old, sun = isle > 0.5, fog = under && lost > 0.5, gloom = under && abyss > 0.5, high = sky > 0.5, scale = high ? ALOFT : gloom ? GLOOM : fog ? MIST : sun ? SUNNY : hill ? HILL : old ? OLD : kingdom ? KINGDOM : under ? DEEP : SHORE, i = note++, at = nextNote - now, down = under && !kingdom && !old && !hill && !sun && !fog && !gloom && !high && depth > 6 ? 0.5 : 1;
                 const pick = scale[(i * 3 + Math.floor(i / 5) * 2) % scale.length] * down;
                 if (sun) { tone(pick, pick, 0.75, 0.055, at, 'triangle', music); if (i % 3 !== 1) tone(pick * 1.5, pick * 1.5, 0.5, 0.022, at + 0.21, 'triangle', music); if (i % 8 === 0) [1, 1.26, 1.5].forEach((k, n) => tone(174.6 * k, 174.6 * k, 1.3, 0.035, at + n * 0.045, 'triangle', music)); }
+                else if (high) { tone(pick, pick, 1.5, 0.045, at, 'triangle', music); tone(pick * 1.5, pick * 1.5, 1.2, 0.016, at + 0.26, 'sine', music); if (i % 8 === 0) [1, 1.25, 1.5, 1.875].forEach((k, n) => tone(196 * k, 196 * k, 3.4, 0.022, at + n * 0.07, 'sine', music)); }
+                else if (gloom) { tone(pick, pick * 0.995, 4.6, 0.055, at, 'sine', music); if (i % 5 === 0) [147, 196, 220].forEach((f, n) => tone(f * 2, f * 2, 2.6, 0.022, at + 0.7 + n * 0.5, 'sine', music)); }
+                else if (fog) { tone(pick, pick, 3.2, 0.045, at, 'triangle', music); if (i % 6 === 2) tone(110, 104, 2.6, 0.03, at + 0.4, 'triangle', music); }
                 else tone(pick, pick, under ? 3 : 1.8, 0.05, at, 'sine', music);
                 if (i % 4 === 0) tone(scale[0] / 2, scale[0] / 2, 4.5, 0.055, at, 'triangle', music);
                 if (kingdom && i % 2) tone(scale[(i * 5) % 8], scale[(i * 5) % 8], 0.9, 0.028, at + 0.32, 'triangle', music);  // a lilt for the village
                 if (old && i % 3 === 0) { tone(pick * 2.76, pick * 2.76, 1, 0.01, at, 'sine', music); tone(pick * 1.5, pick * 1.5, 4, 0.02, at + 0.5, 'sine', music); }
                 if (i % 7 === 3) tone(pick * 2, pick * 2, 1.6, 0.018, at + 0.2, 'sine', music);
                 if (hill && i % 2) { const f = scale[(i * 5) % 8] * 4; tone(f, f, 1.7, 0.009, at + 0.4, 'sine', music); }
-                nextNote += sun ? 0.42 : hill ? 1.02 : old ? 1.15 : kingdom ? 0.64 : under ? 0.92 : 0.62;
+                nextNote += high ? 0.52 : gloom ? 1.4 : fog ? 1.1 : sun ? 0.42 : hill ? 1.02 : old ? 1.15 : kingdom ? 0.64 : under ? 0.92 : 0.62;
             }
+        },
+        // The rain on the water, and crickets on the shore at night
+        weather(rain, night, under, roof, land) {
+            if (!ac || !settings.sound) return; const now = ac.currentTime;
+            if (!pour_ && rain > 0.03) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'highpass'; f.frequency.value = 1500; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(world); s.start(); pour_ = { f, g }; }
+            if (pour_) { pour_.g.gain.setTargetAtTime(rain * (under ? 0.05 : 0.075) * (1 - roof), now, 0.6); pour_.f.frequency.setTargetAtTime(under ? 500 : 1500, now, 0.3); }
+            if (night > 0.6 && land && !under && now > nextCricket) { nextCricket = now + 0.7 + Math.random() * 1.9; const f = 3300 + Math.random() * 900; for (let i = 0; i < 4; i++) tone(f, f, 0.03, 0.007, i * 0.055, 'sine', music); }
         },
         // Bubble's motor: a low hum that rises with her speed. power: 0 is off
         motor(power, speed) {

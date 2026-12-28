@@ -289,3 +289,12 @@ body.at-place .room-top, body.at-place .room-dock { display: none; }
 .room-dock button { border: 0; border-radius: 22px; padding: 10px 22px; font: 600 14px var(--font); background: #fff; color: #26215C; cursor: pointer; }
 .room-dock button.primary { background: #FFC857; color: #412402; }
 .room-dock button:hover, .room-menu:hover { filter: brightness(1.08); }
+
+/* --- LUMI ON YOUR PHONE --- */
+.link-card { padding: 16px 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.link-card[hidden], #link-paired[hidden] { display: none; }
+.link-card ol, .link-card p { margin: 0; }
+.link-card ol { padding-left: 20px; line-height: 1.7; }
+.link-code { flex-direction: row; flex-wrap: wrap; gap: 20px; }
+.link-code > div { flex: 1 1 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.link-code img { background: #fff; border-radius: 12px; }

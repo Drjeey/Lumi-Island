@@ -6,10 +6,12 @@ export const WAVES = [[0.28, 0.96, 0.21, 0.17, 1.15], [-0.62, 0.78, 0.37, 0.09, 
 export const calm = depth => 0.18 + 0.82 * smooth(0, 6, depth);  // waves shrink over the shallows
 export const hush = (x, z) => 1 - 0.88 * (1 - smooth(0.62, 0.95, inCaves(x, z)));  // and the lake under the hill hardly moves
 
+export const wind = { swell: 1 };  // the weather makes them higher or lower, up to twice
+
 export function waterAt(x, z, t) {
     let h = 0;
     for (const [dx, dz, k, a, w] of WAVES) h += Math.sin((x * dx + z * dz) * k - t * w) * a;
-    return h * calm(-floorAt(x, z)) * hush(x, z);
+    return h * wind.swell * calm(-floorAt(x, z)) * hush(x, z);
 }
 export function slopeAt(x, z, t, out = { x: 0, z: 0 }) {
     const e = 0.4, h = waterAt(x, z, t);

@@ -3,11 +3,12 @@ import { floorAt, PARTS, IRON, COINS, PEOPLE, HOUSES, rocks, CAVES, JETTY, LANDI
 import { blocks, domes, WHEELS } from './city.js';
 import { HALLS, TUNNELS, GEMS } from './caves.js';
 import { HUTS, CATCH, STONES, LANTERNS } from './tropics.js';
+import { FRIENDS, comes, looks, LOOKS_HOW, RACES, clockOf } from './extras.js';
 import { QUESTS, NAMES, WHO, RELICS, MAPS, CREATURES, PLACES, BADGES, GIFTS, PAGE_TEXT, OWN_WORDS, GEM_TEXT, errand } from './story.js';
 
 const el = (tag, className = '', text = '') => { const e = document.createElement(tag); if (className) e.className = className; if (text) e.textContent = text; return e; };
 const button = (text, className, act) => { const b = el('button', className, text); b.type = 'button'; b.addEventListener('click', act); return b; };
-const PAGES = [['errands', 'Errands'], ['creatures', 'Creatures'], ['finds', 'Finds'], ['map', 'Map']];
+const PAGES = [['errands', 'Errands'], ['creatures', 'Creatures'], ['finds', 'Finds'], ['company', 'Company'], ['album', 'Album'], ['map', 'Map']];
 
 // game: { facts(), settings, save(), picture(kind, id) → a small canvas, lumi() → { x, z, yaw }, shells }
 export function createJournal(tabs, page, game) {
@@ -53,7 +54,7 @@ export function createJournal(tabs, page, game) {
             page.append(el('h3', 'under', 'Things to use'));
             const kit = el('div', 'badges'), item = (name, text, key) => { const d = el('div', 'got'); d.append(el('b', '', name + (key ? ` (${key})` : '')), el('span', '', text)); kit.append(d); };
             item('Little boat', 'Waits at the jetty. Quick over the water, and it always finds its way back to you.', 'E'); for (const [, g] of own) item(g.name, g.text, g.key); page.append(kit);
-            const kept = [[s.parts, PARTS.length, 'submarine parts'], [s.irons, IRON.length, 'lumps of sea iron'], [s.coins, COINS.length, 'old coins'], [s.wheels, WHEELS.length, 'tide wheels turning'], [s.stones, STONES.length, 'stones out of the brook'], [s.lanterns, LANTERNS.length, 'paper lanterns']].filter(k => k[0]);
+            const kept = [[s.parts, PARTS.length, 'submarine parts'], [s.irons, IRON.length, 'lumps of sea iron'], [s.coins, COINS.length, 'old coins'], [s.wheels, WHEELS.length, 'tide wheels turning'], [s.stones, STONES.length, 'stones out of the brook'], [s.lanterns, LANTERNS.length, 'paper lanterns'], [s.blooms, 5, 'deepflowers awake'], [s.pieces, 4, 'pieces of the star dial'], [s.bells, 3, 'cloud bells rung'], [s.skies, 6, 'pieces of the sky']].filter(k => k[0]);
             if (kept.length) page.append(el('p', 'tally', kept.map(([n, of, what]) => `${n} of ${of} ${what}`).join(', ')));
             if (s.pages) { page.append(el('h3', 'under', 'Stone pages')); PAGE_TEXT.forEach(([name, text], i) => { const p = el('p'); p.append(el('b', '', name + '. '), s.has('page:' + i) ? text : 'Not found yet.'); page.append(p); }); }
             if (s.gems) { page.append(el('h3', 'under', 'Rare crystals')); GEM_TEXT.forEach(([name, text], i) => { const p = el('p'); p.append(el('b', '', s.has('gem:' + i) ? name + '. ' : 'Not found yet. '), s.has('gem:' + i) ? text : ''); page.append(p); }); }
@@ -62,6 +63,22 @@ export function createJournal(tabs, page, game) {
             page.append(el('h3', 'under', 'Badges')); const list = el('div', 'badges');
             for (const b of BADGES) { const got = b.done(s), d = el('div', got ? 'got' : ''); d.append(el('b', '', b.name), el('span', '', b.how)); list.append(d); }
             page.append(list);
+        },
+        company(s) {
+            const set = (id, look) => { game.settings.friend = id; game.settings.look_ = look; game.save(); show('company'); }, wrap = el('div', 'company'), open_ = looks(s);
+            page.append(el('p', 'big', 'Who swims along?'));
+            for (const f of FRIENDS) {
+                const have = comes(f, s), on = have && game.settings.friend === f.id, row = el('div', 'pal' + (on ? ' on' : have ? '' : ' unknown')), text = el('div'), look = on ? game.settings.look_ : 0;
+                text.append(el('h3', '', have ? f.name : 'Not met yet'), el('p', 'from', have ? f.kind : f.how), el('p', '', have ? f.text : ''));
+                if (have) { const pick = el('div', 'looks'); f.colors.forEach(([name], i) => { const b = button(name, on && look === i ? 'primary' : '', () => set(f.id, i)); b.disabled = i >= open_; if (b.disabled) b.title = LOOKS_HOW[i]; pick.append(b); }); if (on) pick.append(button('Rest a while', '', () => set('', 0))); text.append(pick); }
+                row.append(game.picture('friend', `${f.id}/${look}`), text); wrap.append(row);
+            }
+            page.append(wrap); if (open_ < 3) page.append(el('p', 'tally', `More colours: ${LOOKS_HOW.slice(open_).join(', ').toLowerCase()}`));
+            page.append(el('h3', 'under', 'Races with Zip')); for (const [i, r] of RACES.entries()) { const p = el('p'), best = game.settings.best[i]; p.append(el('b', '', r.name + '. '), best ? `Your best is ${clockOf(best)}` : ['Starts under the little flags in the lagoon.', 'Starts at the edge of the Forgotten Ocean.', 'Starts on the Crown of the Skywater Islands. Bring the leaf glider.'][i]); page.append(p); }
+        },
+        album() {
+            const all = game.settings.photos; if (!all.length) { page.append(el('p', 'big', 'No pictures yet.'), el('p', '', 'Press O anywhere to take out the camera.')); return; }
+            const wrap = el('div', 'album'); all.forEach((text, i) => { const cut = text.indexOf('|'), f = el('figure'), img = el('img'), cap = el('figcaption'); img.src = text.slice(cut + 1); img.alt = `Picture ${i + 1}, ${text.slice(0, cut)}`; cap.append(el('span', '', text.slice(0, cut)), button('Take out', '', () => { all.splice(i, 1); game.save(); show('album'); })); f.append(img, cap); wrap.append(f); }); page.append(wrap, el('p', 'tally', `${all.length} of 8 pictures. The oldest makes room for a new one`));
         },
         map(s) {
             const c = document.createElement('canvas'); c.className = 'map'; c.setAttribute('role', 'img');
@@ -79,22 +96,26 @@ export function createJournal(tabs, page, game) {
 }
 
 // Seen from above, north up: the islands at the top, then the beach, the deep sea at the bottom. Mist lies over what has not been visited
-const AREA = { x0: -116, x1: 122, z0: -124, z1: 122 };
+export const AREA = { x0: -128, x1: 126, z0: -126, z1: 128 };
 let seabed = null;
-function drawMap(c, s, game) {
-    const k = 6, w = (AREA.x1 - AREA.x0) * k, h = (AREA.z1 - AREA.z0) * k, g = c.getContext('2d');
-    c.width = w; c.height = h;
-    const px = (x, z) => [(x - AREA.x0) * k, (z - AREA.z0) * k];
-    if (!seabed) {
-        seabed = document.createElement('canvas'); seabed.width = w / 3; seabed.height = h / 3;
+// The whole sea bed from above, half a metre to a dot, drawn once
+export function seabedMap() {
+    if (seabed) return seabed;
+        seabed = document.createElement('canvas'); seabed.width = (AREA.x1 - AREA.x0) * 2; seabed.height = (AREA.z1 - AREA.z0) * 2;
         const q = seabed.getContext('2d'), d = q.createImageData(seabed.width, seabed.height), tone = [[1.4, 126, 190, 96], [0.5, 246, 224, 170], [0, 250, 235, 196], [-0.4, 150, 226, 220], [-5, 70, 186, 200], [-9, 40, 140, 172], [-15, 22, 92, 132], [-26, 16, 72, 110], [-46, 8, 30, 62]];
         for (let j = 0; j < seabed.height; j++) for (let i = 0; i < seabed.width; i++) {
-            const y = floorAt(AREA.x0 + i * 3 / k, AREA.z0 + j * 3 / k); let n = 0; while (n < tone.length - 2 && y < tone[n + 1][0]) n++;
+            const y = floorAt(AREA.x0 + i / 2, AREA.z0 + j / 2); let n = 0; while (n < tone.length - 2 && y < tone[n + 1][0]) n++;
             const a = tone[n], b = tone[n + 1], u = Math.min(1, Math.max(0, (a[0] - y) / (a[0] - b[0]))), o = (j * seabed.width + i) * 4;
             for (let m = 0; m < 3; m++) d.data[o + m] = a[m + 1] + (b[m + 1] - a[m + 1]) * u; d.data[o + 3] = 255;
         }
         q.putImageData(d, 0, 0);
-    }
+    return seabed;
+}
+function drawMap(c, s, game) {
+    const k = 6, w = (AREA.x1 - AREA.x0) * k, h = (AREA.z1 - AREA.z0) * k, g = c.getContext('2d');
+    c.width = w; c.height = h;
+    const px = (x, z) => [(x - AREA.x0) * k, (z - AREA.z0) * k];
+    seabedMap();
     g.drawImage(seabed, 0, 0, w, h);
     const been = PLACES.filter(p => s.has('place:' + p.id)), me = game.lumi(), dot = (x, z, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(...px(x, z), r, 0, 7); g.fill(); };
     for (const r of rocks) dot(r.x, r.z, r.rx * k * 0.9, 'rgba(52,84,120,.32)');

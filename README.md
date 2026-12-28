@@ -15,7 +15,7 @@ Download `LumiIsland-Setup-<version>-Windows.exe` from the [latest release](http
 The installer isn't code-signed yet, so Windows SmartScreen may say the publisher is unknown. Only download it from the releases page above, and check that the file's SHA-256 matches the one listed in the release notes:
 
 ```powershell
-Get-FileHash .\LumiIsland-Setup-1.3.2-Windows.exe -Algorithm SHA256
+Get-FileHash .\LumiIsland-Setup-1.4.0-Windows.exe -Algorithm SHA256
 ```
 
 If Microsoft Defender reports a threat (not just an unknown publisher), don't run the file. [Open an issue](https://github.com/Drjeey/Lumi-Island/issues) with the warning text instead.
@@ -44,7 +44,7 @@ setx GEMINI_API_KEY "your-key-here"
 - **Click** the island (or focus it and press Enter) to open the dashboard: your day, and up to four tools you choose. **More** opens the toolbox with all twenty. The line at the top is your day: focus sessions, reminders to come and now. While music plays, clicking opens the player, where you can also move through the song if the app allows it; while a timer runs, it opens the focus panel.
 - **Focus:** pick 15, 25, 45 or 60 minutes (or a 5-minute break). When a session ends Lumi offers a break, and the panel shows today's total and your last seven days.
 - **Click Lumi** to chat by typing. Ask questions, or ask Lumi to do things: "focus for 45 minutes", "add milk to my note", "pause the music", "open Calculator", "how's my battery?".
-- **Press Win+Alt+Space** anywhere to open the command bar: search and open apps, ask Lumi a question, `focus 45`, `break`, `note buy milk`, `chat`, `play`, `next`, `settings`, or search the web.
+- **Press Win+Alt+Space** anywhere to open the command bar: search and open apps, ask Lumi a question, `focus 45`, `break`, `note buy milk`, `chat`, `play`, `next`, `settings`, or search the web. Press the mic at its right end to speak instead.
 - **Agents:** open **Agents** from the dashboard to give Claude Code or Codex a task in a folder (or type `claude <task>` / `codex <task>` in the command bar). Each step shows as a node: thinking, reading, editing, running a command, then done. Sessions you run yourself show up too, and Lumi puts on its reading glasses while any of them works.
 - **Notifications:** reminders and finished agents are kept under **Alerts** in the toolbox, with snooze, dismiss and quiet for an hour. Turn on Windows notifications there and other apps show up too (off by default; read on this PC only).
 - **Controls, Copies, Stopwatch and Remind me** are in the toolbox: volume, microphone and brightness; the last 25 pieces of text you copied (off by default, never saved); laps; and quick reminders.
@@ -52,6 +52,7 @@ setx GEMINI_API_KEY "your-key-here"
 - **Icon by the clock:** brings the island back when it's hidden.
 - **Right-click** the island for Settings, Hide for 1 hour, and Quit.
 - **Scroll** on the island to change the volume; the level shows in the island.
+- **Choose where Lumi sits** in Settings: under the island, or in the pill, where it stays inside the island and the mic appears when you hover.
 - **Hover** over Lumi and click the mic at its lower right to talk (or type `talk` in the command bar). Lumi answers in a natural online voice; choose another, or the offline Windows voice, in Settings. The first click explains where your voice is sent; click again to start. In Settings you can switch to **Live (preview)** voice, a flowing conversation you can interrupt (headphones recommended).
 - **Drag** the island to another display; it snaps to the top centre. Choose "Free" in Settings to leave it where you drop it.
 - **Deadlines:** type `due Friday biology essay` or `due 20 Dec maths exam` in the command bar, or add them in **Tools > Deadlines**. The nearest one counts down on the resting island; type `due` to see them all and mark one done. They stay on this PC.
@@ -159,6 +160,7 @@ Created next to `island7.py` when you run from source, and in `%APPDATA%\Lumi Is
 | `bond_points`, `bond_today`, `accessory` | Your friendship with Lumi, today's counted moments, and what Lumi wears |
 | `react_to_pc` | `true` to react to downloads and password boxes (off by default) |
 | `outfits`, `weather_city` | Outfits on or off, and your town for the umbrella (empty: no weather check) |
+| `lumi_layout` | `under` (Lumi sits under the island) or `pill` (inside it) |
 | `island_priority` | `focus` (the timer stays on the island, with a small agent badge) or `agent` (the agent's steps) while both run |
 | `agent_watch` | `true` to show Claude Code and Codex sessions you run yourself (off by default; it reads their local logs) |
 | `claude_permissions` | `true` after enabling Claude Code permission prompts in Settings; off by default. Settings shows the exact hook change and backs up `~/.claude/settings.json` before writing. |

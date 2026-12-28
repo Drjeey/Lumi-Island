@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumi mobile concepts</title>
+<meta name="claude:search" content="A comparison of phone concepts for Lumi, a small peach desktop pet. It shows three visual directions as live phone screens you can switch between home, focus, PC and night, then seven ideas with pictures, a ranking, research findings with sources and a suggested first version. Also known as a design exploration, concept board or app brainstorm.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17130f);--ink:light-dark(#1c1c1e,#f7f0eb);--soft:light-dark(#5f5a57,#c0b4ac);--peach:light-dark(#ffe3d3,#33241b);--line:light-dark(#ecd5c8,#4a372b);--blue:light-dark(#2e6be0,#8ab4ff);--hit:light-dark(#d9541e,#ff9a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.55 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(36px,5vw,72px) max(5vw,16px)}section>*,header>*{max-width:1180px;margin-inline:auto}
+h1,h2{font-weight:800;line-height:1.05;letter-spacing:-.03em;text-wrap:balance;margin-block:0 14px}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:22px;line-height:1.2;margin:0 0 6px;font-weight:800}
+p{margin:0 0 12px}p>span{display:block;max-width:66ch}a{color:var(--blue)}img{display:block;width:100%;border-radius:24px}
+.peach{background:var(--peach)}.soft{color:var(--soft)}
+button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid #4c8dff;outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-block:22px 26px}
+.seg button{border:0;border-radius:99px;min-height:44px;padding:8px 20px;background:light-dark(#fff,#4a372b);color:var(--ink);font-weight:600}
+.seg [aria-pressed=true]{background:#1c1c1e;color:#fff}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,44px)}
+figure{margin:0}figcaption{margin-top:18px}figcaption p{font-size:16px;line-height:1.45}
+.ph{background:#0b0b0d;border-radius:44px;padding:9px;max-width:300px;margin-inline:auto;box-shadow:0 22px 44px #5a2f1a3a}
+.scr{position:relative;height:580px;border-radius:36px;overflow:hidden;color:#1c1c1e;font-size:15px;line-height:1.35}
+.scr>*{position:absolute}.cam{z-index:4;top:9px;left:50%;translate:-50%;height:28px;min-width:86px;padding:0 13px;border-radius:99px;background:#0b0b0d;color:#ffd15c;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.scr svg.bg{inset:0;width:100%;height:100%}
+.c{left:0;right:0;text-align:center}.hd{left:20px;right:20px;top:54px;font-size:23px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.big{font-size:60px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.sheet{left:12px;right:12px;bottom:12px;border-radius:26px;background:#fff;padding:16px}.sheet b{font-size:17px}
+.bt{display:flex;gap:8px;margin-top:12px}.bt span{flex:1;border-radius:99px;text-align:center;padding:11px 6px;font-weight:600;background:#efe6df}.bt span:first-child{background:#1c1c1e;color:#fff}
+.n{background:#0b0b0d;color:#f2f2f5}.n .sheet{background:#1b1b20;color:#f2f2f5}.n .bt span{background:#2d2d34;color:#fff}.n .bt span:first-child{background:#ffd9c4;color:#1c1c1e}
+.li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #0000001a}.n .li{border-color:#ffffff1f}.li:first-child{border:0}
+.lumi{display:inline-block;width:60px;height:50px;--b:#ffd9c4}
+.lumi>div{height:50px;background:var(--b);border-radius:55% 45% 42% 58%/58% 48% 52% 42%;box-shadow:inset 4px 5px 9px #ffffff6b,inset -4px -7px 11px #00000021,inset 0 0 0 1px #00000014}
+.lumi svg{width:60px;height:50px;overflow:visible;display:block}
+.idea{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:clamp(34px,5vw,64px)}
+.idea:nth-of-type(even)>div{order:-1}.idea ul{padding-left:20px;margin:10px 0 0}.idea li{margin-bottom:6px}
+.tag{font-weight:800;color:var(--hit)}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 48px;margin-top:clamp(34px,5vw,60px)}
+.rank{list-style:none;padding:0;margin-top:24px}.rank li{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr) minmax(0,250px);gap:4px 26px;padding:14px 0;border-top:1px solid var(--line);align-items:center}
+.rank i{display:block;height:14px;border-radius:9px;background:var(--hit)}.rank span{color:var(--soft);font-size:15px}
+.find{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:24px 48px;margin-top:24px}
+@media(max-width:860px){.trio{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-16px;padding:0 16px 26px;max-width:none}.trio figure{flex:0 0 min(290px,82vw);scroll-snap-align:center}.idea{grid-template-columns:1fr}.idea:nth-of-type(even)>div{order:0}.rank li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>Your phone becomes Lumi's room, right beside your PC</h1>
+<p><span>After looking at what already exists, this is the idea I'd build first. Stand the phone next to your screen and Lumi has a place of its own, hopping between the two. Pick the phone up and Lumi comes with you.</span></p>
+</header>
+
+<section class="peach">
+<h2>Three ways it could look</h2>
+<p><span>The same moments in three styles. Switch the moment to compare them. All content is made up.</span></p>
+<div class="seg" id="seg" role="group" aria-label="Moment"></div>
+<div class="trio" id="trio"></div>
+</section>
+
+<section>
+<h2>Seven ideas for what it does</h2>
+<div class="idea"><img src="desk.jpg" alt="Concept picture: a phone on a stand beside a keyboard shows Lumi in a sunny room, near a monitor with a small black island"><div><p class="tag">Build first</p><h3>Lumi's window</h3><p>The phone stands by your PC and shows Lumi's room. When you start focus or music on the PC, Lumi reacts in the room.</p><ul><li>Uses two screens you already have</li><li>Works as a web page, with no app store</li><li>Lumi's room already exists to build on</li></ul></div></div>
+<div class="idea"><img src="build.jpg" alt="Concept picture: a phone lies on a desk while someone writes; an amber Lumi builds a block tower on the screen"><div><p class="tag">Build first</p><h3>Quiet builder</h3><p>Start focus and put the phone down. Lumi builds something: a tower, a raft, a snowman. When you finish, it goes in the room.</p><ul><li>If you pick the phone up, Lumi simply waits</li><li>Nothing breaks and nobody is sad, which sets it apart from Focus Friend</li></ul></div></div>
+<div class="idea"><img src="widget.jpg" alt="Concept picture: a phone home screen with a large widget of Lumi sitting under a tree beside a strawberry"><div><p class="tag">With the Android app</p><h3>Home screen Lumi</h3><p>A widget shows where Lumi is and what it's up to. Tap to give the strawberry you earned.</p><ul><li>Lumi appears as a new picture through the day, not a moving character</li><li>Needs a real app: web pages can't add widgets</li></ul></div></div>
+<div class="idea"><img src="post.jpg" alt="Concept picture: Lumi hops out of a phone towards a laptop with a parcel on its head"><div><p class="tag">Build second</p><h3>Pocket post</h3><p>Give Lumi a thought, link or reminder and it carries it to the island, where it waits until you're back at the desk.</p><ul><li>Keep it to words and links. Google's <a href="https://www.android.com/quick-share/with-windows-pc/">Quick Share</a> already moves files to Windows</li><li>Useful even when the PC is asleep</li></ul></div></div>
+<div class="idea"><img src="pad.jpg" alt="Concept picture: hands hold a phone as a controller while two Lumi characters fight on a big screen"><div><p class="tag">A fun extra</p><h3>Battle pad</h3><p>The phone is the controller and the PC is the big screen for Battle Realm.</p><ul><li>Your touch buttons already exist</li><li>Needs a fast direct link between the two, so test the delay before promising it</li></ul></div></div>
+<div class="more"><div><p class="tag">With the Android app</p><h3>Goodnight, Lumi</h3><p>On the charger, Lumi goes to bed and the screen dims. In the morning it shows your first reminder and deadline.</p></div><div><p class="tag">Much later</p><h3>Lumi visits</h3><p>Your Lumi spends an hour in a friend's room and brings back a postcard. Fixed greetings only, no typing. It needs safety work, like your shared rooms plan.</p></div></div>
+</section>
+
+<section class="peach">
+<h2>What I'd build first, and why</h2>
+<p><span>My own judgement, weighing how special it is to Lumi against how much work it takes. The bar is how strongly I'd back it.</span></p>
+<ol class="rank" id="rank"></ol>
+</section>
+
+<section>
+<h2>What the research says</h2>
+<div class="find">
+<div><h3>A pet that's busy keeps people off the phone</h3><p>Focus Friend's bean knits while you leave your phone alone. It reached <a href="https://www.nbcnews.com/tech/tech-news/hank-green-focus-friend-app-rcna225967">number one among free iPhone apps</a>. Its knitting is ruined if you stop, so Lumi can be the gentler one.</p></div>
+<div><h3>Widgets bring people back quietly</h3><p>Finch, a self-care pet, keeps an estimated 37% of people after a week, and <a href="https://www.deconstructoroffun.com/blog/x0hd2ssr80y5n7gv0w967pg7hwd7tl">one analysis</a> credits its widget. That is an outside estimate, not Finch's own figure.</p></div>
+<div><h3>A pet can help real habits</h3><p>In a <a href="https://www.bu.edu/sph/?p=246609">trial with 479 adults</a>, people whose quit-smoking app included a pet dragon used that app 20% more.</p></div>
+<div><h3>Answering agents is already covered</h3><p><a href="https://code.claude.com/docs/en/remote-control">Claude</a> and <a href="https://developers.openai.com/codex/remote-connections">Codex</a> can both be controlled from their own phone apps, with Codex now on Windows too. So Lumi should show that an agent is waiting, not compete on this.</p></div>
+<div><h3>Widgets can't be lively</h3><p>Apple gives a widget people look at often about <a href="https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date">40 to 70 updates a day</a>. Buttons work, but Lumi can't wander around in one.</p></div>
+<div><h3>A web page can stay awake on the desk</h3><p>Since iOS 18.4, web apps on the iPhone home screen <a href="https://webkit.org/blog/16574/webkit-features-in-safari-18-4/">can keep the screen on</a>. That is what makes Lumi's window possible without an app store.</p></div>
+</div>
+</section>
+
+<section class="peach">
+<h2>The first version, kept small</h2>
+<p><span>One web page with <b>Lumi's window</b> and <b>Quiet builder</b>, paired by QR code. Three things must feel good before anything else is added: Lumi's hop between the screens, focus starting on both at once, and the finished build appearing in the room.</span></p>
+<p><span>Before building it, prop a phone beside your PC for a day with a still picture of Lumi's room on it. If you like having it there, the idea is right.</span></p>
+<p class="soft" style="margin-top:26px;font-size:15px"><span>The five photos are AI-made concept pictures. The phone screens above are drawn in code with Lumi's own shape.</span></p>
+</section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const E={open:x=>`<rect x="${x-4}" y="15" width="8" height="12" rx="4" fill="#1c1c1e"/><circle cx="${x+1.4}" cy="17.8" r="1.6" fill="#fff"/><circle cx="${x-1.7}" cy="23.6" r=".75" fill="#fff"/>`,
+calm:x=>`<rect x="${x-4}" y="18" width="8" height="7.5" rx="3.6" fill="#1c1c1e"/>`,
+happy:x=>`<path d="M${x-4.5} 23q4.5-7 9 0" fill="none" stroke="#1c1c1e" stroke-width="2.4" stroke-linecap="round"/>`,
+sleep:x=>`<path d="M${x-4.5} 21.5q4.5 3.5 9 0" fill="none" stroke="#1c1c1e" stroke-width="2.4" stroke-linecap="round"/>`};
+const G='<g fill="#cfe2ff48" stroke="#1c1c1e" stroke-width="1.7" stroke-linecap="round"><circle cx="21" cy="21" r="7.4"/><circle cx="39" cy="21" r="7.4"/><path d="M13.6 19.5 6.5 16.5M46.4 19.5l7.1-3M28.4 20.6q1.6-1.6 3.2 0" fill="none"/></g>';
+const face=(e,g)=>E[e](21)+E[e](39)+'<g fill="#ff8fa3" opacity=".5"><ellipse cx="13" cy="30" rx="3.2" ry="1.9"/><ellipse cx="47" cy="30" rx="3.2" ry="1.9"/></g>'+(g?G:'');
+const lumi=(z,e='open',b='#ffd9c4',g)=>`<span class="lumi" style="zoom:${z};--b:${b}"><div><svg viewBox="0 0 60 50" aria-hidden="true">${face(e,g)}</svg></div></span>`;
+const tower=(n,x=205,y=400)=>['#4c8dff','#ff8fa3','#34c77b','#b98cff','#ff9a6b'].slice(0,n).map((c,i)=>`<rect x="${x+(i%2?4:-3)}" y="${y-30*(i+1)}" width="42" height="29" rx="6" fill="${c}"/>`).join('');
+const room=(wall,floor,sky,extra='',dim='')=>`<svg class="bg" viewBox="0 0 282 580" preserveAspectRatio="none" aria-hidden="true"><path fill="${wall}" d="M0 0h282v580H0z"/><path fill="${floor}" d="M0 375h282v205H0z"/><path d="M160 232v-62a46 46 0 0 1 92 0v62z" fill="#fff" opacity="${dim?.35:1}"/><path d="M168 224v-54a38 38 0 0 1 76 0v54z" fill="${sky}"/>${dim?'<circle cx="222" cy="164" r="11" fill="#fff0b8"/>':'<path d="M168 206q20-22 38-6t38-4v28h-76z" fill="#9ed8a6"/>'}<path d="M26 212h96" stroke="#b9774f" stroke-width="8" stroke-linecap="round"/><path d="M38 170h12v38H38zM53 176h11v32H53z" fill="#4c8dff"/><path d="M67 172h12v36H67z" fill="#f5b83d"/><path d="M96 208c-16-24 2-38 7-15 5-24 22-9 8 15z" fill="#5fae6e"/><ellipse cx="141" cy="424" rx="122" ry="32" fill="#fff" opacity="${dim?.12:.55}"/>${extra}</svg>`;
+const cam=t=>`<div class="cam">${t}</div>`;
+const bt=(a,b)=>`<div class="bt"><span>${a}</span><span>${b}</span></div>`;
+const li=(a,b)=>`<div class="li"><span>${a}</span><b>${b}</b></div>`;
+const D=[
+{name:'Cosy room',pick:'My pick',text:'Lumi lives in a place, and the place tells you what is going on. Warmest, and closest to the room you already have. It takes the most drawing.',s:{
+Home:()=>room('#ffdfce','#e9b592','#bfe0ff')+cam('')+`<div class="hd">Good morning</div><div class="c" style="top:322px">${lumi(2)}</div><div class="sheet"><b>Biology essay in 3 days</b>${bt('Start focus','Give a snack')}</div>`,
+Focus:()=>room('#ffe9b8','#e3ae5c','#ffe08a',tower(4))+cam('18:42')+`<div class="hd">Lumi is building a tower</div><div class="c" style="top:330px;right:86px">${lumi(1.75,'calm','#f5b83d')}</div><div class="sheet"><b>18:42 left</b><br>Put me down, I've got this.</div>`,
+PC:()=>room('#dfeaff','#a9bfe6','#bfe0ff')+cam('')+`<div class="hd">Lumi has news from the PC</div><div class="c" style="top:322px">${lumi(2,'open','#ffd9c4',1)}</div><div class="sheet"><b>Claude Code is waiting</b><br>It has a question for you.${bt('Open Claude','Later')}</div>`,
+Night:()=>room('#3a2a52','#251a38','#1d2350','<path d="M30 452q0-34 40-34h142q40 0 40 34v128H30z" fill="#6b4c93"/><path d="M30 462q55-18 111 0t111 0v118H30z" fill="#8a66b5"/>',1)+cam('')+`<div class="hd" style="color:#f4e9ff">Goodnight</div><div class="c" style="top:358px">${lumi(1.8,'sleep','#e8bfae')}</div><svg class="bg" viewBox="0 0 282 580" preserveAspectRatio="none" aria-hidden="true"><path d="M30 440q55-18 111 0t111 0v140H30z" fill="#8a66b5"/></svg><div class="c" style="bottom:36px;color:#f4e9ff">First thing: call the dentist, 9:00</div>`}},
+{name:'All Lumi',pick:'Boldest',text:'The whole screen is Lumi’s face, and the colour is the mood. You can read it from across the desk. Quickest to build and hard to confuse with another app, but there is less to explore.',s:(()=>{const f=(b,e,top,sheet,c='',g)=>`<svg class="bg" viewBox="0 0 282 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="g${b.slice(1)}" cx="28%" cy="18%" r="95%"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="${b}" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></radialGradient></defs><path fill="${b}" d="M0 0h282v580H0z"/><path fill="url(#g${b.slice(1)})" d="M0 0h282v580H0z"/><g transform="translate(-24 140) scale(5.5)">${face(e,g)}</g></svg>`+cam(c)+`<div class="hd c" style="left:20px;right:20px">${top}</div><div class="sheet" style="background:#ffffffd9">${sheet}</div>`;return{
+Home:()=>f('#ffd9c4','open','Hello, you','<b>Biology essay in 3 days</b>'+bt('Start focus','Say hello')),
+Focus:()=>f('#f5b83d','calm','<span class="big">18:42</span>','<b>Shh.</b> We’re focusing.','18:42'),
+PC:()=>f('#cfe2ff','open','Your PC needs you','<b>Claude Code is waiting</b><br>It has a question for you.'+bt('Open Claude','Later'),'',1),
+Night:()=>f('#8f86bd','sleep','Goodnight','<b>First thing tomorrow</b><br>Call the dentist, 9:00')}})()},
+{name:'Night island',pick:'Closest to the PC',text:'The black island from Windows, grown to fill a phone. Calm, easy on the battery and best at showing facts. It’s also the least cuddly, and could pass for any dark app.',s:(()=>{const b=(top,mid,sheet,c='')=>cam(c)+`<div class="hd">${top}</div><div class="c" style="top:120px">${mid}</div><div class="sheet">${sheet}</div>`;const ring=(col,p,l)=>`<div style="width:206px;height:206px;margin:auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#0b0b0d 63%,transparent 64%),conic-gradient(${col} ${p}%,#26262c 0)">${l}</div>`;return{
+Home:()=>b('Today',lumi(2.3),li('Focus','50 min')+li('Biology essay','3 days')+li('Call mum','15:30')+bt('Start focus','Ask Lumi')),
+Focus:()=>b('Focus',ring('#ff9a3d',62,lumi(1.7,'calm','#f5b83d'))+'<div class="big" style="margin-top:26px;color:#ffd15c">18:42</div>',li('Today','50 min')+bt('Pause','Stop'),'18:42'),
+PC:()=>b('Your PC',lumi(2,'open','#ffd9c4',1),li('Claude Code','Waiting')+li('Codex','Done')+li('Playing','Paused')+bt('Open Claude','Play')),
+Night:()=>b('Goodnight',lumi(2.1,'sleep','#8d7a86'),li('Call the dentist','9:00')+li('Biology essay','3 days'))}})(),n:1}];
+let m='Home';
+const draw=()=>{$('seg').innerHTML=['Home','Focus','PC','Night'].map(k=>`<button data-m="${k}" aria-pressed="${k===m}">${k}</button>`).join('');
+$('trio').innerHTML=D.map(d=>`<figure><div class="ph"><div class="scr${d.n?' n':''}">${d.s[m]()}</div></div><figcaption><h3>${d.name}</h3><p class="tag" style="margin:0">${d.pick}</p><p>${d.text}</p></figcaption></figure>`).join('')};
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;m=b.dataset.m;const x=$('trio').scrollLeft;draw();$('trio').scrollLeft=x;document.querySelector(`[data-m="${m}"]`).focus()});
+draw();
+$('rank').innerHTML=[['Lumi’s window',95,'Only Lumi can do this'],['Quiet builder',88,'Proven idea, gentler version'],['Pocket post',70,'Small and useful every day'],['Home screen Lumi',66,'Strong, but needs a real app'],['Goodnight, Lumi',50,'Sweet, best with a widget'],['Battle pad',42,'Fun, depends on the delay'],['Lumi visits',25,'Needs strangers to be safe']].map(([a,p,w])=>`<li><b>${a}</b><i style="width:${p}%"></i><span>${w}</span></li>`).join('');
+}
+</script>
+</body>
+</html>

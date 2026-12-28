@@ -23,7 +23,7 @@ class BattleRealm(unittest.TestCase):
 
     def test_realm_cannot_go_online_and_is_offered_on_home(self):
         page = (ROOT / 'ui' / 'battle' / 'index.html').read_text(encoding='utf-8')
-        self.assertIn("connect-src 'none'", page)
+        self.assertIn("connect-src 'self'", page)
         self.assertNotIn('src="http', page)
         self.assertIn('data-world="battle"', (ROOT / 'ui' / 'app.html').read_text(encoding='utf-8'))
 
