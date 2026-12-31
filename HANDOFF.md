@@ -33,7 +33,9 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - PC side: `lumi/pads.py`, `ui/app-pads.js`, `ui/pad/`, `ui/party/`. The released 1.4.0 lacks these: run from source to play. Before a Windows release, put `websockets` in `.runtime`.
 - Next: the user tries it on the A54.
 
-## Phone island (31 Dec 2026, Claude Code, not committed)
+## Phone island (31 Dec 2026, Claude Code)
+
+- Committed 1 Jan 2027 on `release-1.1.1` as 9aade6e, with the 0.4.0 Nook and gamepad work; not pushed. Older "not committed" notes about these are out of date.
 
 - 1 Jan 2027: more emotions installed on the A54 (0.4.0); not yet tried there.
 - 1 Jan 2027: Lumi reacts to the phone (`Face.java`); 0.4.0 with this is on the user's A54.
