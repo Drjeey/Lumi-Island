@@ -17,6 +17,8 @@ pypdf>=5
 segno==1.6.6
 # The PC's certificate for the encrypted link to Lumi on your phone
 cryptography
+# Friends' phones as gamepads
+websockets>=14
 tzdata
 winrt-Windows.Media.Control
 winrt-Windows.Storage.Streams

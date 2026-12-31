@@ -15,6 +15,7 @@ BATTLE_PATH = DATA_DIR / 'battle.json'
 AQUA_PATH = DATA_DIR / 'aqua.json'
 DRAGONS_PATH = DATA_DIR / 'dragons.json'
 WINTER_PATH = DATA_DIR / 'winter.json'
+PARTY_PATH = DATA_DIR / 'party.json'
 PICTURES = Path.home() / 'Pictures'
 
 
@@ -86,6 +87,13 @@ class AppAPI(PracticalAPI, SettingsAPI):
     def winter_save(self, text):
         return _save(WINTER_PATH, text)
 
+    # --- Lumi Party: its stars and settings ---
+    def party_load(self):
+        return _load(PARTY_PATH)
+
+    def party_save(self, text):
+        return _save(PARTY_PATH, text)
+
     def winter_photo(self, data):
         """Keeps a postcard made in Winterlight in the Pictures folder. Returns where it went, or ''."""
         kind = {'data:image/jpeg;base64': 'jpg', 'data:image/png;base64': 'png'}
@@ -121,6 +129,29 @@ class AppAPI(PracticalAPI, SettingsAPI):
     def phone_cancel(self): self._ctrl.phone.cancel_pairing()
     def phone_hop(self, to): return self._ctrl.phone.hop(to)
     def phone_forget(self): self._ctrl.phone.forget()
+
+    # --- Phones as gamepads (pads.py) ---
+    def pads_state(self): return self._ctrl.pads.state()
+
+    def pads_invite(self):
+        found = self._ctrl.pads.invite()
+        if found.get('error'): return found
+        try:
+            import segno
+        except ImportError:
+            self._ctrl.pads.uninvite()
+            return {'error': 'The QR code package is missing. Run: pip install -r requirements.txt'}
+        code = segno.make(found['url'], error='m', micro=False)
+        return {'url': found['url'], 'qr': code.svg_data_uri(scale=6, border=4, dark='#1C1C1E', light='#FFFFFF')}
+
+    def pads_uninvite(self): self._ctrl.pads.uninvite()
+    def pads_remove(self, slot): self._ctrl.pads.remove(slot)
+    def pads_opened(self, place): self._ctrl.pads.opened(place)
+    def pads_tell(self, slot, message): return self._ctrl.pads.tell(slot, message)
+
+    def pads_wanted(self):
+        wanted, self._ctrl.pads.wanted = self._ctrl.pads.wanted, ''
+        return wanted
 
     # --- Play on phone: a QR code for the Battle Realm's web copy ---
     def battle_phone(self):

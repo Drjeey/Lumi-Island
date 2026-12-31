@@ -9,12 +9,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -30,15 +33,19 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 
-/** The whole screen is Lumi's face. The page is assets/index.html; this class gives it the phone. */
+/** The whole screen is Lumi's face. The page is assets/index.html, which opens room.html and pad.html; this class gives them the phone. */
 public class MainActivity extends Activity {
     // A name reserved for pages inside an app, so it never leads to a real site.
     private static final String HOST = "appassets.androidplatform.net";
+    private static final List<String> PAGES = Arrays.asList("/index.html", "/room.html", "/pad.html");
     private WebView web;
     private SharedPreferences store;
     private Link link;
-    private boolean busy, night, charging, ready, shown;
+    private boolean busy, night, charging, ready;
+    private volatile boolean shown;  // also read from the page's thread
     private float top, bottom;
 
     private final BroadcastReceiver power = new BroadcastReceiver() {
@@ -69,6 +76,7 @@ public class MainActivity extends Activity {
         web.setHapticFeedbackEnabled(false);
         web.setOnLongClickListener(v -> true);
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);  // the room keeps its own save
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new Phone(), "LumiPhone");
@@ -194,13 +202,15 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Serves the one page from the app and refuses everything else. */
+    /** Serves the app's own pages and the 3D room from its assets and refuses everything else. */
     private class Local extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-            if (HOST.equals(r.getUrl().getHost()) && "/index.html".equals(r.getUrl().getPath())) {
+            String page = r.getUrl().getPath();
+            boolean ours = page != null && !page.contains("..") && (PAGES.contains(page) || page.startsWith("/room/"));
+            if (HOST.equals(r.getUrl().getHost()) && ours) {
                 try {
-                    return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
+                    return new WebResourceResponse(page.endsWith(".js") ? "text/javascript" : "text/html", "utf-8", getAssets().open(page.substring(1)));
                 } catch (IOException gone) {
                     // falls through to the empty answer
                 }
@@ -215,6 +225,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
+            if (ready) return;
             insets();
             ready = true;
             connect();
@@ -269,6 +280,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void unpair() {
             runOnUiThread(link::forget);
+        }
+
+        @JavascriptInterface
+        public void buzz(double ms, boolean hard) {
+            Vibrator v = getSystemService(Vibrator.class);
+            if (v == null || !v.hasVibrator() || !shown) return;
+            int strength = v.hasAmplitudeControl() ? (hard ? 255 : 110) : VibrationEffect.DEFAULT_AMPLITUDE;
+            v.vibrate(VibrationEffect.createOneShot((long) Math.max(1, Math.min(600, ms)), strength));
+        }
+
+        /** Sideways while the phone is a gamepad, then back to however it is held. */
+        @JavascriptInterface
+        public void turn(boolean wide) {
+            runOnUiThread(() -> setRequestedOrientation(wide ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
         }
 
         @JavascriptInterface

@@ -7,7 +7,7 @@ project in ~/lumi-android-key. Keep it: without it, a new version can't update a
 import os, re, secrets, shutil, subprocess, zipfile
 from pathlib import Path
 
-VERSION, CODE = "0.2.0", 2
+VERSION, CODE = "0.4.0", 4
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TOOLS = Path.home() / "android-tools"
@@ -44,6 +44,19 @@ def main():
     page, n = re.subn(r'<link rel="stylesheet" href="https://fonts[^>]*>\n', "", page)
     assert n == 1 and "https://" not in page, "the app's page must not load anything from the web"
     (OUT / "assets/index.html").write_text(page, encoding="utf-8", newline="\n")
+    # Lumi's room, and the gamepad, which friends' browsers get from the PC as the very same page
+    for name, at in (("room", "design/mobile/room.html"), ("pad", "ui/pad/index.html")):
+        page = (ROOT / at).read_text(encoding="utf-8")
+        assert "https://" not in page, f"{at} must not load anything from the web"
+        (OUT / f"assets/{name}.html").write_text(page, encoding="utf-8", newline="\n")
+    # The 3D room itself, exactly as the PC app has it. The phone only opens Lumi's Nook (room-phone.js)
+    shutil.copytree(ROOT / "ui/room", OUT / "assets/room")
+    shutil.copy(ROOT / "design/mobile/room-phone.js", OUT / "assets/room/phone.js")
+    room = OUT / "assets/room/index.html"
+    last = '<script src="app-room.js"></script>'
+    page = room.read_text(encoding="utf-8")
+    assert page.count(last) == 1, "ui/room/index.html no longer ends with app-room.js"
+    room.write_text(page.replace(last, '<script src="phone.js"></script>\n' + last), encoding="utf-8", newline="\n")
 
     run(BT / f"aapt2{EXE}", "compile", "--dir", HERE / "res", "-o", OUT / "res.zip")
     run(BT / f"aapt2{EXE}", "link", OUT / "res.zip", "-I", JAR, "--manifest", HERE / "AndroidManifest.xml",

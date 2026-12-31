@@ -10,6 +10,7 @@
         aqua: { key: 'lumiAqua', title: 'Aqua Adventures', opening: 'Opening Aqua Adventures…' },
         dragons: { key: 'lumiDragons', title: 'Dragon Realms', opening: 'Opening Dragon Realms…' },
         winter: { key: 'lumiWinter', title: 'Winterlight Realms', opening: 'Opening Winterlight Realms…' },
+        party: { key: 'lumiParty', title: 'Lumi Party', opening: 'Opening Lumi Party…' },
     };
     let arena = null, arenaKept = '', place = '';  // the open one, and which it is
 
@@ -24,13 +25,14 @@
 
     async function open() {
         const saved = await window.pywebview.api.room_load();
-        if (frame || !document.body.classList.contains('at-room')) return;
+        if (frame || arena || !document.body.classList.contains('at-room')) return;
         if (saved) localStorage.setItem(KEY, saved);
         kept = saved;
         ready = false;
         frame = document.createElement('iframe');
         frame.title = "Lumi's room";
         frame.src = 'room/index.html';
+        window.lumiPlace('room', frame);
         $('room-wait').textContent = "Opening Lumi's room…";
         $('room-stage').append(frame);
         // A slow first start (antivirus scanning the room's 70 files) is not a failure: say so and keep waiting.
@@ -63,7 +65,8 @@
         arena = document.createElement('iframe');
         arena.title = PLACES[name].title;
         arena.src = name + '/index.html';
-        arena.addEventListener('load', () => arena && arena.focus());
+        arena.addEventListener('load', () => { if (!arena) return; window.lumiPlug(arena.contentWindow); arena.focus(); });
+        window.lumiPlace(name, arena);
         $('room-wait').textContent = PLACES[name].opening;
         $('room-stage').append(arena);
     }
@@ -95,6 +98,7 @@
         keepPlace();
         arena.remove();
         arena = null;
+        window.lumiPlace('', null);
     }
 
     async function refresh() {
@@ -137,6 +141,7 @@
             keep();  // before the room goes
             if (frame) frame.remove();
             frame = null;
+            window.lumiPlace('', null);
             ready = false;
             going = '';
             showGrid(false);
@@ -157,6 +162,7 @@
     addEventListener('message', e => {
         if (arena && e.source === arena.contentWindow && e.data) {  // "Leave" goes back to the Worlds grid
             if (e.data.lumiBattle === 'phone') showPhone();
+            if (e.data.lumiPads === 'invite') window.lumiInvite();
             if (e.data[PLACES[place].key] === 'leave') { closePlace(); $('room-wait').textContent = "Opening Lumi's room…"; open(); showGrid(true); }
             return;
         }
@@ -172,6 +178,15 @@
     $('worlds').addEventListener('click', e => { const card = e.target.closest('[data-world]'); if (card) visit(card.dataset.world); });
     $('room-wardrobe').addEventListener('click', () => { visit('nook'); if (ready && frame && frame.contentWindow.lumiWardrobe) frame.contentWindow.lumiWardrobe(); });
     $('room-menu').addEventListener('click', () => $('room-menu').setAttribute('aria-expanded', document.body.classList.toggle('menu')));
+    // Your phone picked a game (lumi/pads.py keeps which, for a window that was still opening)
+    window.lumiPlay = async () => {
+        const api = window.pywebview && window.pywebview.api, wanted = api && api.pads_wanted ? await api.pads_wanted() : '';
+        if (!wanted || wanted === place && arena) return;
+        if (!document.body.classList.contains('at-room')) { window.showPage('home'); }
+        if (arena) { closePlace(); if (wanted === 'room') { open(); return; } }
+        if (wanted === 'room') showGrid(false); else openPlace(wanted);
+    };
+    addEventListener('pywebviewready', () => { if (window.pywebview.api.pads_opened) window.pywebview.api.pads_opened(place || (frame ? 'room' : '')); window.lumiPlay(); });
     addEventListener('lumi-page', e => enter(e.detail === 'home'));
     addEventListener('pywebviewready', () => { if (!location.hash || location.hash === '#home') enter(true); });
     if (!location.hash) enter(true);

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumi Party</title>
+<link rel="stylesheet" href="party.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="The party floor, with four Lumis"></canvas>
+<div id="hud" hidden><div id="scores"></div><b id="clock" role="timer"></b><button type="button" id="stop">Stop</button></div>
+<div id="big" role="status" aria-live="assertive"></div>
+<section id="menu" class="screen">
+    <h1>Lumi Party</h1>
+    <ul id="seats" aria-label="Players"></ul>
+    <p id="how">Every phone is a gamepad. Lumis fill the empty places.</p>
+    <div class="row"><button type="button" class="primary" id="all">Play all five</button><button type="button" id="invite">Add phones</button><button type="button" id="leave">Leave</button></div>
+    <div id="games"></div>
+    <label class="sound"><input type="checkbox" id="sound"> Sound</label>
+</section>
+<section id="intro" class="screen card" hidden><small id="introAt"></small><h2 id="introName"></h2><p id="introHow"></p><p id="introKeys" class="keys"></p></section>
+<section id="result" class="screen card" hidden><h2 id="resultTitle"></h2><ol id="places"></ol><div class="row"><button type="button" class="primary" id="next">Next game</button><button type="button" id="home">Back to the start</button></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

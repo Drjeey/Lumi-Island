@@ -5,6 +5,9 @@
 -keep class com.drjeey.lumi.MainActivity { *; }
 -keep class com.drjeey.lumi.Scan { *; }
 -keep class com.drjeey.lumi.FocusDone { *; }
+-keep class com.drjeey.lumi.Island { *; }
+-keep class com.drjeey.lumi.IslandSetup { *; }
+-keep class com.drjeey.lumi.Media { *; }
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -dontwarn **
 # EnumMap looks these up by name; without them the app stops the moment it reads a code

@@ -27,6 +27,24 @@ Two agents take turns on this project. This file is how they talk. The user swit
 - **Uncommitted, not in 1.2.0:** fewer first-run pop-ups, deadline countdown, quiz me, recall cards, the single Lumi window that replaces the Tools and Settings windows, snacks plus a daily check-in, and an island redesign with focus pause (11 Dec, see PHASES.md). The window's home is now Lumi's room, offline (`ui/room/`, built by `design/make_room.py`).
 - **Active topic:** completed local 1.2.0 Windows installer: `installer/Output/LumiIsland-Setup-1.2.0.exe` (63,812,039 bytes, SHA-256 `2f497ed38a7b0554c15ac9a5e1105408a95f94424457bf7b306e198483551b5f`), rebuilt by Claude Code with everything in the commit; checksum and release notes alongside it. Packaged checks passed and the built app starts with a throwaway profile. Everyday use of the new features is still untested. Current source includes character, permissions, usage and practical Tools changes; live-device limitations remain recorded below.
 
+## Phone room and gamepads (31 Dec 2026, Claude Code, not committed)
+
+- Android app 0.4.0 (`dist/Lumi-Android-0.4.0.apk`) has everything in 0.3.0, plus the PC's own Lumi's Nook offline and the gamepad. **Only the Nook belongs on the phone, not the other worlds** (user's decision). Details in `PHASES.md`.
+- PC side: `lumi/pads.py`, `ui/app-pads.js`, `ui/pad/`, `ui/party/`. The released 1.4.0 lacks these: run from source to play. Before a Windows release, put `websockets` in `.runtime`.
+- Next: the user tries it on the A54.
+
+## Phone island (31 Dec 2026, Claude Code, not committed)
+
+- 1 Jan 2027: more emotions installed on the A54 (0.4.0); not yet tried there.
+- 1 Jan 2027: Lumi reacts to the phone (`Face.java`); 0.4.0 with this is on the user's A54.
+- Later the same day: live cards (calls, timers, directions, downloads, messages, charging) and quick controls, installed on the A54. See `PHASES.md`.
+- Android app 0.3.0 now has a Dynamic Island around the camera with Lumi in it and a music player. APK: `dist/Lumi-Android-0.3.0.apk`. Installed on the user's Samsung A54 over USB and the island appears and the user says music works. Play Protect blocks installing it from a download: settle this before putting the APK on a release. Details in `PHASES.md`.
+
+## Feature film (28 Dec 2026, Claude Code, not committed)
+
+- A 64-second looping film of every feature, in `design/feature-film/`, following `design/lumi-every-feature-video-prompt.md`. Built one section at a time, each shown to the user. **All 7 sections (bars 1 to 32) are built**. The full-quality film (`lumi-every-feature.mp4`) and a cut per section (`cuts/`) are made. A version 15% slower is beside it (`lumi-every-feature-slower.mp4`, `cuts-slower/`), made with `SLOW=1.15`. Next: a README and the coverage list. The 3D footage is not in the project: make it with `node worlds.mjs film <folder>` and set `FOOTAGE` to that folder for `render.mjs`. Keep the footage outside the project. Names declared at the top of a section file are shared by all of them, so don't reuse one. The user asked to stop after each section. Details in `PHASES.md`.
+- Keep `design/loop-video/` as it is: it is the earlier film.
+
 ## Release 1.4.0 (28 Dec 2026, Claude Code)
 
 - Everything since 1.3.2, plus the Android app 0.2.0 on the same release page (user's choice). Installer `installer/Output/LumiIsland-Setup-1.4.0-Windows.exe`, notes `installer/Output/RELEASE-NOTES-v1.4.0.md`. SHA-256 values are in the notes.

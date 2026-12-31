@@ -142,6 +142,23 @@ const release = e => { if (stick && e.pointerId === stick.id) stick = null; if (
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('wheel', e => { view.dist = Math.max(5, Math.min(15, view.dist + Math.sign(e.deltaY))); e.preventDefault(); }, { passive: false });
 
+// A controller, or a phone being one (ui/app-pads.js), presses the same keys. Standard gamepad layout
+const PAD_KEYS = { 0: 'Space', 1: 'ShiftLeft', 2: 'KeyF', 3: 'KeyE', 4: 'KeyG', 5: 'KeyH', 6: 'KeyR', 7: 'ShiftRight' };
+let padWas = [];
+function readPad(dt) {
+    const p = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean), now = p ? p.buttons.map(b => b.pressed) : [];
+    for (const [i, code] of Object.entries(PAD_KEYS)) {
+        if (now[i] && !padWas[i]) { held.add(code); tapped.add(code); }
+        else if (!now[i] && padWas[i]) held.delete(code);
+    }
+    const start = now[9] && !padWas[9], book = now[8] && !padWas[8], far = p ? Math.hypot(p.axes[0], p.axes[1]) : 0;
+    padWas = now;
+    if (p && (!stick || stick.pad) && far > 0.16) stick = { pad: true, id: -1, x: p.axes[0], y: -p.axes[1] };
+    else if (stick && stick.pad) stick = null;
+    if (p) { const u = Math.abs(p.axes[2] || 0) > 0.16 ? p.axes[2] : 0, v = Math.abs(p.axes[3] || 0) > 0.16 ? p.axes[3] : 0; view.yaw -= u * dt * 2.6 * settings.look; view.pitch = Math.max(0.05, Math.min(1.1, view.pitch + v * dt * 1.8 * settings.look)); }
+    if (start) pause(); else if (book) openJournal();
+}
+
 function readInput() {
     const on = (...codes) => codes.some(c => held.has(c) || tapped.has(c));
     let side = (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0), ahead = (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0);
@@ -433,7 +450,7 @@ function loop(now) {
     if (document.hidden || mode === 'pause' || mode === 'journal') return;
     if (mode === 'play') {
         adapt(dt);
-        advance(dt, film > 0 ? { ...still } : readInput());
+        if (!(film > 0)) readPad(dt); if (mode === 'play') advance(dt, film > 0 ? { ...still } : readInput());
         hud();
         if ((saveIn -= dt) < 0) { saveIn = 8; save(); }
     } else { sim.step(TICK, { ...still, title: true }); sim.take(); sim.lumi.x = 0; sim.lumi.z = 23; }

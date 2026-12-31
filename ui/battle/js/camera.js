@@ -3,13 +3,15 @@ const THREE = window.THREE;
 
 export function createDirector(camera, settings) {
     const look = new THREE.Vector3(0, 1.2, 0), eye = new THREE.Vector3(0, 9, 17);
-    let yaw = 0, shake = 0, cine = null, orbit = 0;
+    let yaw = 0, shake = 0, cine = null, orbit = 0, side = 0.62;
     const want = new THREE.Vector3(), target = new THREE.Vector3();
     const turn = (to, k) => { yaw += Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)) * k; };
 
     return {
         get yaw() { return yaw; },
         get cinematic() { return !!cine; },
+        // Two players share the screen: seen straight from the side, nobody nearer
+        fair(on) { side = on ? Math.PI / 2 : 0.62; },
         // True when a body would fill the close-up: it stands between the camera and the one being filmed
         blocks(pos) {
             if (!cine || cine.both || cine.fighter.pos === pos) return false;
@@ -52,7 +54,7 @@ export function createDirector(camera, settings) {
                 // Locked on: ease round to see the two side by side, your fighter a little nearer
                 if (locked && orbit <= 0 && apart > 1.5) {
                     const behind = Math.atan2(-dx, -dz);
-                    const sides = [behind + 0.62, behind - 0.62];
+                    const sides = [behind + side, behind - side];
                     const gap = a => Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)));
                     turn(gap(sides[0]) < gap(sides[1]) ? sides[0] : sides[1], k * 0.22);
                 }

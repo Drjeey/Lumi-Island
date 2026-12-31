@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="island_about">Draws Lumi\'s pill around the camera, over other apps. It reads nothing on your screen.</string>
     <color name="peach">#FFD9C4</color>
     <style name="Lumi" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/peach</item>

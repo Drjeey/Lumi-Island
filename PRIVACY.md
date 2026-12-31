@@ -1,6 +1,6 @@
 # Lumi Island privacy policy
 
-*Last updated 28 December 2026*
+*Last updated 31 December 2026*
 
 **The short version:** Lumi has no account, no ads and no tracking. Your stuff stays on your PC, and I (Jeremy Kasule, who makes Lumi) never see it.
 
@@ -19,7 +19,13 @@ Neither is saved to a file or sent anywhere.
 
 Your PC and phone talk directly over your own network, encrypted, and nothing goes through the internet or to me. The phone gets your focus timer, the title of the music playing and whether Claude Code is waiting for you. It can start, pause and stop focus, and call Lumi over. While a phone is paired, Lumi listens for it on your network. Remove the phone on Lumi's Phone page at any time.
 
+Your paired phone can also be a gamepad for Lumi's games: it can open a game and press gamepad buttons, and it gets the game's name, your score and a buzz back. Friends can join by scanning a code Lumi shows. Their phone's browser opens a page from your PC, over your own network and not encrypted, and can only press gamepad buttons. It sends the name they type. That code stops working when you end the invitation or close Lumi's window.
+
+Lumi's room on the phone works without any connection, and what you do there is saved on the phone.
+
 The phone app uses the camera only to read the pairing code. No pictures are saved.
+
+**The island on the phone** is off until you turn it on in Android's settings. Accessibility access is used only to draw over the status bar and for the screenshot, lock and quick settings buttons: it doesn't read your screen. Notification access is used to show the music playing, calls, timers, directions, downloads and new messages. These are kept in memory only, never saved or sent anywhere.
 
 ## What goes online, only when you use it
 

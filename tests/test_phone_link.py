@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from lumi import focus, phone_link
+from lumi import focus, pads, phone_link
 
 PEM = phone_link.make_certificate()
 
@@ -38,6 +38,7 @@ class Controller:
     def __init__(self):
         self.config, self.hops, self.requests = Config(), [], []
         self.phone = phone_link.PhoneLink(self, certificate=lambda: PEM, port=free_port())
+        self.pads, self.app_window = pads.Pads(self), None
         self.media = SimpleNamespace(state={'active': False})
         self.permissions = SimpleNamespace(state=lambda: self.requests)
         self.focus = focus.FocusManager(self.push)

@@ -16,6 +16,7 @@ public class FocusDone extends BroadcastReceiver {
 
     /** end is the time in ms, or 0 to cancel. */
     static void set(Context c, long end, String made) {
+        c.getSharedPreferences("lumi", Context.MODE_PRIVATE).edit().putLong("focusEnd", end).apply();  // the island counts it down
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
         PendingIntent ring = PendingIntent.getBroadcast(c, 0,
                 new Intent(c, FocusDone.class).putExtra("made", made),

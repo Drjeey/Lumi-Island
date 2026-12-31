@@ -5,7 +5,8 @@ so the phone knows it is talking to this PC and the PC knows it is talking to th
 After that the phone signs in with a key only it has; the PC keeps just that key's hash.
 
 Both ends send one JSON object per line. The PC sends its whole state whenever it changes; the phone asks for things
-(see _handle). Nothing here can run a command, read a file or answer an agent."""
+(see _handle), and can be a gamepad for the games in Lumi's window (pads.py). Nothing here can run a command, read a
+file or answer an agent."""
 import base64
 import hashlib
 import hmac
@@ -298,6 +299,7 @@ class PhoneLink:
         phone = None
         try:
             sock.settimeout(8)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  # a gamepad can't wait for a full packet
             sock = context.wrap_socket(sock, server_side=True)
             lines = _lines(sock, time.monotonic() + 8)
             first = next(lines, None) or {}
@@ -333,6 +335,7 @@ class PhoneLink:
         self.update()
 
     def _left(self, phone):
+        self._ctrl.pads.phone_left(phone)
         with self._lock:
             if self._phone is not phone:
                 return  # another connection took over
@@ -375,6 +378,7 @@ class PhoneLink:
             elif todo == 'resume' and running and now['paused']: focus.toggle_pause()
             elif todo == 'stop' and running: focus.stop()
             self.update()
+        elif kind == 'pad': self._ctrl.pads.from_phone(phone, message)
 
     def hop(self, to):
         """From the PC: send Lumi to the phone, or call it back."""
@@ -405,7 +409,7 @@ class PhoneLink:
             focus = {'id': f"{self._run}-{now['session']}", 'left': now['left'], 'total': now['total'], 'paused': now['paused']}
         media = self._ctrl.media.state or {}
         playing = bool(media.get('active') and media.get('playing'))
-        return {'t': 'state', 'run': self._run, 'focus': focus, 'done': self._done, 'lumi': 'phone' if self.lumi_away else 'pc',
+        return {'t': 'state', 'play': True, 'run': self._run, 'focus': focus, 'done': self._done, 'lumi': 'phone' if self.lumi_away else 'pc',
                 'music': str(media.get('title') or 'Music')[:80] if playing else '',
                 'agent': _hash(self._ctrl.permissions.state()[0]['id'])[:12] if self._ctrl.permissions.state() else ''}
 

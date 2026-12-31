@@ -49,6 +49,8 @@
 <div class="room-top">
 <div class="energy"><span id="energy-text">Today's energy</span><progress id="energy-bar" max="3" value="0" aria-labelledby="energy-text"></progress></div>
 <div class="room-tabs" role="tablist"><button type="button" role="tab" id="tab-room" aria-selected="true">My room</button><button type="button" role="tab" id="tab-worlds" aria-selected="false">Worlds</button></div>
+<div class="pads-chips" id="pads-chips" aria-label="Phones playing"></div>
+<button type="button" class="room-menu" id="pads-invite">Play with phones</button>
 <button type="button" class="room-menu" id="room-menu" aria-expanded="false">Everything else</button>
 </div>
 <div class="room-stage" id="room-stage"><p id="room-wait">Opening Lumi's room…</p>
@@ -61,10 +63,22 @@
 <button type="button" class="world" data-world="music"><img src="art/worlds/music.jpg" alt=""><span class="world-tag">Live</span><span class="world-text"><b>Music World</b><small>Throw Lumi a concert</small></span></button>
 <button type="button" class="world" data-world="books"><img src="art/worlds/books.jpg" alt=""><span class="world-tag">Story</span><span class="world-text"><b>Book World</b><small>Fall into a storybook</small></span></button>
 <button type="button" class="world" data-world="nook"><img src="art/worlds/nook.jpg" alt=""><span class="world-tag">Home</span><span class="world-text"><b>Lumi's Nook</b><small>Someone is waiting for you</small></span></button>
+<button type="button" class="world party" data-world="party"><span class="world-tag">1 to 4</span><span class="world-text"><b>Lumi Party</b><small>Five quick games. Phones are the gamepads</small></span></button>
 <button type="button" class="world battle" data-world="battle"><span class="world-tag">New</span><span class="world-text"><b>Battle Realm</b><small>Fire and ice in the Ember Colosseum</small></span></button>
 <button type="button" class="world aqua" data-world="aqua"><img src="art/worlds/aqua.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Aqua Adventures</b><small>Swim and dive in a warm lagoon</small></span></button>
 <button type="button" class="world dragons" data-world="dragons"><img src="art/worlds/dragons.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Dragon Realms</b><small>Befriend a young dragon</small></span></button>
 <button type="button" class="world winter" data-world="winter"><img src="art/worlds/winter.jpg" alt=""><span class="world-tag">New</span><span class="world-text"><b>Winterlight Realms</b><small>Bring the light back to a snowy Christmas village</small></span></button>
+</div>
+</div>
+<div class="phone-play" id="pads-panel" role="dialog" aria-modal="true" aria-labelledby="pads-title" hidden>
+<div class="phone-card">
+<h2 id="pads-title">Play with phones</h2>
+<p>Scan with any phone on the same Wi-Fi. It becomes a gamepad in its browser, with nothing to install.</p>
+<img id="pads-qr" alt="QR code that turns a phone into a gamepad" hidden>
+<p class="phone-url" id="pads-url" role="status"></p>
+<ul class="pads-list" id="pads-list"></ul>
+<p class="phone-small">Your paired phone joins from Lumi's own app: tap Play there. If Windows asks about the firewall, allow access.</p>
+<button type="button" class="primary" id="pads-stop">Done</button>
 </div>
 </div>
 <div class="phone-play" id="phone-play" role="dialog" aria-modal="true" aria-labelledby="phone-title" hidden>
@@ -262,7 +276,7 @@
 <p id="link-lead">Pair your phone once. Then Lumi can hop over to it, and your focus timer runs on both.</p>
 <div class="card link-card" id="link-start">
 <b>Pair your Android phone</b>
-<ol><li>On your phone, open <b>github.com/Drjeey/Lumi-Island/releases</b> and install the newest file that ends in <b>.apk</b> (0.2.0 or newer).</li><li>Put the phone on the same Wi-Fi as this PC.</li><li>In Lumi on the phone, open More, then Pair with your PC.</li></ol>
+<ol><li>On your phone, open <b>github.com/Drjeey/Lumi-Island/releases</b> and install the newest file that ends in <b>.apk</b> (0.4.0 or newer to use the phone as a gamepad).</li><li>Put the phone on the same Wi-Fi as this PC.</li><li>In Lumi on the phone, open More, then Pair with your PC.</li></ol>
 <button type="button" class="btn primary" id="link-pair">Show the code</button>
 </div>
 <div class="card link-card link-code" id="link-code" hidden>
@@ -434,6 +448,7 @@
         </section>
 <div id="status" role="status" aria-live="polite"></div>
 </main>
+<script src="app-pads.js"></script>
 <script src="app-home.js"></script>
 <script src="app-phone.js"></script>
 <script src="app-nav.js"></script>

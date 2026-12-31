@@ -32,6 +32,7 @@ from .hotkey import GlobalHotkey
 from .media import MediaWatcher
 from .notifications import NotificationCentre, WindowsNotifications, clean_clock
 from .pcwatch import PcWatcher
+from .pads import Pads
 from .phone_link import PhoneLink
 from .reminders import Reminders
 from .system import MONITORINFO, BatteryWatch, SystemHelpers, Volume, battery_saver_on, list_monitors
@@ -86,6 +87,7 @@ class IslandController:
         self._shake = {'x': None, 'dir': 0, 'turns': [], 'quiet_until': 0.0}
         self.hotkey_error = None
         self.phone = PhoneLink(self)  # Lumi on your phone; does nothing until you pair one
+        self.pads = Pads(self)  # phones as gamepads in Lumi's window
         self.api = IslandAPI(self)
         self.apps = AppIndex()
         self.media = MediaWatcher(lambda state: self.push('media', state))
@@ -354,6 +356,14 @@ class IslandController:
             self._app_api._dictation.stop()
         self.app_window = None
         self._app_api = None
+        self.pads.closed()
+
+    def play(self, game):
+        """Your phone picked a game: open Lumi's window there (ui/app-pads.js asks what was wanted)."""
+        self.open_app('home')
+        if self.app_window:
+            try: self.app_window.run_js('window.lumiPlay&&lumiPlay()')
+            except Exception as e: print(f'Lumi Window Error: {e}')
 
     def close_settings(self):
         if self.app_window: self.app_window.destroy()
@@ -549,6 +559,7 @@ class IslandController:
         if self.app_window: self.app_window.destroy()
         self.permissions.stop()
         self.phone.stop()
+        self.pads.stop()
         self.agents.stop()
         if self.window: self.window.destroy()
 

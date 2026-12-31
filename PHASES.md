@@ -4195,6 +4195,14 @@ Not committed. Asked for because the hanging Lumi covered the page and showed tw
 - **Not checked:** used by hand with a real mouse, talking through the new mic button, other skins, two screens, the packaged app.
 - **Not built:** creating pictures (needs an AI service that makes them).
 
+### Volume and brightness (28 Dec 2026, Claude Code)
+
+Not committed. The user reported that neither worked.
+
+- **Brightness never changed:** pywin32 read `WmiSetBrightness` as a property and Windows refused it; the error was swallowed. Fixed in `lumi/system.py`, which now also tries a refused call once more instead of hiding the control for good.
+- **Volume:** the slider worked, but in the pill layout scrolling over Lumi's face did nothing. It now changes the volume.
+- New `tests/test_system_controls.py`. External monitors still have no brightness control.
+
 ### Clock and what's next on the dashboard (28 Dec 2026, Claude Code)
 
 Not committed. The user found the coloured day bar unattractive and picked this from three mock-ups.
@@ -4244,6 +4252,120 @@ Not committed.
 - **Checked:** every Python and JavaScript test file, Python ones on 3.15 and on 3.13 with `.runtime`; `tests/verify_packaged_release.py`; the packaged app started with a throwaway profile; the APK's signature.
 - **Not checked:** running the installer itself, pairing a real phone with the packaged app, the phone link fix on a real phone, the worlds played inside the packaged app.
 
+### Feature film, section 1 of 7 (28 Dec 2026, Claude Code)
+
+Not committed. In `design/feature-film/`; the brief is `design/lumi-every-feature-video-prompt.md`. The user approved the beat table, "Electro Dreams" and the small feature names.
+
+- **Built:** the 64-second engine (`engine.js`, `film.js`), bars 1 to 7 as data (`s1-island.js`), the renderer (`render.mjs`) and the soundtrack (`sound.py`, song cut from 32.28 s). Bars 8 to 32 are empty: the island waits on Recent copies.
+- **To see:** `preview-1-on-the-island.mp4` (14 s, 960 px, 30 fps, no motion blur) and `sheet-1-on-the-island.png`; `index.html#play` plays it without sound.
+- **Checked:** `seek(64)` equals `seek(0)`, no state left between frames, nothing leaves the frame in bars 1 to 7, a still per beat, ten morphs frame by frame; song on the 120 BPM grid (median 0 ms, spread -8 to 1). Every result row's wording was read from the app's code.
+- **Facts to keep in later sections:** Tuesday 8 December, 14:15; 30 minutes focused before the session; battery 82%; songs "Slow Orbit" and "Night Ferry"; essay due Friday, 3 days.
+- **Not checked:** the full-quality 60 fps render, and the sound by ear.
+
+### Feature film, section 2 of 7: Study (28 Dec 2026, Claude Code)
+
+Not committed. Bars 8 to 10 are in `design/feature-film/s2-study.js`, joined to section 1. Bars 11 to 32 are still empty: the island waits on the quiz.
+
+- **To see:** `preview-bars-1-to-10.mp4` (20 s, this section starts at 14 s) and `sheet-2-study.png`.
+- **Checked:** the loop, no state left between frames and the framing for 0 to 20 s; stills for each beat; nine changes frame by frame. Lumi in focus is half-lidded and faded, as in the app; glasses are only for coding agents (`GLASSES` in `engine.js`, for section 4).
+- **Facts to keep:** last week 5 h 35 min over 9 sessions; the session was 45 minutes, so today is now 75.
+- **Differs from the app:** the finished-session pill turns into the break with one click (the app asks on a card); the recap is shortened to its figures; "Did you know it?" leaves out "Remove card"; the strawberry keeps its own red and green.
+- **Not checked:** the full-quality render, and the sound by ear.
+
+### Feature film, section 3 of 7: Ask Lumi (28 Dec 2026, Claude Code)
+
+Not committed. Bars 11 to 16 are in `design/feature-film/s3-ask.js`. Bars 17 to 32 are still empty: the island waits on Saved notes.
+
+- **To see:** `preview-bars-1-to-16.mp4` (32 s, this section starts at 20 s) and `sheet-3-ask-lumi.png`.
+- **Engine:** `SHAPES` lets a section draw the island as a dragged rectangle (the screenshot). `render.mjs check` now compares 24 moments forwards and backwards. It found Lumi's mouth staying open after the voice scenes; fixed.
+- **Checked:** the loop, leftovers between frames and the framing for 0 to 32 s; two stills for each beat; 18 changes frame by frame. One edge pixel at 1.827 s differs by 8/255 between passes: browser rounding, no element differs.
+- **Corrected in section 2:** the strawberry now waits at Lumi's upper left, as in the app.
+- **Facts to keep:** "Night Ferry" is paused from 21.5 s; the file is `cell-notes.pdf`; the workspace is "Study mode"; 50 USD to EUR is 43.00 at a made-up rate of 0.86.
+- **Differs from the app:** answering the check-in opens chat; what you say to Lumi is written out under it; Summarise and Translate happen on one card, with its buttons kept (the app shows a new card with Copy and Open in Tools); screenshot help, workspaces, the calculator and saved notes are pages in the app window, not the island; the calculator has Copy, not Save; Saved notes shows saved items before you search.
+- **Not checked:** the full-quality render, and the sound by ear.
+
+### Feature film, section 4 of 7: Coding agents (28 Dec 2026, Claude Code)
+
+Not committed. Bars 17 to 19 are in `design/feature-film/s4-agents.js`. Bars 20 to 32 are still empty: the island waits on the quiet pill.
+
+- **To see:** `preview-bars-1-to-19.mp4` (38 s, this section starts at 32 s) and `sheet-4-coding-agents.png`.
+- **Renderer:** it now stops with the message when the page has an error. Two names reused from section 2 had kept the new file from loading, and it had said nothing.
+- **Checked:** the loop, leftovers between frames and the framing for 0 to 38 s; three stills for each beat; 13 changes frame by frame. Lumi wears its glasses until both agents have finished.
+- **Facts to keep:** about 15:30; project "shop-site"; Claude Code has 62% of its 5 hours left, Codex 45% of its session; quiet is on for an hour from 37.5 s.
+- **Differs from the app:** the Agents panel shows one agent at a time, the film lists Claude Code and Codex together; the question's options sit side by side; limits leave out the reset times; a notification has its Snooze button beside the text and leaves out Dismiss; "Every day at 15:30" is the film's wording for a daily reminder; Quiet 1 hour in Notifications keeps the panel open, the "Quiet for an hour" pill comes from the toolbox and the command bar.
+- **Not checked:** the full-quality render, and the sound by ear.
+
+### Feature film, section 5 of 7: Your Lumi (28 Dec 2026, Claude Code)
+
+Not committed. Bars 20 to 23 are in `design/feature-film/s5-lumi.js`. Bars 24 to 32 are still empty: Lumi waits under the island.
+
+- **To see:** `preview-bars-1-to-23.mp4` (46 s, this section starts at 38 s) and `sheet-5-your-lumi.png`.
+- **Drawings:** skins, headphones, umbrella and crown come straight from `ui/lumi-skins.js`, `ui/lumi-extras.js` and `ui/lumi-bond.js`, which `index.html` now loads (`ui/` itself is unchanged). Skins flow into each other: colour and corners are blended.
+- **New lists in `engine.js`:** `BIG` (Lumi nearer), `SEATS` (Lumi somewhere else, as in the pill), `INSIDE` (camera leaves no room below), `POSES`, `ALWAYS`. The cheeks are drawn over the skin now, as in the app.
+- **Checked:** the loop, leftovers between frames and the framing for 0 to 46 s; three stills for each beat; all 16 changes frame by frame; bars 1 to 19 against their earlier preview.
+- **Facts to keep:** Lumi's name is Lumi, personality Cheeky, level 4 Best friends; 5 day streak, 2h 5m this week, 31h 20m and 46 sessions in all; "Night Ferry" plays again from 42 s.
+- **Differs from the app:** six of the 19 skins are shown, in one row; the password box is drawn as the island, in the app it is any password box on the PC; personality is a menu, not three buttons; the share card is laid out narrower and its streak is orange; "In the pill" is a choice in Settings, Lumi doesn't hop there by itself; the hovered mic is orange, blue in the app; Lumi is drawn bigger while you play with it.
+- **Not checked:** the full-quality render, and the sound by ear.
+
+### Feature film, section 6 of 7: Room and worlds, stills only (28 Dec 2026, Claude Code)
+
+Not committed. The user approved these stills; filming and building are in the next entry.
+
+- **To see:** `design/feature-film/sheet-6-worlds-for-approval.png`: 22 stills of the real scenes. The two Worlds grid beats (25.3, 25.4) are a rough layout.
+- **`worlds.mjs`:** serves `ui/` on this PC, opens it in a browser with an empty throwaway profile and drives the page's clock: every frame is 1/60 s later. `node worlds.mjs stills <folder> [name ...]` takes the pictures, four browsers at a time, about 2 minutes for all.
+- **`shots.mjs`:** one shot per beat: the save, the pose and the camera. The HUD is hidden, and so are the room's speech bubbles and Lumi's mood tint, which turned it yellow while fishing.
+- **Set up for the film:** the fight's rival is the training dummy; the dragon egg starts at 99% warmth; the village starts with its tree already lit; the Nook is set to night.
+- **For the grid:** Battle Realm has no cover picture in `ui/art/worlds/`, so the layout uses the fight still.
+- **Not checked:** the motion of each shot, frame by frame. That comes with filming.
+
+### Feature film, section 6 of 7: Room and worlds, filmed and built (28 Dec 2026, Claude Code)
+
+Not committed. Bars 24 to 29 are in `design/feature-film/s6-worlds.js`. Bars 30 to 32 are still empty: Lumi waits under the island.
+
+- **Footage**: `node worlds.mjs film <folder>` saves each of the 22 approved shots as 52 numbered pictures, stepped 1/60 s each, 1440 x 1080. The folder must stay outside the project; pass it as `FOOTAGE` to `render.mjs`. Filming everything takes about 2 minutes. `seek(t)` picks a picture by number; call `footage(t)` first and wait for it, so the picture is decoded.
+- **Film shortcuts**: a slow push-in was added to the room and small-world shots. The hat, scarf, theme and weather are changed on cue. Little Planet is walked by moving Lumi a fixed step per frame. The Worlds grid is laid out 4 x 3 with the app's own covers; Battle Realm has no cover in the app, so its own shot stands in.
+- **Changed**: `engine.js` has `FADES` (hides the drawn Lumi while the 3D scenes have their own), and the hatching and boss shots start earlier so the egg opens and the Serpent's head stays in view.
+- **Tested**: motion measured on all 22 shots, no frozen frames and no jumps. `seek(64)` equals `seek(0)`; no state left between frames, 0 to 58.6 s; everything inside the frame; no names shared between files; sound peak -3.2 dBFS, median beat offset 0 ms. Preview: `preview-bars-1-to-29.mp4`; contact sheet: `sheet-6-room-and-worlds.png`.
+- **Not tested**: the full-quality 60 fps render, and the sound by ear.
+- **Known**: as Lumi hops into the room, the drawn Lumi and the 3D one overlap for about 0.07 s.
+
+### Feature film, section 7 of 7: Everywhere (28 Dec 2026, Claude Code)
+
+Not committed. Bars 30 to 32 are in `design/feature-film/s7-everywhere.js`, so all 32 bars are built. The full-quality render is not done.
+
+- **On your phone**: the window narrows into a phone and scans the code; Lumi hops onto it; Focus is started there and the island splits off with the same time; Lumi hops home. The code holds only the word "Lumi", so it pairs nothing.
+- **Settings**: the Phone page, then AI and voice; its Provider row opens into the picker (Gemini, Claude, OpenAI, Other); two switches; the guides.
+- **Always there**: a full-screen app hides the island, Esc brings it back, it is dragged to a second screen, let go, and snaps to the centre as the music pill of bar 1.
+- **Film shortcuts**: the phone's layout is simplified; the island comes out of the phone and goes back into Settings; the provider list is a row of choices (a drop-down in the app); two plain screens are drawn on the canvas.
+- **Changed**: `engine.js` has `MOVES` (moves the camera while the island crosses a screen). In a section file, a track's reset must come after its last change; use `T + 3` for the last bars.
+- **Tested**: `seek(64)` equals `seek(0)`; at 256 moments across the film, every element's style is the same whichever frame came before; everything inside the frame, 0 to 64 s; no names shared between files; sound peak -3.2 dBFS, median beat offset 0 ms. One moment (3.089 s) differs by 72 faint pixels between passes, from the browser's drawing. Preview: `preview-all-32-bars.mp4`; contact sheet: `sheet-7-everywhere.png`.
+- **Not tested**: the full-quality 60 fps render, and the sound by ear.
+
+### Feature film: timing the full-quality render (28 Dec 2026, Claude Code)
+
+Not committed. Nothing is rendered in full yet; it waits for the user's go.
+
+- **Added** to `design/feature-film/render.mjs`: `time` (60 frames, 6 at each of 10 places) and `video` (3,840 frames in 60 pieces; run it again after a stop and it keeps the finished ones). Both need `FOOTAGE`.
+- **Measured** on this PC: 60 frames took 11.1 s with 4 browsers, 10.0 s with 5 and 8.9 s with 6, so 9.5 to 12 minutes for all of them. The final encode adds about 3.5 minutes and gives a file of roughly 55 MB.
+- **Tested**: three blended frames match the mean of their own 4 moments; pieces are 1440 x 1440 at 60 fps with the right number of frames; a run with one piece missing and one half-made file made only that piece.
+
+### Feature film: the full-quality render (29 Dec 2026, Claude Code)
+
+Not committed. The film is `design/feature-film/lumi-every-feature.mp4` (1440 x 1440, 60 fps, 64 s, 36 MB). One cut per section, bar line to bar line, is in `design/feature-film/cuts/`.
+
+- **Made with** `node render.mjs video <folder> 5`, then `sound.py` for the film and each cut, then `build.sh film` and `build.sh cuts`.
+- **Fixed on the way**: the first build ran 0.017 s long (the pieces' times are rounded to milliseconds, so frames are now numbered again), its colours were about 3 levels dark (`zscale` does the conversion now), and the cuts failed on a badly written fade.
+- **Tested**: 3,840 frames and exactly 64.000 s of picture and sound; no jump at the loop point or at the 59 joins; every cut holds the same frames as the film; the canvas colour is within 1 level of the page; sound peaks between -4.2 and -2.7 dBFS.
+- **Not tested**: the sound by ear, and playback on a phone or after Instagram's own compression.
+
+### Feature film: a slower version (29 Dec 2026, Claude Code)
+
+Not committed. The user asked for the film to be slowed down a bit. `design/feature-film/lumi-every-feature-slower.mp4` runs 15% longer (73.6 s, 104 beats a minute); its cuts are in `design/feature-film/cuts-slower/`. The first version is kept.
+
+- **Changed**: `SLOW=1.15` in front of `render.mjs video`, `sound.py` and `build.sh` makes it. The frames are rendered again, not stretched. The song keeps its pitch, and the UI sounds move with the picture. The 3D footage has 60 pictures a second, so when slowed the next picture fades in over the one on show (`window.BLEND`); without that some frames stood still.
+- **Tested**: 4,416 frames and exactly 73.600 s of picture and sound; no jump at the loop point or the joins; 192 moments match the first film; every cut matches the film; sound peaks between -3.4 and -1.5 dBFS; the sound at the first speed is unchanged, byte for byte.
+- **Not tested**: the slowed song by ear.
+
 ## Battle Realm phone controls, second pass (31 Dec 2026, Claude Code)
 
 From two phone-game references the user sent, to make it easier to use:
@@ -4259,3 +4381,51 @@ Code: `ui/battle/js/touch.js`, `battle.css`, one line in `input.js`. Layout tabl
 Checked in the browser pane at 750x360 and 667x320: fight, training, a boss fight and left-handed, no buttons
 overlapping each other or the boss bar; stick follow and sprint, near-miss press and the Lock tap. 63/63 battle
 tests. Not checked: a real phone, real thumbs, two fingers at once, a tablet. Web copy not updated.
+
+## Phone island: Lumi around the camera (31 Dec 2026, Android app 0.3.0, not committed)
+
+Asked for by the user for a Samsung A54: a Dynamic Island on the phone, with Lumi inside the pill as in the PC's "in the pill" layout.
+
+- `Island.java` (an accessibility service, the only way to draw over the status bar; it asks for no events and reads no screen content), `IslandView.java` (all drawing and touch), `Media.java` (notification access, needed to see what is playing), `IslandSetup.java` (a second launcher icon, "Lumi Island", that leads to the two switches).
+- Pill around the camera with Lumi on the left; bars while music plays; charging percentage; focus countdown (`FocusDone.java` now saves the end time). Tap to open the player: art, title, artist, draggable progress, previous, play/pause, next, output. Swipe down on the closed pill for notifications. Hidden on the lock screen and in landscape.
+- **Tested** on an Android 14 emulator at 1080x2340, with a throwaway fake music player: pill and open player drawn, play, pause, next, previous and seek reach the player, setup ticks, charging readout, a centred notch is detected.
+- **On the user's A54 (31 Dec):** installed over USB with adb; the user confirmed the island appears and the music controls work. Play Protect blocked the same APK opened from Drive (accessibility and notification access), with no way past it, so people downloading it from the releases page may be blocked too.
+- **Not tested on a real phone:** focus countdown, lock screen, landscape, the output button, battery use.
+- Before a release: add the two permissions to PRIVACY.md.
+
+## Phone island: live cards and quick controls (31 Dec 2026, not committed)
+
+Asked for by the user with pictures of iPhone Live Activities.
+
+- Open island shows one card at a time, swipe for the others (`Card.java`, `IslandView.java`): incoming and ongoing calls, timers and stopwatches, directions, music, downloads and other progress, and a last card of quick controls (clock, battery, 1/5/10/25 min timer, torch, camera, screenshot, lock, quick settings, open Lumi).
+- Passing news: new messages (switch in Lumi Island setup, on by default), charging bar with time to full, low battery, silent/vibrate, Do Not Disturb, headphones connected.
+- `Media.java` now reads notifications (kept in memory only). PRIVACY.md must say so before a release.
+- **Tested** on the emulator with made-up notifications: quick controls, own timer (start, cancel), message, directions, download, call (Answer reached the app), charging, Do Not Disturb, swipe, music play/next/seek.
+- **Not tested:** real calls, clock, Maps or downloads on the A54, torch, camera, screenshot, lock, headphones, silent mode, low battery, a timer running out.
+- Left out: bank, sport, health, delivery-map style cards in the pictures need each service's own data.
+
+## Phone: Lumi's Nook offline, and phones as gamepads (31 Dec 2026, Android app 0.4.0, Claude Code, not committed)
+
+Asked for by the user: the PC app's own room on the phone, playable offline, only Lumi's Nook and none of the other worlds; and phones as gamepads for the PC games, with multiplayer.
+
+- **Room:** the Room button opens the PC's 3D Nook from inside the app (675 KB in all). Clothes opens the wardrobe, finished focus sessions earn stars, the panel folds when the phone is sideways, and Android's Back closes an open tray before it leaves. The diary's Keepsakes page is hidden, because it needs the other worlds.
+- **Gamepad:** the Play button turns your phone into a gamepad (`ui/pad/`, `lumi/pads.py`, `ui/app-pads.js`). Up to four players: friends scan a code and play in their browser. New on the PC: Lumi Party (`ui/party/`), five short games. Battle Realm has a two-player mode.
+- **Phone extras:** breathing with Lumi, flick up to send Lumi to the PC, shake to make Lumi dizzy, face down to start focus (off by default).
+- **Fixed:** a tap shorter than a frame was lost; every press now lasts at least 50 ms on the PC.
+- **Tested** on an Android 14 emulator in airplane mode: the Nook, diary, kitchen, wardrobe, Back, turning sideways, and progress kept after closing the app and after an update. With the network on: the phone app as player 1 in a Lumi Party round, against a test copy of Lumi. Simulated friends' phones in Battle Realm (a full two-player match, hits buzz the phone that was hit), Dragon Realms and Winterlight. A press takes about 11 ms on the PC itself.
+- **Not tested:** a real phone (speed of the 3D room, delay over Wi-Fi, vibration, shake and tilt), a friend scanning the code, walking in Aqua Adventures with a phone, the packaged Windows app (its `.runtime` needs `websockets` before a release).
+
+## Phone island: Lumi reacts to the phone (1 Jan 2027, not committed)
+
+- `Face.java`: Lumi pops out under the camera for about two seconds. Charging and unplugging, low battery, a new message, a call, a timer ending (confetti), a finished download, shaking (dizzy), torch, screenshot (wink), Do Not Disturb, silent or vibrate, headphones, very loud music, unlocking (hello). Hold the closed pill for a cuddle; its eyes follow your finger; sleepy from 23:00 to 06:00.
+- The accelerometer is read only while the screen is on.
+- **Tested** on the emulator: cuddle, shake, Do Not Disturb on and off, charging, unplug, low battery.
+- **Not tested:** call, party, download, torch, wink, headphones, loud, hello, silent reactions, and battery use.
+- Installed on the A54 as 0.4.0, which also carries the Nook and gamepad work below.
+
+## Phone island: more emotions (1 Jan 2027, not committed, installed on the A54)
+
+- New faces: laugh, grumpy, sad, yawn, peek, sneeze, cool, sing, confused, stars.
+- Lumi fidgets on its own every 40 to 90 seconds. Rub the pill to tickle it; three quick taps make it grumpy.
+- Also reacts to music starting, first unlock of the morning, battery full, airplane mode, internet lost and back (new ACCESS_NETWORK_STATE permission), missed calls, and hearts, jokes, sad or happy words in a new message (only with message pop-ups on).
+- **Tested** on the emulator: tickle, grumpy, a joke message, airplane mode, a night-time fidget. **Not tested:** the other triggers, and battery use.

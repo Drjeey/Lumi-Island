@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Lumi gamepad</title>
+<style>
+:root{color-scheme:light;--c:#ffd9c4;--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(10px,env(safe-area-inset-top));--d:max(12px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{position:fixed;inset:0;overflow:hidden;background:var(--c);color:#1c1c1e;font:600 16px/1.3 Figtree,"Segoe UI",system-ui,sans-serif;transition:background-color .4s;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#pad{position:fixed;inset:0;touch-action:none}
+#face{position:fixed;left:50%;top:46%;width:min(46vw,70vh,330px);aspect-ratio:6/5;translate:-50% -50%;pointer-events:none;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+#face svg{width:100%;height:100%;overflow:visible}
+.e>*{opacity:0}.k{fill:none;stroke:#1c1c1e;stroke-width:2.4;stroke-linecap:round}
+[data-e=open] .open,[data-e=happy] .happy,[data-e=ouch] .ouch{opacity:1}#mouth{opacity:0}[data-e=ouch] #mouth{opacity:1}
+#face[data-e=ouch]{transform:scale(1.08,.88)}
+#top{position:fixed;left:var(--l);right:var(--r);top:var(--t);display:flex;align-items:center;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+#who{display:flex;flex-direction:column;gap:4px;width:min(30vw,190px);font-weight:800;line-height:1.1}
+#who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hp{height:10px;border-radius:9px;background:#0000001f;overflow:hidden}#hp i{display:block;height:100%;border-radius:9px;background:#1c1c1e;transform-origin:0 0;transition:transform .2s}
+#extra{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#say{position:fixed;left:0;right:0;top:calc(var(--t) + 52px);margin:auto;width:min(44vw,420px);text-align:center;font-weight:800;font-size:20px;line-height:1.15;text-wrap:balance;pointer-events:none}
+#score{position:fixed;left:0;right:0;bottom:var(--d);text-align:center;font-weight:800;font-size:46px;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}
+button{font:inherit;border:0;color:#1c1c1e;background:#ffffffd9;border-radius:99px;min-height:44px;padding:8px 16px;touch-action:none}
+button:focus-visible,input:focus-visible{outline:3px solid #1c1c1e;outline-offset:3px}
+.dark{background:#1c1c1e;color:#fff}
+.b{position:fixed;display:grid;place-items:center;width:var(--s);height:var(--s);min-height:0;padding:2px;border-radius:50%;right:calc(var(--r) + var(--x));bottom:calc(var(--d) + var(--y));font-size:13px;line-height:1.05;text-align:center;overflow-wrap:anywhere;box-shadow:0 4px 0 #0000001f}
+.b.main{font-size:18px;font-weight:800;background:#1c1c1e;color:#fff}
+.b.on,#extra .on{transform:translateY(3px) scale(.95);box-shadow:none;background:#fff3b0;color:#1c1c1e}
+.b.wait{opacity:.5}.b.ready{background:#ffe07a}
+#extra button{min-height:40px;padding:6px 13px;font-size:14px}
+#stick{position:fixed;left:calc(var(--l) + 14px);bottom:calc(var(--d) + 20px);width:150px;height:150px;border-radius:50%;background:#ffffff66;pointer-events:none}
+#stick i{position:absolute;left:39px;top:39px;width:72px;height:72px;border-radius:50%;background:#fff;box-shadow:0 4px 0 #0000001f}
+#games{position:fixed;left:var(--l);right:var(--r);bottom:var(--d);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(480px,calc(100% - 28px));margin:auto}
+#games button{min-height:52px;padding:6px 8px}
+#card{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:20px;text-align:center;background:#ffd9c4;overflow-y:auto;touch-action:auto}
+#card h1{margin:0;font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.05;text-wrap:balance}#card p{margin:0;max-width:34ch}
+#card form{display:flex;flex-direction:column;gap:10px;width:min(320px,100%)}
+input{font:inherit;font-size:20px;text-align:center;border:0;border-radius:99px;min-height:56px;padding:0 18px;background:#fff;color:#1c1c1e;-webkit-user-select:text;user-select:text}
+#card button{min-height:56px}
+#turn{position:fixed;left:16px;right:16px;top:calc(var(--t) + 100px);text-align:center;pointer-events:none}
+@media(orientation:landscape){#turn{display:none}}
+@media(orientation:portrait){#face{top:30%;width:min(60vw,260px)}#stick{width:120px;height:120px;bottom:calc(var(--d) + 290px)}#stick i{left:26px;top:26px;width:68px;height:68px}#say{width:auto;margin:0 16px}#score{bottom:auto;top:47%}#games{grid-template-columns:repeat(2,minmax(0,1fr));bottom:calc(var(--d) + 130px)}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="pad" role="application" aria-label="Gamepad. Left side: move. Right side: buttons, and drag beside them to look around.">
+<div id="face" data-e="open"><svg viewBox="0 0 60 50" aria-hidden="true"><g id="pair"></g><g fill="#ff8fa3" opacity=".6"><ellipse cx="13" cy="30" rx="3.2" ry="1.9"/><ellipse cx="47" cy="30" rx="3.2" ry="1.9"/></g><ellipse id="mouth" cx="30" cy="34" rx="2" ry="2.3" fill="#1c1c1e"/></svg></div>
+<div id="stick"><i></i></div><div id="say" role="status"></div><div id="score"></div><div id="turn">Turn your phone sideways for bigger controls.</div>
+<div id="keys"></div><div id="games" hidden></div>
+<div id="top"><button id="close" hidden>Close</button><div id="who"><span id="name"></span><div id="hp" hidden><i></i></div></div><div id="extra"></div></div>
+</div>
+<div id="card"><h1 id="title">Play with Lumi</h1><p id="text">Your phone becomes the gamepad. Watch the big screen.</p><form id="join"><input id="me" maxlength="14" autocomplete="nickname" aria-label="Your name" placeholder="Your name"><button class="dark" id="go">Join</button></form></div>
+<script>
+{
+/* The gamepad, for two places: inside Lumi's own app (parent.lumiPadHost carries the messages), and in a friend's
+   browser, served by the PC (lumi/pads.py, over a WebSocket). Buttons are numbered as on a standard gamepad. */
+const $=i=>document.getElementById(i),host=parent!==window&&parent.lumiPadHost||null;
+$('pair').innerHTML=[21,39].map(x=>`<g class="e"><g class="open"><rect x="${x-4}" y="15" width="8" height="12" rx="4" fill="#1c1c1e"/><circle cx="${x+1.4}" cy="17.8" r="1.6" fill="#fff"/></g><path class="k happy" d="M${x-4.5} 23q4.5-7 9 0"/><path class="k ouch" d="M${x-3.4} 17l6.8 6.8M${x+3.4} 17l-6.8 6.8"/></g>`).join('');
+const MENU={main:[0,'Choose'],near:[[1,'Back']],top:[]};
+/* main: the big button; near and far: the two arcs round it, from the left up; top: small ones; look: drag to look round */
+const PADS={
+ '':{main:[0,'Choose'],near:[[1,'Back']],top:[]},
+ battle:{main:[2,'Light'],near:[[1,'Dodge'],[3,'Heavy'],[0,'Jump']],far:[[4,'Block'],[5,'Ranged'],[7,'Signature'],[12,'Special'],[13,'Ultimate']],top:[[6,'Grab'],[10,'Lock'],[9,'Pause']],look:1},
+ aqua:{main:[0,'Up'],near:[[1,'Down'],[3,'Use'],[2,'Burst']],far:[[7,'Fast'],[4,'Call'],[5,'Tool'],[6,'Pulse']],top:[[12,'Sense'],[11,'View'],[8,'Journal'],[9,'Pause']],look:1,tilt:1},
+ dragons:{main:[0,'Jump, flap'],near:[[7,'Run, dive'],[3,'Talk'],[2,'Call']],far:[[6,'Ride'],[4,'Breathe'],[5,'Gust']],top:[[8,'Journal'],[9,'Pause']],look:1,tilt:1},
+ winter:{main:[0,'Jump'],near:[[7,'Run'],[3,'Use'],[2,'Throw']],far:[[1,'Slide'],[4,'Top']],top:[[5,'Photo'],[6,'Map'],[8,'Journal'],[9,'Pause']],look:1,tilt:1},
+ room:{main:[2,'Use'],near:[[3,'Next thing'],[0,'Wave']],far:[[1,'Back']],top:[]},
+ party:{main:[0,'Go'],near:[],top:[]}};
+const GAMES=[['party','Lumi Party'],['battle','Battle Realm'],['aqua','Aqua Adventures'],['dragons','Dragon Realms'],['winter','Winterlight'],['room','Lumi’s room']];
+let you=null,game='',menu=false,party=null,keys=[],held=new Map(),bits=0,ax=0,ay=0,lu=0,lv=0,lookAt=0,shakes=0,last='',warm=0,tilt=false,base=null,sayT=0,faceT=0;
+/* --- feeling --- */
+const L=window.LumiPhone||null;
+const buzz=(ms,hard)=>{try{if(L&&L.buzz)L.buzz(ms,!!hard);else if(navigator.vibrate)navigator.vibrate(ms)}catch{}};
+const mood=(m,ms)=>{$('face').dataset.e=m;clearTimeout(faceT);if(ms)faceT=setTimeout(()=>$('face').dataset.e='open',ms)};
+const say=(t,ms)=>{$('say').textContent=t;clearTimeout(sayT);if(ms)sayT=setTimeout(()=>$('say').textContent='',ms)};
+(function heat(){setTimeout(()=>{if(party&&warm>12)buzz(12+warm*.3,warm>80);heat()},900-Math.min(780,warm*8))})();
+/* --- the buttons --- */
+function build(){
+ const p=menu&&game?MENU:PADS[game]||PADS[''],out=[];
+ const put=(i,t,s,x,y,k='')=>out.push(`<button class="b ${k}" data-b="${i}" style="--s:${s}px;--x:${Math.round(x-s/2)}px;--y:${Math.round(y-s/2)}px">${t}</button>`);
+ const big=party||p.top.length===0&&!(p.far)?128:98,label=party?party.act:p.main[1],mid=big/2+4;
+ put(p.main[0],label,big,mid,mid,'main');
+ const arc=(list,d,s)=>(list||[]).forEach(([i,t],n)=>{const a=list.length===1?Math.PI/4:n/(list.length-1)*Math.PI/2;put(i,t,s,mid+Math.cos(a)*d,mid+Math.sin(a)*d)});
+ const room=innerHeight<innerWidth?Math.min(1,(innerHeight-52)/278):1;
+ arc(p.near,(big/2+52)*Math.max(.86,room),70);arc(p.far,(big/2+128)*Math.max(.8,room),66);
+ $('keys').innerHTML=out.join('');
+ $('extra').innerHTML=p.top.map(([i,t])=>`<button data-b="${i}">${t}</button>`).join('')+(p.tilt&&motion?`<button data-tilt aria-pressed="${tilt}">Tilt to steer</button>`:'')+(host&&game?'<button data-games>Games</button>':'');
+ $('games').hidden=!!game||!host;
+ $('hp').hidden=true;$('score').textContent='';held.clear();bits=0;if(!p.tilt)tilt=false;
+ if(!game)say(host?'Pick a game. It opens on your PC.':'Pick a game on the big screen.');
+ else if(party)say(party.how||'',5000);else say('');
+ send();
+}
+$('games').innerHTML=GAMES.map(([g,t])=>`<button data-g="${g}">${t}</button>`).join('');
+const press=(id,b)=>{held.set(id,b);b.classList.add('on');bits|=1<<+b.dataset.b;buzz(9);flush()};
+const lift=id=>{const b=held.get(id);if(!b)return;held.delete(id);if(![...held.values()].includes(b)){b.classList.remove('on');bits&=~(1<<+b.dataset.b)}send()};
+/* --- fingers: a button, the stick (left side), or looking round (right side) --- */
+let thumb=null,eye=null;const knob=$('stick').firstElementChild;
+const move=(x,y)=>{ax=x;ay=y;const r=$('stick').offsetWidth*.32;knob.style.transform=`translate(${x*r}px,${y*r}px)`;send()};
+addEventListener('pointerdown',e=>{
+ if(!$('card').hidden)return;
+ const b=e.target.closest('button');
+ if(b){if(b.dataset.b!==undefined){e.preventDefault();try{b.releasePointerCapture(e.pointerId)}catch{}press(e.pointerId,b)}return}
+ e.preventDefault();
+ if(e.clientX<innerWidth*.46&&!thumb){const s=$('stick').offsetWidth/2,m=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));thumb={id:e.pointerId,x:m(e.clientX,s+6,innerWidth*.46),y:m(e.clientY,s+50,innerHeight-s-6)};
+  $('stick').style.cssText=`left:${thumb.x-s}px;top:${thumb.y-s}px;bottom:auto`;steer(e)}
+ else if(!eye)eye={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()};
+},{passive:false});
+function steer(e){const r=$('stick').offsetWidth*.4,dx=(e.clientX-thumb.x)/r,dy=(e.clientY-thumb.y)/r,d=Math.max(1,Math.hypot(dx,dy));move(dx/d,dy/d)}
+addEventListener('pointermove',e=>{
+ if(thumb&&e.pointerId===thumb.id)return steer(e);
+ if(eye&&e.pointerId===eye.id){const now=performance.now(),dt=Math.max(8,now-eye.t),k=v=>Math.max(-1,Math.min(1,v/dt*1.5));lu=k(e.clientX-eye.x);lv=k(e.clientY-eye.y);Object.assign(eye,{x:e.clientX,y:e.clientY,t:now});lookAt=now;send();return}
+ const b=held.get(e.pointerId);if(!b||!b.classList.contains('b'))return; /* a thumb may slide from one button to the next */
+ const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.b');if(n&&n!==b){lift(e.pointerId);press(e.pointerId,n)}
+});
+const end=e=>{lift(e.pointerId);if(thumb&&e.pointerId===thumb.id){thumb=null;$('stick').style.cssText='';move(0,0)}if(eye&&e.pointerId===eye.id){eye=null;lu=lv=0;send()}};
+addEventListener('pointerup',end);addEventListener('pointercancel',end);
+addEventListener('blur',()=>{for(const id of [...held.keys()])lift(id);thumb=eye=null;$('stick').style.cssText='';move(0,0)});
+for(const t of ['touchmove','gesturestart','contextmenu','dblclick'])addEventListener(t,e=>{if($('card').hidden)e.preventDefault()},{passive:false});
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='close')host.close();
+ else if(b.dataset.g){say('Opening on your PC…',6000);buzz(20);host.send({t:'pad',play:b.dataset.g})}
+ else if('games'in b.dataset){const g=$('games');g.hidden=!g.hidden}
+ else if('tilt'in b.dataset){tilt=!tilt;base=null;b.setAttribute('aria-pressed',tilt);b.classList.toggle('on',tilt);if(!tilt)move(0,0);say(tilt?'Hold the phone comfortably, then tilt it.':'',3000)}
+});
+/* a keyboard or screen reader presses the same buttons */
+addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-b]');if(b&&!e.repeat&&(e.key==='Enter'||e.key===' '))press('k',b)});addEventListener('keyup',()=>lift('k'));
+/* --- shaking and tilting. Browsers only allow this in Lumi's app: a page from the PC has to do with tapping --- */
+let motion=false,high=false,shookAt=0;
+addEventListener('devicemotion',e=>{
+ const g=e.accelerationIncludingGravity,a=e.acceleration;if(!g||g.x===null)return;
+ if(!motion){motion=true;if(game)build()}
+ const m=a&&a.x!==null?Math.hypot(a.x,a.y,a.z):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8),now=performance.now();
+ if(party&&party.shake){if(!high&&m>9&&now-shookAt>95){high=true;shookAt=now;shakes++;buzz(12);mood('happy',300);send()}else if(m<5)high=false}
+ if(tilt&&!thumb){
+  const o=(screen.orientation?screen.orientation.angle:0)*Math.PI/180,right=g.x*Math.cos(o)-g.y*Math.sin(o),up=g.x*Math.sin(o)+g.y*Math.cos(o),pitch=Math.atan2(up,g.z);
+  if(base===null)base=pitch;
+  const c=v=>{const n=Math.max(-1,Math.min(1,v));return Math.abs(n)<.14?0:n};move(c(-right/9.8*2.4),c((pitch-base)*2.1));
+ }
+});
+/* --- sending: only what changed, at most once a frame, but a press at once so that a quick tap is never lost --- */
+let waiting=false,wire=null;
+const flush=()=>{
+ if((lu||lv)&&performance.now()-lookAt>70){lu=lv=0}
+ if(lu||lv)setTimeout(send,80);
+ const n=v=>Math.round(v*100),m={t:'pad',b:bits,x:n(ax),y:n(ay),u:n(lu),v:n(lv),k:shakes},s=JSON.stringify(m);
+ if(s!==last&&you!==null&&wire){last=s;wire(m)}};
+const send=()=>{if(waiting)return;waiting=true;requestAnimationFrame(()=>{waiting=false;flush()})};
+/* --- hearing --- */
+function hear(m){
+ if(m.t!=='pad')return;
+ if(m.full||m.closed){you=null;stopped=true;card(m.full?'All four places are taken':'This invitation has ended',m.full?'Someone has to leave first.':'Ask for a new code on the PC.');return}
+ if(m.you!==undefined){you=m.you;last='';$('card').hidden=true;$('name').textContent=m.name;document.documentElement.style.setProperty('--c',m.colour);if(m.back)try{sessionStorage.lumiBack=m.back}catch{};mood('happy',1500);buzz(40)}
+ if(m.game!==undefined&&(m.game!==game||m.you!==undefined)){game=m.game;menu=false;party=null;warm=0;build()}
+ if(m.menu!==undefined&&m.menu!==menu){menu=m.menu;build()}
+ if(m.party!==undefined){party=m.party;warm=0;heatColour();build()}
+ if(m.say){say(m.say,4000);mood('happy',3000)}
+ if(m.buzz){buzz(m.buzz,m.hard);if(m.hard)mood('ouch',380);else mood('happy',500)}
+ if(m.score!==undefined)$('score').textContent=m.score;
+ if(m.warm!==undefined){warm=m.warm;heatColour()}
+ if(m.hud){const h=m.hud;$('hp').hidden=false;$('hp').firstElementChild.style.transform=`scaleX(${h.hp/100})`;
+  for(const b of $('keys').children){const i=+b.dataset.b,k={7:'signature',12:'special',13:'ultimate'}[i];if(!k)continue;const r=h.ready.includes(k);b.classList.toggle('wait',!r);b.classList.toggle('ready',r&&k==='ultimate');b.setAttribute('aria-label',h.names[i])}}
+}
+const heatColour=()=>{document.body.style.background=party&&party.act==='Dig'?`hsl(${Math.round(215-warm*2.05)} 92% ${Math.round(78-warm*.14)}%)`:'';if(party&&party.act==='Dig')$('score').dataset.w=warm};
+const card=(h,t,form)=>{$('card').hidden=false;$('title').textContent=h;$('text').textContent=t;$('join').hidden=!form};
+let stopped=false;
+if(host){
+ $('close').hidden=false;$('name').textContent='';
+ wire=m=>host.send(m);
+ host.on=(kind,m)=>{if(kind==='pad')hear(m);else if(kind==='off'){you=null;card('Looking for your PC…','Both need to be on the same Wi-Fi.')}else if(kind==='on')host.send({t:'pad',on:true,name:host.name})};
+ card('One moment…','Saying hello to your PC.');
+ if(host.ready())host.send({t:'pad',on:true,name:host.name});else host.on('off');
+ $('card').insertAdjacentHTML('beforeend','<button class="dark" id="close2">Close</button>');$('close2').onclick=()=>host.close();
+}else{
+ try{$('me').value=localStorage.lumiName||''}catch{}
+ let name='',tries=0;
+ const connect=()=>{
+  const s=new WebSocket(`ws://${location.host}/play`);let back='';try{back=sessionStorage.lumiBack||''}catch{}
+  s.onopen=()=>{tries=0;s.send(JSON.stringify({code:location.hash.slice(1),name,back}))};
+  s.onmessage=e=>{try{hear(JSON.parse(e.data))}catch{}};
+  wire=m=>{if(s.readyState===1)s.send(JSON.stringify(m))};
+  s.onclose=()=>{you=null;if(stopped)return;if(++tries>40)return card('The PC is gone','Open the games on the PC again, then scan the new code.');card('Looking for the PC…','Stay on the same Wi-Fi.');setTimeout(connect,Math.min(3000,500*tries))};
+ };
+ $('join').addEventListener('submit',e=>{e.preventDefault();name=$('me').value.trim();try{localStorage.lumiName=name}catch{}$('me').blur();stopped=false;card('One moment…','');
+  const f=document.documentElement;if(f.requestFullscreen&&matchMedia('(pointer:coarse)').matches)f.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{});
+  connect()});
+}
+addEventListener('resize',()=>{if(you!==null)build()});
+window.padDebug={hear,state:()=>({you,game,menu,party,bits,ax,ay,lu,lv,shakes,tilt,motion})};
+}
+</script>
+</body>
+</html>

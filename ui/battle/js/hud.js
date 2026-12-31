@@ -56,12 +56,12 @@ export function createHud(settings) {
     const map = $('map').getContext('2d'), v = new THREE.Vector3();
     const hex = n => '#' + n.toString(16).padStart(6, '0');
 
-    function start(match, colors, goal) {
+    function start(match, colors, goal, friend) {
         sides = match.fighters.map((f, i) => {
             const root = $('side' + i);
             root.textContent = '';
             const face = el('div', 'face'); face.style.background = hex(colors[i]);
-            const name = el('div', 'name'); name.append(el('span', '', f.def.name + (i ? ' (rival)' : '')), el('span'));
+            const name = el('div', 'name'); name.append(el('span', '', f.def.name + (friend ? ` (player ${i + 1})` : i ? ' (rival)' : '')), el('span'));
             const bars = ['hp', 'energy', 'ult', 'air'].map(kind => { const b = el('div', 'bar ' + kind); b.append(el('i')); b.setAttribute('aria-label', kind === 'air' ? 'flying stamina' : kind); return b; });
             root.append(face, name, ...bars);
             return { name, bars };

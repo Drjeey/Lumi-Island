@@ -13,7 +13,7 @@ import { THEMES, prepare } from './arena-themes.js';
 import { createFx } from './fx.js';
 import { createEfx } from './efx.js';
 import { createDirector } from './camera.js';
-import { createInput, defaultKeys, keyName } from './input.js';
+import { createInput, createPadInput, allPads, defaultKeys, keyName } from './input.js';
 import { createHud } from './hud.js';
 import { createAudio } from './audio.js';
 import { createTouch } from './touch.js';
@@ -34,7 +34,7 @@ function load() {
     out.keys = defaultKeys();
     for (const [id] of ACTIONS) { const c = saved.keys && saved.keys[id]; if (Array.isArray(c) && c.length && c.every(x => typeof x === 'string')) out.keys[id] = c.slice(0, 2); }
     if (!FIGHTERS[out.fighter]) out.fighter = 'ember';
-    if (!DIFFICULTY[out.difficulty]) out.difficulty = 'normal';
+    if (!DIFFICULTY[out.difficulty] && out.difficulty !== 'friend') out.difficulty = 'normal';
     if (saved.ownLook === true && !saved.look) out.look = 'mine';
     if (!['own', 'mine', ...TIERS.map(t => t[0])].includes(out.look) && !SKINS.some(s => s.id === out.look)) out.look = 'own';
     if (out.rival !== 'random' && !FIGHTERS[out.rival]) out.rival = 'random';
@@ -55,6 +55,7 @@ const fx = createFx(scene, settings, camera, efx);
 scene.userData.viewer = camera;
 const director = createDirector(camera, settings);
 const input = createInput(canvas, settings);
+const second = createPadInput();  // a friend, playing the rival
 const hud = createHud(settings);
 const audio = createAudio(settings);
 const touch = createTouch(input, settings, { onTap: () => director.skip() });
@@ -139,6 +140,7 @@ addEventListener('resize', resize);
 // --- the match ------------------------------------------------------------------------------------------------
 let mode = 'menu', match = null, physics = null, rival = null, models = [], locked = true;
 let acc = 0, last = performance.now(), time = 0, overAt = 0, hurtFlash = [0, 0], previous = [], starting = false;
+let friend = false, felt = 0;  // two players; when the phones last heard how the fight goes
 let squash = [0, 0], punch = 0, slowFor = 0;  // hit reactions: a body squashes, the view pushes in, a knock out slows
 const idle = emptyInput();
 
@@ -159,10 +161,32 @@ function rivalId() {
 }
 
 // bossPhase starts a boss fight at that phase (its checkpoint); bossId says which boss
+// Who holds which controller. With one controller between two players, player 1 has the keyboard
+function seats() {
+    const pads = allPads();
+    return !friend ? [pads[0] || null, null] : pads.length > 1 ? [pads[0], pads[1]] : [null, pads[0] || null];
+}
+// A hit is felt in the hand of whoever took it
+function buzz(who, big) { const pad = seats()[who]; if (settings.vibrate && pad && pad.vibrationActuator && pad.vibrationActuator.playEffect) pad.vibrationActuator.playEffect('dual-rumble', { duration: big ? 120 : 45, strongMagnitude: big ? 0.9 : 0.4, weakMagnitude: 0.4 }); }
+// A phone shows its own fighter's health and what is ready
+function tellPhones(now) {
+    if (now - felt < 0.15) return;
+    felt = now;
+    seats().forEach((pad, i) => {
+        if (!pad || !pad.lumi) return;
+        const f = match.fighters[i], ready = 'signature special ultimate'.split(' ').filter(k => { const m = f.def.moves[k]; return m && (k === 'ultimate' ? f.ult >= 100 : !(f.cool[k] > 0) && !(m.energy > f.energy)); });
+        const say = { hud: { who: f.def.name, hp: Math.max(0, Math.ceil(f.hp / (f.maxHp || 140) * 100)), ult: Math.round(f.ult), ready, names: { 7: f.def.moves.signature.name, 12: f.def.moves.special.name, 13: f.def.moves.ultimate.name } } };
+        const text = JSON.stringify(say);
+        if (pad.lumi.said !== text) { pad.lumi.said = text; pad.lumi.tell(say); }
+    });
+}
+
 async function startMatch(difficulty, again, bossPhase = 0, bossId = match && match.boss ? match.fighters[1].def.id : 'warden') {
     if (starting) return;
     starting = true;
     const training = difficulty === 'training';
+    friend = difficulty === 'friend' && !bossPhase;
+    director.fair(friend);
     const mine = settings.fighter, theirs = bossPhase ? bossId : again && match ? match.fighters[1].def.id : rivalId();
     // A first fight loads behind the versus screen; training and rematches go straight in
     const show_ = !training && !again;
@@ -179,7 +203,7 @@ async function startMatch(difficulty, again, bossPhase = 0, bossId = match && ma
         if (physics) physics.destroy();
         physics = next;
         match = createMatch(physics, [mine, theirs], bossPhase ? { phase: bossPhase, mercy: MERCY[difficulty] || 1, seed: Math.random() * 1e9, intro: !again } : undefined);
-        rival = bossPhase ? () => emptyInput() : createRival(difficulty, Math.random);
+        rival = bossPhase || friend ? () => emptyInput() : createRival(difficulty, Math.random);
         await told(0.3, 'Building the fighters…');
         clearModels();
         addModel(match.fighters[0].def, look).tuck();
@@ -198,8 +222,9 @@ async function startMatch(difficulty, again, bossPhase = 0, bossId = match && ma
         input.clear();
         locked = true; acc = 0; overAt = 0; squash = [0, 0]; punch = slowFor = 0;
         hud.start(match, [look ? look.color : match.fighters[0].def.color, match.fighters[1].def.color],
-            bossPhase ? BOSSES[theirs].hint : training ? `Training: the rival will not attack. ${touching() ? 'Tap II' : 'Press Esc'} for the move list.` : `Empty the rival’s health. ${physics.arena.open ? 'No floor: hold Jump to rise, Block to sink, and catch crystals for stamina. Three falls and you are out.' : physics.arena.lives ? `Three falls and you are out. Below is ${arena.theme.hazard}.` : physics.arena.water ? 'Jump at the surface to leap out, hold Block to dive. Water smothers fire and carries lightning.'  : physics.arena.collapse ? `Pillars break, and the outer floor drops away. Below is ${arena.theme.hazard}.` : `Mind the edge: below is ${arena.theme.hazard}.`}`);
+            bossPhase ? BOSSES[theirs].hint : friend ? (allPads().length > 1 ? 'Two players, one screen. Empty the other’s health.' : allPads().length ? 'Player 1 has the keyboard, player 2 the controller.' : 'Player 2 needs a phone or a controller. Leave, then choose Play with phones.') : training ? `Training: the rival will not attack. ${touching() ? 'Tap II' : 'Press Esc'} for the move list.` : `Empty the rival’s health. ${physics.arena.open ? 'No floor: hold Jump to rise, Block to sink, and catch crystals for stamina. Three falls and you are out.' : physics.arena.lives ? `Three falls and you are out. Below is ${arena.theme.hazard}.` : physics.arena.water ? 'Jump at the surface to leap out, hold Block to dive. Water smothers fire and carries lightning.'  : physics.arena.collapse ? `Pillars break, and the outer floor drops away. Below is ${arena.theme.hazard}.` : `Mind the edge: below is ${arena.theme.hazard}.`}`);
         match.training = training;
+        felt = 0;
         if (training) hud.practise(match.fighters[0].def);
         touch.start(match.fighters[0].def);
         // A phone in a browser: use the whole screen, held sideways, where the browser allows it
@@ -336,6 +361,7 @@ function handle(events) {
         audio.on(e, match);
         if (e.type === 'hit' && touching() && settings.vibrate && navigator.vibrate && (e.who === 0 || e.big)) navigator.vibrate(e.big ? 60 : 25);
         if (e.type === 'hit') {
+            buzz(e.who, e.big || e.finisher);
             hurtFlash[e.who] = 0.09;
             squash[e.who] = e.finisher || e.big ? 1 : 0.6;
             director.kick(e.finisher ? 0.42 : e.big ? 0.32 : 0.09);
@@ -346,7 +372,7 @@ function handle(events) {
         if (e.type === 'parry') hud.banner('Perfect block', 0.8);
         if (e.type === 'guardbreak') hud.banner('Guard break', 0.8);
         if (e.type === 'ringout') {
-            const lost = match.arena.lives ? `${e.who === 0 ? 'You' : 'The rival'} fell: ${e.lives === 1 ? '1 life' : `${e.lives} lives`} left` : 'Splash!';
+            const lost = match.arena.lives ? `${friend ? `Player ${e.who + 1}` : e.who === 0 ? 'You' : 'The rival'} fell: ${e.lives === 1 ? '1 life' : `${e.lives} lives`} left` : 'Splash!';
             hud.banner(lost, 1.2); director.kick(0.3);
         }
         if (e.type === 'windwarn') hud.banner('A gust is coming', 1.1);
@@ -400,11 +426,16 @@ function resume() { show(null); mode = 'fight'; input.clear(); canvas.focus(); }
 function finish() {
     mode = 'over';
     const won = match.winner === 0;
-    if (won) { settings.wins++; save(); audio.on({ type: 'victory' }, match); }
+    if (won && !friend) { settings.wins++; save(); audio.on({ type: 'victory' }, match); }
     const boss = match.boss;
     $('result').textContent = won ? (boss ? match.fighters[1].def.won : 'Victory!') : 'Dizzy… this time';
     $('resultNote').textContent = won ? `${match.fighters[0].def.name} wins. Battles won: ${settings.wins}.` : boss && boss.phase > 1 ? `Nobody is hurt. You reached phase ${boss.phase}, and you start again from there.` : 'Nobody is hurt. Lumi shakes it off and wants another go.';
     $('over').querySelector('[data-act="restart"]').textContent = !won && boss && boss.phase > 1 ? `Try phase ${boss.phase} again` : 'Fight again';
+    if (friend) {
+        $('result').textContent = `Player ${match.winner + 1} wins!`;
+        $('resultNote').textContent = `${match.fighters[match.winner].def.name} takes this one. Nobody is hurt, everybody wants another go.`;
+        audio.on({ type: 'victory' }, match);
+    }
     $('startOver').hidden = !(boss && !won && boss.phase > 1);
     show('over');
     $('over').querySelector('button').focus();
@@ -549,6 +580,7 @@ for (const f of Object.values(FIGHTERS)) {
     $('cards').append(card);
 }
 for (const [id, d] of Object.entries(DIFFICULTY)) if (id !== 'training') $('difficulty').add(new Option(d.name, id));
+$('difficulty').add(new Option('A friend (player 2)', 'friend'));
 $('difficulty').value = settings.difficulty === 'training' ? 'normal' : settings.difficulty;
 $('difficulty').addEventListener('change', e => { settings.difficulty = e.target.value; save(); });
 for (const [id, t] of Object.entries(THEMES)) if (!t.boss) $('arena').add(new Option(t.name, id));
@@ -682,10 +714,11 @@ $('resume').addEventListener('click', resume);
 $('pauseBtn').addEventListener('click', pause);
 document.querySelectorAll('[data-act="restart"]').forEach(b => b.addEventListener('click', () => startMatch(match.training ? 'training' : settings.difficulty, true, match.boss ? match.boss.phase : 0)));
 document.querySelectorAll('[data-act="quit"]').forEach(b => b.addEventListener('click', toMenu));
+$('pads').addEventListener('click', () => parent.postMessage({ lumiPads: 'invite' }, location.origin));
 $('leave').addEventListener('click', () => parent.postMessage({ lumiBattle: 'leave' }, location.origin));
 $('phone').addEventListener('click', () => parent.postMessage({ lumiBattle: 'phone' }, location.origin));
 // Both only mean something inside Lumi's window
-$('leave').hidden = $('phone').hidden = parent === window;
+$('leave').hidden = $('phone').hidden = $('pads').hidden = parent === window;
 addEventListener('pointerdown', () => audio.unlock(), true);
 // On a phone, two fingers or a quick double tap must never zoom the page
 if (onPhone) {
@@ -703,9 +736,14 @@ addEventListener('blur', () => pause());
 
 // --- a controller in the menus: the pad or stick moves between buttons, A presses ------------------------------
 let padWas = [];
+let otherWas = 0;
 function padMenu() {
-    const pad = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean);
+    const [pad, other] = allPads();
     if (!pad) return;
+    // With two players, the second one's stick picks the second fighter
+    const way = other && settings.difficulty === 'friend' && !$('pick').hidden ? Math.sign(Math.trunc((other.axes[0] || 0) * 1.7)) : 0;
+    if (way && way !== otherWas) { const list = $('rival'); list.selectedIndex = (list.selectedIndex + way + list.length) % list.length; list.dispatchEvent(new Event('change')); }
+    otherWas = way;
     const b = i => !!(pad.buttons[i] && pad.buttons[i].pressed), x = pad.axes[0] || 0, y = pad.axes[1] || 0;
     const now = [b(14) || b(12) || x < -0.6 || y < -0.6, b(15) || b(13) || x > 0.6 || y > 0.6, b(0)];
     const hit = now.map((on, i) => on && !padWas[i]);
@@ -715,7 +753,8 @@ function padMenu() {
     if (!screen || !hit.some(Boolean)) return;
     const all = [...screen.querySelectorAll('button, select, input')].filter(el => !el.disabled && el.offsetParent && el.tabIndex >= 0 || el.getAttribute('role') === 'radio');
     const at = all.indexOf(document.activeElement);
-    if (hit[2]) { if (at >= 0) all[at].click(); else all[0].focus(); }
+    if (hit[2]) { (all[at] || (screen.id === 'pick' ? $('fight') : all[0])).click(); }  // nothing chosen yet: the big button
+    else if (at < 0 && screen.id === 'pick') $('fight').focus();
     else all[(Math.max(at, hit[0] ? 0 : -1) + (hit[0] ? -1 : 1) + all.length) % all.length].focus();
 }
 
@@ -739,8 +778,10 @@ function frame(now) {
     if (match && camera.view) camera.clearViewOffset();
     if (match) {
         if (mode === 'demo' && !director.cinematic) demo.t++;
-        const read = input.read(director.yaw);
-        if (read.pause && mode === 'fight') { pause(); return; }
+        const [mine, theirs] = seats(), read = input.read(director.yaw, mine), guest = friend ? second.read(director.yaw, theirs) : null;
+        if ((read.pause || guest && guest.pause) && mode === 'fight') { pause(); return; }
+        if (guest && guest.lock) match.fighters[1].locked = !match.fighters[1].locked;
+        if (mode === 'fight') tellPhones(time);
         if (read.lock) { locked = !locked; match.fighters[0].locked = locked; hud.banner(locked ? 'Locked on' : 'Free aim', 0.7); }
         director.rotate && read.turn && director.rotate(read.turn);
         // An ultimate's close-up holds the match for a moment
@@ -750,7 +791,7 @@ function frame(now) {
             while (acc >= TICK) {
                 previous = match.fighters.map(f => ({ ...f.pos }));
                 if (mode === 'demo') for (const e of match.step(demoInputs())) { fx.on(e, match); audio.on(e, match); if (e.type === 'cast' && e.key === 'ultimate') director.hero(match.fighters[0]); if (e.type === 'hit') { hurtFlash[e.who] = 0.09; squash[e.who] = e.big ? 1 : 0.6; director.kick(e.big ? 0.3 : 0.08); } }
-                else handle(match.step([mode === 'fight' ? read.buttons : idle, rival(match, 1)]));
+                else handle(match.step([mode === 'fight' ? read.buttons : idle, guest && mode === 'fight' ? guest.buttons : rival(match, 1)]));
                 acc -= TICK;
                 if (director.cinematic) { acc = 0; break; }
             }

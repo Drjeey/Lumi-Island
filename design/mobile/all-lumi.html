@@ -43,6 +43,9 @@ dialog button{background:#f3ebe5}[data-f]{padding-inline:4px;white-space:nowrap}
 .sw button{height:52px;padding:0;background:var(--c);box-shadow:inset 0 0 0 1px #0002}.sw [aria-pressed=true]{box-shadow:inset 0 0 0 4px #1c1c1e}
 #shelf{display:flex;gap:10px;overflow-x:auto}#shelf svg{flex:0 0 74px;height:80px;background:#fff0b8;border-radius:16px;padding:6px}
 #shut{width:100%;margin-top:24px}
+#view{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--b)}[hidden]{display:none!important}
+#dock button{padding-inline:6px}label.t{display:flex;align-items:center;gap:12px;min-height:52px;margin-top:10px;cursor:pointer}label.t input{width:24px;height:24px;flex:none;accent-color:#1c1c1e}
+.breathe #face{animation:none!important;transition:transform var(--w,4s) ease-in-out;transform:scale(var(--z,.86))}
 @media(orientation:landscape) and (max-height:560px){#face{top:52%}#head:not(.time){font-size:22px}#head.time{left:20px;right:auto;text-align:left;font-size:60px}#dock{left:auto;right:16px;margin:0;width:auto;bottom:calc(12px + var(--sb,env(safe-area-inset-bottom)))}#dock button{flex:none;min-height:46px}#build{left:20px;translate:0;bottom:12px;height:40vh}}
 </style>
 </head>
@@ -54,6 +57,7 @@ dialog button{background:#f3ebe5}[data-f]{padding-inline:4px;white-space:nowrap}
 <svg id="build" viewBox="0 0 120 130" aria-hidden="true"></svg>
 <div id="head" role="status"></div>
 <div id="dock"></div>
+<iframe id="view" title="" hidden></iframe>
 <dialog id="sheet" aria-label="More"><div id="in"></div><button id="shut" class="dark">Close</button></dialog>
 <script>
 {
@@ -69,9 +73,9 @@ snowman:['a snowman',[C(60,98,31,'#fff'),C(60,50,24,'#fff'),R(38,66,44,10,red,5)
 const colours={Peach:'#ffd9c4',Cloud:'#f2f2f7',Mint:'#c9f0da',Sky:'#cfe2ff',Lilac:'#e2d6ff',Butter:'#fff0b8'};
 /* In the Android app (mobile/android) this bridge saves, keeps the screen on and tells you when focus ends. */
 const L=window.LumiPhone||null;
-const KEY='all-lumi-1',S={c:'Peach',shelf:[],end:0,left:0,len:0,what:'tower',mode:'',here:true,sid:'',todo:null};
-try{const o=JSON.parse((L?L.load():localStorage.getItem(KEY))||'{}');if(colours[o.c])S.c=o.c;if(Array.isArray(o.shelf))S.shelf=o.shelf.filter(k=>Object.hasOwn(B,k)).slice(-60);if(Object.hasOwn(B,o.what))S.what=o.what;if(o.here===false)S.here=false;if(typeof o.sid==='string')S.sid=o.sid;if(Array.isArray(o.todo))S.todo=o.todo;for(const k of['end','left','len'])if(Number.isFinite(o[k])&&o[k]>=0)S[k]=o[k]}catch{}
-const save=done=>{try{const t=JSON.stringify({c:S.c,shelf:S.shelf,end:S.end,left:S.left,len:S.len,what:S.what,here:S.here,sid:S.sid,todo:S.todo});if(L){L.save(t);if(!done)L.focus(S.end,B[S.what][0])}else localStorage.setItem(KEY,t)}catch{}};
+const KEY='all-lumi-1',S={c:'Peach',shelf:[],end:0,left:0,len:0,what:'tower',mode:'',here:true,sid:'',todo:null,n:0,over:false};
+try{const o=JSON.parse((L?L.load():localStorage.getItem(KEY))||'{}');if(colours[o.c])S.c=o.c;if(Array.isArray(o.shelf))S.shelf=o.shelf.filter(k=>Object.hasOwn(B,k)).slice(-60);if(Object.hasOwn(B,o.what))S.what=o.what;if(o.here===false)S.here=false;if(typeof o.sid==='string')S.sid=o.sid;if(Array.isArray(o.todo))S.todo=o.todo;S.n=Number.isFinite(o.n)?Math.max(0,o.n):S.shelf.length;S.over=o.over===true;for(const k of['end','left','len'])if(Number.isFinite(o[k])&&o[k]>=0)S[k]=o[k]}catch{}
+const save=done=>{try{const t=JSON.stringify({c:S.c,shelf:S.shelf,end:S.end,left:S.left,len:S.len,what:S.what,here:S.here,sid:S.sid,todo:S.todo,n:S.n,over:S.over});if(L){L.save(t);if(!done)L.focus(S.end,B[S.what][0])}else localStorage.setItem(KEY,t)}catch{}};
 const on=()=>S.end>0,held=()=>S.left>0,busy=()=>on()||held();
 let react='',rt=0,seen=Date.now(),drowsy=false,msg='',mt=0;
 const say=(t,ms=2600)=>{msg=t;clearTimeout(mt);mt=setTimeout(()=>{msg='';paint()},ms);paint()};
@@ -106,46 +110,59 @@ window.lumiPc=(kind,data)=>{
  else if(kind==='off'){PC.on=false;PC.st=null}
  else if(kind==='removed'){PC.on=false;PC.st=null;PC.name='';S.here=true;S.sid='';S.todo=null;save();say('Your PC removed this phone.',4000)}
  else if(kind==='fail'){if($('sheet').open)$('sheet').close();say(data,6000)}
+ else if(kind==='pad'){try{if(window.lumiPadHost?.on)lumiPadHost.on('pad',JSON.parse(data))}catch{}return}
  else if(kind==='state'){try{follow(JSON.parse(data))}catch{}}
  if(L&&L.pcName)PC.name=L.pcName();
+ if(view==='pad'){if(kind==='state'&&!PC.told&&PC.st?.play){PC.told=true;window.lumiPadHost?.on?.('on')}if(kind==='off'){PC.told=false;window.lumiPadHost?.on?.('off')}if(kind==='removed')shutView()}
  if($('sheet').open&&PC.kind)fill(PC.kind);
  paint();
 };
 const hello=()=>{const h=new Date().getHours();return h<5?'Still up?':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 const secs=()=>Math.max(0,Math.ceil((on()?S.end-Date.now():S.left)/1000));
 const clock=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+/* Two pages over the face: Lumi's room (room.html, the PC app's 3D room), and the gamepad for the games on the PC (ui/pad/index.html) */
+let view='';
+const feelBuzz=(ms,hard)=>{try{if(L&&L.buzz)L.buzz(ms,!!hard);else if(navigator.userActivation?.hasBeenActive)navigator.vibrate?.(ms)}catch{}};
+const px=n=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n))||0;
+function openView(v){if(view)return;view=v;$('sheet').open&&$('sheet').close();
+ if(v==='pad'){PC.told=true;window.lumiPadHost={name:'Player 1',ready:()=>PC.on,send:ask,close:shutView,on:null};L.turn&&L.turn(true)}
+ else window.lumiRoomHost={done:S.n,busy:busy(),insets:()=>[px('--st'),px('--sb')],close:shutView};
+ $('view').title=v==='pad'?'Gamepad':"Lumi's room";$('view').src=v==='pad'?'pad.html':'room.html';$('view').hidden=false;$('view').focus();paint()}
+function shutView(){if(!view)return;if(view==='pad'){if(PC.on)ask({t:'pad',off:true});L.turn&&L.turn(false)}view='';$('view').hidden=true;$('view').src='about:blank';seen=Date.now();window.lumiPadHost=window.lumiRoomHost=null;paint()}
 let dockKey='',buildKey='',phoneKey='';
 function paint(){
  const m=md(),b=busy(),real=!S.mode;
- const base=m==='night'?'sleep':b?'calm':m==='music'?'happy':drowsy?'sleep':'open';
- if(L){const pk=b+' '+(m==='night');if(pk!==phoneKey){phoneKey=pk;L.mood(b,m==='night')}}
+ const base=m==='night'?'sleep':m==='breathe'?'calm':b?'calm':m==='music'?'happy':drowsy?'sleep':'open';
+ if(L){const up=b||view==='pad'||m==='breathe',pk=up+' '+(m==='night');if(pk!==phoneKey){phoneKey=pk;L.mood(up,m==='night')}}
  F.dataset.e=react||base;
  F.classList.toggle('away',m==='away');
  document.body.className=m;
  const col=m==='night'?'#8f86bd':b?'#f5b83d':m==='music'?'#c9a6ff':m==='agent'?'#cfe2ff':colours[S.c];
  document.documentElement.style.setProperty('--b',col);
  const showTime=b&&!msg&&(!m||(m==='away'&&real));
- const text=msg||(m==='night'?'Goodnight':m==='away'?'Lumi is on your PC':m==='agent'?'Claude Code is waiting for you':m==='music'?(real?'♪ '+PC.st.music:'Good song'):showTime?clock(secs()):drowsy?'Zzz':hello());
+ const text=msg||(m==='night'?'Goodnight':m==='breathe'?air:m==='away'?'Lumi is on your PC':m==='agent'?'Claude Code is waiting for you':m==='music'?(real?'♪ '+PC.st.music:'Good song'):showTime?clock(secs()):drowsy?'Zzz':hello());
  if($('head').textContent!==text)$('head').textContent=text;
  $('head').className=showTime?'time':'';$('head').setAttribute('role',showTime?'timer':'status');
- const d=m==='night'?[['wake','Wake Lumi',1]]:m==='away'?[['back',real?'Call Lumi over':'Call Lumi back',1],...(real&&b?[[on()?'pause':'go',on()?'Pause':'Carry on',0]]:real?[['more','More',0]]:[])]:m&&!(m==='music'&&real)?[['clear','OK',1]]:b?[[on()?'pause':'go',on()?'Pause':'Carry on',1],['stop','Stop',0]]:[['focus','Focus',1],['more','More',0]];
+ const d=m==='night'?[['wake','Wake Lumi',1]]:m==='away'?[['back','Call Lumi',1],...(real&&b?[[on()?'pause':'go',on()?'Pause':'Carry on',0]]:[['room','Room',0],...(real?[['play','Play',0],['more','More',0]]:[])])]:m==='breathe'?[['clear','Stop',1]]:m&&!(m==='music'&&real)?[['clear','OK',1]]:b?[[on()?'pause':'go',on()?'Pause':'Carry on',1],['stop','Stop',0]]:[['focus','Focus',1],['room','Room',0],['play','Play',0],['more','More',0]];
  const k=JSON.stringify(d);if(k!==dockKey){const had=$('dock').contains(document.activeElement);dockKey=k;$('dock').innerHTML=d.map(([a,t,p])=>`<button data-a="${a}"${p?' class="dark"':''}>${t}</button>`).join('');if(had)$('dock').firstChild.focus()}
  const parts=B[S.what][1],bk=b&&(!m||(m==='away'&&real))?S.what:'';
  if(bk!==buildKey){buildKey=bk;$('build').innerHTML=bk?parts.map(p=>`<g class="part off">${p}</g>`).join(''):''}
  if(bk){const done=1-secs()*1000/S.len;[...$('build').children].forEach((g,i)=>g.classList.toggle('off',done<i/parts.length))}
 }
-function finish(){PC.last=S.sid;S.sid='';S.end=S.left=0;S.shelf.push(S.what);S.shelf=S.shelf.slice(-60);save(true);feel('happy',6000);say(`We did it! I made ${B[S.what][0]}.`,6000)}
-function sheet(kind){fill(kind);$('sheet').showModal();$('sheet').scrollTop=0}
+function finish(){PC.last=S.sid;S.sid='';S.end=S.left=0;S.shelf.push(S.what);S.n++;S.shelf=S.shelf.slice(-60);save(true);feel('happy',6000);say(`We did it! I made ${B[S.what][0]}.`,6000)}
+function sheet(kind){fill(kind);$('sheet').ariaLabel={focus:'Focus',play:'Play'}[kind]||'More';$('sheet').showModal();$('sheet').scrollTop=0}
 function fill(kind){PC.kind=kind;
- $('in').innerHTML=kind==='focus'?`<h2>How long?</h2><p>Put me down and I'll build something while you work.</p><div class="g">${[15,25,45,60].map(n=>`<button data-f="${n}">${n} min</button>`).join('')}</div>${PC.on?`<p style="margin:12px 0 0">The timer runs on ${esc(PC.name)} too.</p>`:'<button data-f="0.5" style="width:100%;margin-top:8px">30 seconds, to try it</button>'}`
+ $('in').innerHTML=kind==='focus'?`<h2>How long?</h2><p>Put me down and I'll build something while you work.</p><div class="g">${[15,25,45,60].map(n=>`<button data-f="${n}">${n} min</button>`).join('')}</div>${PC.on?`<p style="margin:12px 0 0">The timer runs on ${esc(PC.name)} too.</p>`:'<button data-f="0.5" style="width:100%;margin-top:8px">30 seconds, to try it</button>'}${L?`<label class="t"><input type="checkbox" id="over"${S.over?' checked':''}> Put the phone face down to start 25 minutes</label>`:''}`
+ :kind==='play'?(!PC.name?`<h2>Play on your PC</h2><p>This phone becomes the gamepad for Lumi's PC games. Pair them first: in Lumi on your PC, open Phone and show the code.</p>${L?'<button data-p="pair" style="width:100%">Pair with your PC</button>':''}`:!PC.on?`<h2>Looking for ${esc(PC.name)}</h2><p>Both need to be on the same Wi-Fi, with Lumi running on the PC.</p>`:`<h2>Update Lumi on your PC</h2><p>${esc(PC.name)} has an older Lumi that can't take a gamepad yet.</p>`)
  :`<h2>Colour</h2><div class="g sw" style="grid-template-columns:repeat(6,minmax(0,1fr))">${Object.entries(colours).map(([n,c])=>`<button data-c="${n}" style="--c:${c}" aria-label="${n}" aria-pressed="${n===S.c}"></button>`).join('')}</div>
  <h2>Things Lumi built</h2>${S.shelf.length?`<div id="shelf" tabindex="0" aria-label="${S.shelf.length} finished">${[...S.shelf].reverse().map(k=>`<svg viewBox="0 0 120 130" role="img" aria-label="${k}">${B[k][1].join('')}</svg>`).join('')}</div>`:'<p>Finish a focus session and it goes here.</p>'}
- <h2>Bedtime</h2><button data-m="night" style="width:100%">Put Lumi to bed</button>
+ <h2>Quiet</h2><div class="g w"><button data-m="breathe">Breathe with me</button><button data-m="night">Put Lumi to bed</button></div>
  ${L?`<h2>Your PC</h2>${PC.name?`<p>${PC.on?`Connected to ${esc(PC.name)}.`:`Looking for ${esc(PC.name)}. Both need to be on the same Wi-Fi, with Lumi running on the PC.`}</p><div class="g">${PC.on?`<button data-p="${S.here?'send':'come'}">${S.here?'Send Lumi back':'Call Lumi over'}</button>`:''}<button data-p="forget">Forget this PC</button></div>`:'<p>One Lumi and one focus timer, on both. In Lumi on your PC, open Phone and show the code.</p><button data-p="pair" style="width:100%">Pair with your PC</button>'}`:`<h2>PC moments</h2><p>Samples only. This isn't connected to your PC.</p><div class="g w"><button data-m="music">Music starts</button><button data-m="agent">An agent waits</button><button data-m="away" style="grid-column:1/-1">Lumi hops to the PC</button></div>`}`;
 }
 let lock=null;async function awake(){if(L)return;try{if(!lock&&document.visibilityState==='visible'){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch{lock=null}}
 const A={
- focus:()=>sheet('focus'),more:()=>sheet('more'),
+ focus:()=>sheet('focus'),more:()=>sheet('more'),room:()=>openView('room'),
+ play(){if(PC.on&&PC.st&&PC.st.play)openView('pad');else sheet('play')},
  pause(){if(S.sid){if(PC.on)return ask({t:'focus',do:'pause'});S.todo=[S.sid,'pause']}S.left=Math.max(1000,S.end-Date.now());S.end=0;save();say("I'll wait.",1600)},
  go(){if(S.sid){if(PC.on)return ask({t:'focus',do:'resume'});S.todo=[S.sid,'resume']}S.end=Date.now()+S.left;S.left=0;save()},
  stop(){if(S.sid){if(PC.on)ask({t:'focus',do:'stop'});else S.todo=[S.sid,'stop'];PC.last=S.sid;S.sid=''}S.end=S.left=0;save();say("That's fine. Another time.")},
@@ -157,21 +174,37 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.id==='shut')$('sheet').close();
  else if(b.dataset.a)A[b.dataset.a]();
  else if(b.dataset.p){$('sheet').close();P2[b.dataset.p]()}
- else if(b.dataset.f&&PC.on&&b.dataset.f>=1){S.mode='';$('sheet').close();ask({t:'focus',do:'start',minutes:+b.dataset.f})}
- else if(b.dataset.f){S.sid='';S.len=b.dataset.f*6e4;S.end=Date.now()+S.len;S.left=0;S.mode='';next();save();$('sheet').close();say('Put me down. I’ve got this.',2200)}
+ else if(b.dataset.f)startFocus(+b.dataset.f);
  else if(b.dataset.c){S.c=b.dataset.c;save();document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));feel('happy',900)}
- else if(b.dataset.m){S.mode=b.dataset.m;msg='';react='';$('sheet').close()}
+ else if(b.dataset.m){S.mode=b.dataset.m;msg='';react='';$('sheet').close();if(S.mode==='breathe')breathe()}
  paint()});
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').close()});
+$('sheet').addEventListener('change',e=>{if(e.target.id==='over'){S.over=e.target.checked;save()}});
+function startFocus(n){$('sheet').open&&$('sheet').close();S.mode='';
+ if(PC.on&&n>=1)return ask({t:'focus',do:'start',minutes:n});
+ S.sid='';S.len=n*6e4;S.end=Date.now()+S.len;S.left=0;next();save();say('Put me down. I’ve got this.',2200)}
+/* Six slow breaths: Lumi swells and sinks, and the phone hums softly on the way in */
+let air='';
+function breathe(){let n=0;const css=document.documentElement.style,go=()=>{if(S.mode!=='breathe')return;if(n++>=6){S.mode='';feel('happy',2500);say('That was nice.',2500);return}
+  air='Breathe in';css.setProperty('--w','4s');css.setProperty('--z','1.06');paint();for(let i=0;i<8;i++)setTimeout(()=>S.mode==='breathe'&&feelBuzz(10+i*3),i*480);
+  setTimeout(()=>{if(S.mode!=='breathe')return;air='And out';css.setProperty('--w','6s');css.setProperty('--z','.86');paint();setTimeout(go,6000)},4000)};
+ air='Breathe with me';css.setProperty('--z','.86');paint();setTimeout(go,1600)}
+/* The phone itself: face down starts focusing (if you asked for that), and shaking makes Lumi dizzy */
+let faceDown=0,shook=0,shookAt=0;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity,a=e.acceleration,n=Date.now();if(!g||g.z===null||view)return;
+ if(g.z<-8.6&&Math.hypot(g.x,g.y)<3){if(!faceDown)faceDown=n;if(faceDown>1&&n-faceDown>1400){faceDown=1;if(S.over&&!busy()&&!md()&&!$('sheet').open){feelBuzz(60,true);startFocus(25)}}}else if(g.z>-5)faceDown=0;
+ if(a&&a.x!==null&&Math.hypot(a.x,a.y,a.z)>14&&n-shookAt>130){shook=n-shookAt<800?shook+1:1;shookAt=n;if(shook>=4&&!md()){shook=0;poke();feel('wide',1500);say('Whoa, dizzy!',1500);feelBuzz(40);F.classList.add('tilt');setTimeout(()=>F.classList.remove('tilt'),900)}}});
 /* touching the face */
 const eyes=$('eyes');const look=(x,y)=>eyes.style.transform=`translate(${x}px,${y}px)`;
 const poke=()=>{seen=Date.now();if(drowsy){drowsy=false;feel('wide',700)}};
-let down=null,hold=0,dist=0,lx=0,ly=0;
-$('skin').addEventListener('pointerdown',e=>{awake();const was=drowsy;poke();if(md()==='night'||md()==='away')return;down=was?null:e.pointerId;dist=0;lx=e.clientX;ly=e.clientY;try{$('skin').setPointerCapture(e.pointerId)}catch{}
+let down=null,hold=0,dist=0,lx=0,ly=0,y0=0,t0=0;
+$('skin').addEventListener('pointerdown',e=>{awake();const was=drowsy;poke();if(md()==='night'||md()==='away')return;down=was?null:e.pointerId;dist=0;lx=e.clientX;ly=y0=e.clientY;t0=performance.now();try{$('skin').setPointerCapture(e.pointerId)}catch{}
  hold=setTimeout(()=>{if(down!==null&&dist<12){F.classList.add('squish');feel('wide',60000)}},380)});
 $('skin').addEventListener('pointermove',e=>{if(md()==='night'||md()==='away')return;seen=Date.now();look((e.clientX/innerWidth-.5)*7,(e.clientY/innerHeight-.43)*6);
  if(e.pointerId===down){dist+=Math.hypot(e.clientX-lx,e.clientY-ly);lx=e.clientX;ly=e.clientY;if(dist>90&&!F.classList.contains('squish'))feel('happy',1400)}});
-const up=e=>{if(e.pointerId!==down)return;clearTimeout(hold);const sq=F.classList.contains('squish');F.classList.remove('squish');down=null;
+const up=e=>{if(e.pointerId!==down)return;clearTimeout(hold);
+ if(PC.on&&!S.mode&&S.here&&e.type==='pointerup'&&performance.now()-t0<420&&y0-e.clientY>innerHeight*.28){down=null;F.classList.remove('squish');feelBuzz(25);say(`Off to ${PC.name}!`,1600);P2.send();paint();return} /* a flick up sends Lumi to the PC */
+ const sq=F.classList.contains('squish');F.classList.remove('squish');down=null;
  if(sq)feel('happy',900);else if(dist<12&&e.type==='pointerup'){F.classList.add('tilt');setTimeout(()=>F.classList.remove('tilt'),320);feel('happy',900)}
  setTimeout(()=>{if(down===null)look(0,0)},900)};
 $('skin').addEventListener('pointerup',up);$('skin').addEventListener('pointercancel',up);
@@ -183,7 +216,7 @@ setInterval(tick,500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){seen=Date.now();if(lock===null&&navigator.userActivation?.hasBeenActive)awake();tick()}});
 if(busy()&&!(S.len>0))S.end=S.left=0;
 if(L&&S.end>Date.now())L.focus(S.end,B[S.what][0]);
-window.lumiBack=()=>$('sheet').open?($('sheet').close(),true):false;
+window.lumiBack=()=>view?((view==='room'&&$('view').contentWindow.lumiRoomBack?.())||shutView(),true):$('sheet').open?($('sheet').close(),true):false;
 tick();
 }
 </script>

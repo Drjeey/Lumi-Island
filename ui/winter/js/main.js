@@ -179,6 +179,22 @@ function thumbs() {
     touch.show(fingers && mode === 'play' && !film && !talking() && !trip.busy); if (!touch.on) return; if (!trip.on) { const s = sim.sled.riding; touch.set(s ? { use: shown || 'Get off', drift: 'Slide', top: 'To the top' } : { jump: 'Jump', use: shown, toss: 'Throw' }); return; }
     const R = trip.R, ride = R.ride; touch.set(ride ? ride.kind === 'fly' ? { use: shown, up: 'Up', down: 'Down', fast: 'Fast' } : { use: shown } : { jump: 'Jump', use: shown, toss: 'Throw', slide: 'Slide' });
 }
+// A controller, or a phone being one (ui/app-pads.js), presses the same keys. Standard gamepad layout
+const PAD_KEYS = { 0: 'Space', 1: 'KeyC', 2: 'KeyF', 3: 'KeyE', 4: 'KeyR', 5: 'KeyP', 6: 'KeyM', 7: 'ShiftLeft' };
+let padWas = [];
+function readPad(dt) {
+    const p = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean), now = p ? p.buttons.map(b => b.pressed) : [];
+    for (const [i, code] of Object.entries(PAD_KEYS)) {
+        if (now[i] && !padWas[i]) { held.add(code); tapped.add(code); }
+        else if (!now[i] && padWas[i]) held.delete(code);
+    }
+    const start = now[9] && !padWas[9], book = now[8] && !padWas[8], far = p ? Math.hypot(p.axes[0], p.axes[1]) : 0;
+    padWas = now;
+    if (p && (!stick || stick.pad) && far > 0.16) stick = { pad: true, x: p.axes[0], y: -p.axes[1], run: far > 0.95 };
+    else if (stick && stick.pad) stick = null;
+    if (p) { const u = Math.abs(p.axes[2] || 0) > 0.16 ? p.axes[2] : 0, v = Math.abs(p.axes[3] || 0) > 0.16 ? p.axes[3] : 0; if (u || v) turn(u * dt * 2.6 * settings.look, v * dt * 1.8 * settings.look); }
+    if (start) pause(); else if (book) openJournal();
+}
 function readInput() {
     const chat = talking(); if (!chat && !film) { if (tapped.has('KeyM')) openMap(); else if (tapped.has('KeyP')) share.photo(); else if (tapped.has('KeyJ')) openJournal(); if (mode !== 'play') { tapped.clear(); return { x: 0, z: 0 }; } }
     if (trip.on) { let out = { x: 0, z: 0 }; if (film) { tapped.clear(); return out; } if (chat) { if (tapped.has('KeyE') || tapped.has('Space') || tapped.has('Enter')) nextLine(); } else { if (stick && stick.run) held.add('ShiftLeft'); else if (stick) held.delete('ShiftLeft'); out = trip.input(on, tapped, axes); } tapped.clear(); return out; }
@@ -445,7 +461,7 @@ function advance(dt, input) { if (trip.busy) return; if (trip.on) { trip.advance
 function loop(now) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; requestAnimationFrame(loop);
     if (document.hidden || trip.busy || ['pause', 'journal', 'map', 'postcard', 'wrap', 'thanks'].includes(mode)) return;
-    if (mode === 'play') { adapt(dt); const i = readInput(); if (mode === 'play') { advance(dt, film ? { ...still } : i); hud(); scout(dt); lead(dt); } if ((saveIn -= dt) < 0) { saveIn = 8; save(); } }
+    if (mode === 'play') { adapt(dt); readPad(dt); } if (mode === 'play') { const i = readInput(); if (mode === 'play') { advance(dt, film ? { ...still } : i); hud(); scout(dt); lead(dt); } if ((saveIn -= dt) < 0) { saveIn = 8; save(); } }
     else if (mode === 'photo') { posing(); advance(dt, { ...still }); }
     else if (mode === 'tray') { decorate(dt); advance(dt, { ...still }); }
     else { advance(dt, { ...still }); }

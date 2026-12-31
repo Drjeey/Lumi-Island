@@ -9,6 +9,28 @@ const PAD = { jump: 0, dodge: 1, light: 2, heavy: 3, block: 4, ranged: 5, grab: 
 
 export const keyName = code => ({ Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Space: 'Space', ShiftLeft: 'Shift', Semicolon: ';' }[code] || code.replace(/^(Key|Digit|Arrow)/, ''));
 
+// Which controllers there are: phones (ui/app-pads.js) and real ones look the same here
+export const allPads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
+
+// The second player: a controller alone, with no keys
+export function createPadInput() {
+    let before = [];
+    return {
+        read(cameraYaw, pad) {
+            const out = emptyInput(), buttons = pad ? pad.buttons.map(b => b.pressed) : [];
+            for (const k in out) if (typeof out[k] === 'boolean') out[k] = !!buttons[PAD[k]];
+            let x = pad && Math.hypot(pad.axes[0], pad.axes[1]) > 0.2 ? pad.axes[0] : 0, y = pad && Math.hypot(pad.axes[0], pad.axes[1]) > 0.2 ? -pad.axes[1] : 0;
+            const len = Math.hypot(x, y);
+            if (len > 1) { x /= len; y /= len; }
+            out.mx = Math.cos(cameraYaw) * x - Math.sin(cameraYaw) * y;
+            out.mz = -Math.sin(cameraYaw) * x - Math.cos(cameraYaw) * y;
+            const lock = !!buttons[PAD.lock] && !before[PAD.lock], pause = !!buttons[9] && !before[9];
+            before = buttons;
+            return { buttons: out, lock, pause };
+        },
+    };
+}
+
 export function createInput(canvas, settings) {
     const held = new Set(), tapped = new Set();
     let listening = null, dragX = null, turnBy = 0, padPrev = [];
@@ -48,8 +70,8 @@ export function createInput(canvas, settings) {
         stick(x, y) { stick.x = x; stick.y = y; },
         turn(amount) { turnBy += amount; },
         // cameraYaw turns "up the screen" into a direction in the arena
-        read(cameraYaw) {
-            const pad = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(Boolean);
+        // pad: this player's controller, null for none; the first one there is when left out
+        read(cameraYaw, pad = allPads()[0]) {
             const buttons = pad ? pad.buttons.map(b => b.pressed) : [];
             const padOn = id => !!buttons[PAD[id]];
             const out = emptyInput();

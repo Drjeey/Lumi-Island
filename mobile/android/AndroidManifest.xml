@@ -3,7 +3,10 @@
     <!-- INTERNET is Android's permission for any network, the home Wi-Fi included. Link.java only connects to the paired PC. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Lets the island notice that the internet has gone -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -25,5 +28,25 @@
         </activity>
         <activity android:name=".Scan" android:exported="false" android:screenOrientation="portrait" />
         <receiver android:name=".FocusDone" android:exported="false" />
+        <!-- The island around the camera (Island.java), and the screen that helps turn it on -->
+        <activity android:name=".IslandSetup" android:exported="true" android:label="Lumi Island">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".Island" android:exported="true" android:label="Lumi\'s island"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/island" />
+        </service>
+        <service android:name=".Media" android:exported="true" android:label="Lumi\'s island"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -102,7 +102,10 @@ class Link {
 
     void send(String message) {
         LinkedBlockingQueue<String> q = out;
-        if (q != null) q.offer(message);
+        if (q == null) return;
+        // Presses that Wi-Fi held up are old news: only the newest few still matter
+        if (q.size() > 6) q.removeIf(m -> m.startsWith("{\"t\":\"pad\",\"b\""));
+        q.offer(message);
     }
 
     private boolean current() {
@@ -239,10 +242,11 @@ class Link {
             }, "lumi-link-out");
             writer.start();
             s.setSoTimeout(QUIET_MS);
+            s.setTcpNoDelay(true);
             tell("on", pc());
             while (current() && (line = from.readLine()) != null) {
                 kind = new JSONObject(line).optString("t");
-                if ("state".equals(kind)) tell("state", line);
+                if ("state".equals(kind) || "pad".equals(kind)) tell(kind, line);
                 else if ("removed".equals(kind)) throw new Removed();
             }
         } catch (IOException | JSONException over) {
