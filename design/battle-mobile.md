@@ -18,26 +18,25 @@ home Wi-Fi, at your request, 22 Dec 2026).
 
 ## Touch controls
 
-Landscape. Left thumb moves, right thumb fights. Ideas taken from the inspiration: a soft glowing ring stick, a
-diamond of round action buttons, and glossy element-coloured ability buttons. All drawn in our own style.
+Reworked 31 Dec 2026 from two new references (an open-world action game's phone layout and a cartoon adventure's
+screen). Landscape. Left thumb moves, right thumb fights.
 
 | Where | Control | Touch |
 |---|---|---|
-| Left 40% of screen | Stick, appears under the thumb | Push past the ring to sprint |
+| Bottom left | Stick, always faintly shown | Comes to the thumb and follows it; push past the ring to sprint |
 | Right corner, largest | Light | Tap; repeat for the chain |
-| Around it | Heavy, Jump, Dodge | Hold Heavy to charge; tap Jump twice |
-| Beside the cluster | Block | Hold |
-| Column and row beside them | Signature, Special, Ranged | Cooldown sweeps round the button |
-| Top of the column | Ultimate | Glows when full |
-| Left of the cluster, only when useful | Grab | Shows when a blocking rival is in reach |
+| Inner arc round it | Dodge, Heavy, Jump | Hold Heavy to charge; tap Jump twice |
+| Outer arc | Block, Shot, Signature, Special, Ultimate | Hold Block; cooldown sweeps round the button; Ultimate glows when full |
+| Low, left of the arcs | Lock | Tap to switch between locked on and free aim; yellow when locked |
+| Above Lock, only when useful | Grab | Shows when a blocking rival is in reach |
 | Empty space on the right | Camera | Drag |
+| Under your health bar | Small map | Look only |
 | Top middle | Pause | Tap |
 
-- Lock-on starts on, so the camera needs little attention.
-- Settings: button size, see-through amount, left-handed swap, vibration on hits.
-- Smallest button 48 px, Light 76 px, clear of notches and the home bar.
+- Each button has a line drawing and its name. A thumb that lands just outside a button still presses it.
+- Settings: button size, see-through amount, left-handed swap (the map moves to the other side), vibration on hits.
+- Smallest button 46 px, Light 100 px at full size; the whole set shrinks to fit under the health bars.
 - Upright phone: the fight pauses and asks you to turn the phone. The selection screen works either way.
-- The radial menu from the inspiration is too slow for fighting. It could suit emotes later.
 
 ## Also on the phone
 

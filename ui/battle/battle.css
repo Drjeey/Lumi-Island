@@ -185,22 +185,33 @@ button { touch-action: manipulation; }
 .stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: radial-gradient(circle, rgba(255,255,255,.05), rgba(255,255,255,.16)); box-shadow: 0 0 22px var(--element, #FF9A5C); pointer-events: none; }
 .stick i { position: absolute; left: 36px; top: 36px; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #fff; background: var(--element, #FF9A5C); }
 .stick.run { border-color: #FFD84A; box-shadow: 0 0 30px #FFD84A; }
-.tb { position: absolute; right: calc(env(safe-area-inset-right) + var(--x) * var(--size)); bottom: calc(env(safe-area-inset-bottom) + var(--y) * var(--size)); width: calc(var(--d) * var(--size)); height: calc(var(--d) * var(--size)); padding: 0 4px; border-radius: 50%; overflow: hidden; font-size: 12px; font-weight: 800; line-height: 1.1; touch-action: none; background: rgba(29,21,48,.72); border: 2px solid rgba(255,255,255,.75); }
+.stick.rest { left: calc(env(safe-area-inset-left) + 104px); top: calc(100% - env(safe-area-inset-bottom) - 96px); opacity: .55; box-shadow: none; }
+#touch.lefty .stick.rest { left: calc(100% - env(safe-area-inset-right) - 104px); }
+.tb { position: absolute; right: calc(env(safe-area-inset-right) + var(--x) * var(--size)); bottom: calc(env(safe-area-inset-bottom) + var(--y) * var(--size)); width: calc(var(--d) * var(--size)); height: calc(var(--d) * var(--size)); display: grid; place-content: center; justify-items: center; gap: 1px; padding: 0 3px; border-radius: 50%; overflow: hidden; font-size: calc(9px * max(var(--size), 1)); font-weight: 800; line-height: 1.05; touch-action: none; background: rgba(29,21,48,.55); border: 2px solid rgba(255,255,255,.6); }
 #touch.lefty .tb { right: auto; left: calc(env(safe-area-inset-left) + var(--x) * var(--size)); }
-.tb span { position: relative; text-shadow: 0 1px 3px #000; }
+.tb svg { position: relative; width: calc(var(--d) * var(--size) * .44); height: calc(var(--d) * var(--size) * .44); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); }
+.tb span { position: relative; max-width: 100%; overflow: hidden; text-shadow: 0 1px 3px #000; }
 .tb i { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,.68) var(--wait, 0deg), transparent 0); }
-.tb.light { font-size: 16px; background: #FF7A45; }
-.tb.signature, .tb.special, .tb.ultimate, .tb.ranged { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.75), transparent 38%), var(--element, #B8452F); font-size: 11px; }
+.tb.light { background: rgba(255,122,69,.85); border-color: #fff; border-width: 3px; box-shadow: 0 0 0 5px rgba(255,255,255,.14), 0 0 20px var(--element, #FF9A5C); }
+.tb.signature, .tb.special, .tb.ultimate, .tb.ranged { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.55), transparent 42%), var(--element, #B8452F); }
 .tb.ultimate { border-color: #FFD84A; border-width: 3px; }
+.tb.lock.on { background: #FFD84A; border-color: #fff; color: #241536; }
+.tb.lock.on svg { stroke: #241536; filter: none; }
+.tb.lock.on span { text-shadow: none; }
 .tb.ready { box-shadow: 0 0 18px #FFD84A; animation: pulse .6s infinite alternate; }
 .tb.off { opacity: .5; }
 .tb.down { transform: scale(.9); filter: brightness(1.4); }
-body.touching #abilities, body.touching #map, body.touching #goal, body.touching #moves, body.touching #practice kbd, body.touching .route kbd { display: none; }
+body.contrast .tb:not(.lock.on) { background: #000; border-color: #fff; }
+body.touching #abilities, body.touching #goal, body.touching #moves, body.touching #practice kbd, body.touching .route kbd { display: none; }
 body.touching #hud { z-index: 2; }  /* the pause button stays above the touch layer */
 body.touching #pauseBtn { right: auto; left: 50%; margin-left: -22px; width: 44px; height: 44px; }
 body.touching .side { width: min(280px, calc(50% - 44px)); }
 body.touching .side.right { right: 12px; }
-body.touching #combo { top: 76px; right: auto; left: 16px; text-align: left; }
+body.touching #combo { top: 98px; right: auto; left: 122px; text-align: left; }
+/* The map sits under your health bar, on the side away from the buttons */
+body.touching #map { display: block; top: 98px; bottom: auto; right: auto; left: max(8px, env(safe-area-inset-left)); width: 100px; height: 100px; pointer-events: none; }
+body.touching.lefty #map { left: auto; right: max(8px, env(safe-area-inset-right)); }
+body.touching.lefty #combo { left: auto; right: 122px; text-align: right; }
 /* A short screen (a browser's toolbars take much of a sideways phone): slim health bars */
 @media (max-height: 420px) {
     body.touching .side { top: 4px; left: max(8px, env(safe-area-inset-left)); grid-template-columns: 1fr; gap: 2px; padding: 4px 8px; font-size: 12px; border-radius: 12px; }
@@ -209,8 +220,14 @@ body.touching #combo { top: 76px; right: auto; left: 16px; text-align: left; }
     body.touching .side .bar { height: 4px; }
     body.touching .side .bar.air { height: 3px; }
     body.touching .side .bar.hp { height: 9px; }
+    body.touching #bossBar { top: 4px; right: max(8px, env(safe-area-inset-right)); padding: 3px 8px 5px; font-size: 11px; }
+    body.touching #bossBar p, body.touching #bossBar b { margin: 0; font-size: 12px; line-height: 1.3; }
+    body.touching #bossBar .bar.hp { height: 9px; margin-top: 2px; }
+    body.touching #bossBar .bar.stag { height: 4px; margin-top: 2px; }
     body.touching #pauseBtn { top: 4px; }
-    body.touching #combo { top: 60px; }
+    body.touching #combo { top: 62px; left: 104px; }
+    body.touching.lefty #combo { left: auto; right: 104px; }
+    body.touching #map { top: 62px; width: 86px; height: 86px; }
     body.touching #combo b { font-size: 28px; }
     body.touching #practice { top: 52px; }
     body.touching #practice li { font-size: 10px; padding: 2px 5px; }

@@ -4243,3 +4243,19 @@ Not committed.
 - **Tests corrected:** the Battle Realm "cannot go online" test expected `connect-src 'none'`; the page has used `'self'` since Effekseer came in on 24 Dec. The phone link tests pick a port Windows allows for both TCP and UDP.
 - **Checked:** every Python and JavaScript test file, Python ones on 3.15 and on 3.13 with `.runtime`; `tests/verify_packaged_release.py`; the packaged app started with a throwaway profile; the APK's signature.
 - **Not checked:** running the installer itself, pairing a real phone with the packaged app, the phone link fix on a real phone, the worlds played inside the packaged app.
+
+## Battle Realm phone controls, second pass (31 Dec 2026, Claude Code)
+
+From two phone-game references the user sent, to make it easier to use:
+
+- Buttons now sit on two arcs round a larger Light button, with a line drawing on each.
+- New **Lock** button: phones had no way to switch lock-on before.
+- The stick is always faintly visible, comes to the thumb and follows it.
+- A thumb landing just outside a button presses it.
+- A small map is on the phone screen, under your health bar; the boss health bar is slimmer on short screens.
+
+Code: `ui/battle/js/touch.js`, `battle.css`, one line in `input.js`. Layout table in `design/battle-mobile.md`.
+
+Checked in the browser pane at 750x360 and 667x320: fight, training, a boss fight and left-handed, no buttons
+overlapping each other or the boss bar; stick follow and sprint, near-miss press and the Lock tap. 63/63 battle
+tests. Not checked: a real phone, real thumbs, two fingers at once, a tablet. Web copy not updated.

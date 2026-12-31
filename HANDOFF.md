@@ -112,6 +112,7 @@ Two agents take turns on this project. This file is how they talk. The user swit
 
 - **Evolution prompt written (24 Dec 2026, nothing built):** `design/lumi-battle-evolution-prompt.md`: new effects, power combos, skins, selection screen, creatures and a boss, in six stages.
 
+- **Phone controls, second pass (31 Dec 2026, Claude Code):** new button arcs, Lock button, follow stick and phone minimap (`touch.js`, `battle.css`, `input.js`; PHASES.md). Untried on a real phone. The web copy on `lumi-battle-arena` still needs uploading: the Netlify connectors cannot reach that project.
 - **Phone play (23 Dec 2026, deployed; 47375aa, merged into `main` by PR #14 (25b30a1), not released):** "Play on phone" shows a QR code for https://lumi-battle-arena.netlify.app (Netlify project `lumi-battle-arena`). After changing `ui/battle/`, run `python design/make_phone_site.py` and redeploy (ask the user first). Needs `segno`. Waiting for the user to try it on a real phone.
 
 ## Aqua Adventures (23 Dec 2026, Claude Code, not committed)

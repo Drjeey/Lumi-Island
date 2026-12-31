@@ -61,7 +61,7 @@ export function createInput(canvas, settings) {
             if (len > 1) { x /= len; y /= len; }
             out.mx = Math.cos(cameraYaw) * x - Math.sin(cameraYaw) * y;
             out.mz = -Math.sin(cameraYaw) * x - Math.cos(cameraYaw) * y;
-            const lock = tapped.has(settings.keys.lock[0]) || tapped.has(settings.keys.lock[1]) || (padOn('lock') && !padPrev[PAD.lock]);
+            const lock = tapped.has('Touch:lock') || tapped.has(settings.keys.lock[0]) || tapped.has(settings.keys.lock[1]) || (padOn('lock') && !padPrev[PAD.lock]);
             const pause = tapped.has('Escape') || tapped.has('KeyP') || (buttons[9] && !padPrev[9]);
             let turn = turnBy + ((on('camLeft') ? 1 : 0) - (on('camRight') ? 1 : 0)) * 0.035;
             if (pad && Math.abs(pad.axes[2] || 0) > 0.2) turn -= pad.axes[2] * 0.04;
