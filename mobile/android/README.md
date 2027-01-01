@@ -20,3 +20,5 @@ Build: `python mobile/android/build.py`. It writes `dist/Lumi-Android-<version>.
 ## The island
 
 `Island.java` and `IslandView.java` draw Lumi's pill around the camera; `IslandSetup.java` is the "Lumi Island" launcher icon that turns it on. It needs accessibility access (to draw over the status bar) and notification access (to see what is playing). Keep it asking for no events and no screen content.
+
+The island also has your goals (`Goals.java`, `GoalsActivity.java`), crypto prices from CoinGecko (`Coins.java`) and Lumi's skins (`Skins.java`, packed from the PC's drawings by `build.py`).

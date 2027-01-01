@@ -4429,3 +4429,17 @@ Asked for by the user: the PC app's own room on the phone, playable offline, onl
 - Lumi fidgets on its own every 40 to 90 seconds. Rub the pill to tickle it; three quick taps make it grumpy.
 - Also reacts to music starting, first unlock of the morning, battery full, airplane mode, internet lost and back (new ACCESS_NETWORK_STATE permission), missed calls, and hearts, jokes, sad or happy words in a new message (only with message pop-ups on).
 - **Tested** on the emulator: tickle, grumpy, a joke message, airplane mode, a night-time fidget. **Not tested:** the other triggers, and battery use.
+
+## Phone island: skins (1 Jan 2027, installed on the A54)
+
+- A Skins button on the quick controls shows all 19 skins in the island. Tap one to wear it; the phone remembers it. It is the phone's own choice, not copied from the PC.
+- The drawings and colours are the PC's: `build.py` packs `ui/lumi-skins.js` and `SKINS` from `lumi/config.py` into the app, and `Skins.java` draws them with the body shapes from `ui/lumi-skins.css`.
+- Seasonal dress-up is not on the phone.
+- **Tested** on the emulator: the picker, Bunny and Star in the closed pill and open card, a grumpy Star, and the choice surviving a reinstall. **Not tested:** the A54, and most skins with each mood.
+
+## Phone island: goals and crypto (1 Jan 2027, installed on the A54)
+
+- **Goals:** written on a "My goals" screen (from the island or Lumi Island's setup), with an optional date. A goal pops up every 45 minutes to 2 hours of screen use, and the nearest one due within a week once a day; ones coming up are picked more often. Not during calls, timers-and-live-cards or Do Not Disturb. A switch turns pop-ups off. Stored in the app's preferences.
+- The goal card shows a week strip for dates under 7 days away, or dots for the share of time gone, with Done, Next and My goals.
+- **Crypto:** a card for Bitcoin, Ethereum, Solana and Worldcoin in US dollars (24-hour change, 7-day line), a detail view, and one coin can sit in the closed pill. Prices come from CoinGecko's free service, only while looked at or pinned.
+- **Tested** on the emulator: writing dated goals and their pop-ups, the goal card, live prices, the detail view and pinning. **Not tested:** the random and once-a-day pop-ups, Done and Next, no internet, and battery use.

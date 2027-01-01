@@ -7,6 +7,7 @@
 -keep class com.drjeey.lumi.FocusDone { *; }
 -keep class com.drjeey.lumi.Island { *; }
 -keep class com.drjeey.lumi.IslandSetup { *; }
+-keep class com.drjeey.lumi.GoalsActivity { *; }
 -keep class com.drjeey.lumi.Media { *; }
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -dontwarn **

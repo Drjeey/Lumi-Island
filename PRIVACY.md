@@ -1,6 +1,6 @@
 # Lumi Island privacy policy
 
-*Last updated 31 December 2026*
+*Last updated 1 January 2027*
 
 **The short version:** Lumi has no account, no ads and no tracking. Your stuff stays on your PC, and I (Jeremy Kasule, who makes Lumi) never see it.
 
@@ -25,6 +25,8 @@ Lumi's room on the phone works without any connection, and what you do there is 
 
 The phone app uses the camera only to read the pairing code. No pictures are saved.
 
+**Goals** you write for the phone island are saved on the phone, and may be included in Android's own backup of your phone. Lumi sends them nowhere.
+
 **The island on the phone** is off until you turn it on in Android's settings. Accessibility access is used only to draw over the status bar and for the screenshot, lock and quick settings buttons: it doesn't read your screen. Notification access is used to show the music playing, calls, timers, directions, downloads and new messages. These are kept in memory only, never saved or sent anywhere.
 
 ## What goes online, only when you use it
@@ -36,6 +38,7 @@ The phone app uses the camera only to read the pairing code. No pictures are sav
 | Turn on natural voices | What Lumi is about to say | Microsoft |
 | Set your town for the umbrella reminder | Your town's name | open-meteo.com |
 | Convert currency | The two currency codes | frankfurter.dev |
+| Open the phone island's Crypto card, or show a coin in the pill | A request for four coins' prices, with nothing about you | coingecko.com |
 | Connect Gmail or Google Calendar | Your login, to read unread mail and events | Google |
 
 Those services have their own privacy policies. Nothing is ever sent to me.

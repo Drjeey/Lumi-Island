@@ -4,7 +4,8 @@ Needs a JDK 17 and the Android SDK (platform 35, build-tools 35.0.0). By default
 in ~/android-tools; LUMI_JDK and LUMI_SDK point elsewhere. The signing key lives outside the
 project in ~/lumi-android-key. Keep it: without it, a new version can't update an installed Lumi.
 """
-import os, re, secrets, shutil, subprocess, zipfile
+import ast, os, re, secrets, shutil, subprocess, zipfile
+import xml.etree.ElementTree
 from pathlib import Path
 
 VERSION, CODE = "0.4.0", 4
@@ -36,10 +37,25 @@ def key():
     return ks, pw
 
 
+def skins():
+    """The PC's skins for the island: names and colours from lumi/config.py, drawings from ui/lumi-skins.js."""
+    config = (ROOT / "lumi/config.py").read_text(encoding="utf-8")
+    names = ast.literal_eval(re.search(r"^SKINS = (\{.*?^\})", config, re.M | re.S)[1])
+    art = dict(re.findall(r"^    (\w+): `(.*?)`", (ROOT / "ui/lumi-skins.js").read_text(encoding="utf-8"), re.M | re.S))
+    assert set(art) == set(names) - {"classic"}, "ui/lumi-skins.js and SKINS in lumi/config.py don't match"
+    xml_text = "<skins>" + "".join(f'<skin id="{i}" name="{s["name"]}" color="{s["color"] or ""}">{art.get(i, "")}</skin>'
+                                   for i, s in names.items()) + "</skins>"
+    for shape in xml.etree.ElementTree.fromstring(xml_text).iter("path"):  # the phone reads it as XML
+        odd = set(re.findall("[A-Za-z]", shape.get("d"))) - set("MmLlHhVvCcSsQqTtZz")
+        assert not odd, f"Skins.java can't draw the path command {odd}"
+    (OUT / "assets/skins.xml").write_text(xml_text, encoding="utf-8", newline="\n")
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     for d in ("assets", "gen", "classes", "dex"):
         (OUT / d).mkdir(parents=True)
+    skins()
     page = (ROOT / "design/mobile/all-lumi.html").read_text(encoding="utf-8")
     page, n = re.subn(r'<link rel="stylesheet" href="https://fonts[^>]*>\n', "", page)
     assert n == 1 and "https://" not in page, "the app's page must not load anything from the web"

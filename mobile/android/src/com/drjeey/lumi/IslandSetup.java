@@ -25,6 +25,7 @@ public class IslandSetup extends Activity {
         page.setPadding(gap, gap * 2, gap, gap);
         text(page, "Lumi's island", 28);
         text(page, "Lumi sits in a pill around your camera. Tap it to open it, and swipe sideways for more cards and quick controls.", 16);
+        button(page, () -> open(new Intent(this, GoalsActivity.class))).setText("My goals");
         island = button(page, () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         text(page, "In the list, look under Installed apps and turn on Lumi's island. Android calls this accessibility "
                 + "access. Lumi uses it only to draw over the top of the screen: it reads nothing on it.", 14);

@@ -10,7 +10,7 @@ class Face {
     static final int NONE = 0, HELLO = 1, PLUG = 2, UNPLUG = 3, LOW = 4, SURPRISE = 5, CALL = 6, PARTY = 7, DONE = 8,
             DIZZY = 9, TORCH = 10, WINK = 11, QUIET = 12, EARS = 13, LOUD = 14, HUSH = 15, LOVE = 16,
             LAUGH = 17, GRUMPY = 18, SAD = 19, YAWN = 20, PEEK = 21, SNEEZE = 22, COOL = 23, SING = 24, CONFUSED = 25, STARS = 26;
-    private static final int PEACH = 0xFFFFD9C4, INK = 0xFF1C1C1E, CHEEK = 0xFFFF9FAE;
+    private static final int INK = 0xFF1C1C1E, CHEEK = 0xFFFF9FAE;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -18,6 +18,17 @@ class Face {
     private long from, until;
     private boolean popping;
     float lookX, lookY;     // where the finger is, from -1 to 1
+    Skins.Skin skin;        // what Lumi is wearing
+
+    /** Lumi looking straight out in any skin, for the picker. */
+    void portrait(Canvas c, Skins.Skin as, float x, float y, float r) {
+        Skins.draw(c, as, x, y, r, true, CHEEK, 140);
+        fill(INK, 255);
+        for (int s = -1; s <= 1; s += 2) {
+            float ex = x + s * r * 0.34f, ey = y - r * 0.1f, round = as.id.equals("pixel") ? 0 : r * 0.12f;
+            c.drawRoundRect(ex - r * 0.12f, ey - r * 0.21f, ex + r * 0.12f, ey + r * 0.21f, round, round, paint);
+        }
+    }
 
     void react(int what) {
         react(what, true);
@@ -115,11 +126,8 @@ class Face {
             fill(0xFFFFD60A, 70);
             c.drawCircle(x, y, r * 1.35f, paint);
         }
-        fill(PEACH, 255);
-        c.drawOval(x - r, y - r * 0.86f, x + r, y + r * 0.86f, paint);
-        fill(m == GRUMPY ? 0xFFFF453A : CHEEK, m == LOVE || m == HELLO || m == PLUG || m == LAUGH || m == GRUMPY ? 235 : 140);
-        c.drawOval(x - r * 0.78f, y + r * 0.12f, x - r * 0.4f, y + r * 0.36f, paint);
-        c.drawOval(x + r * 0.4f, y + r * 0.12f, x + r * 0.78f, y + r * 0.36f, paint);
+        Skins.draw(c, skin, x, y, r, true, m == GRUMPY ? 0xFFFF453A : CHEEK,
+                m == LOVE || m == HELLO || m == PLUG || m == LAUGH || m == GRUMPY ? 235 : 140);
 
         boolean blink = m == NONE && now % 4200 > 4000;
         for (int s = -1; s <= 1; s += 2) {
@@ -160,7 +168,8 @@ class Face {
                 }
                 float h = blink ? r * 0.04f : m == TORCH ? r * 0.06f : m == LOW || m == UNPLUG || focus ? r * 0.11f : r * 0.21f;
                 fill(INK, 255);
-                c.drawRoundRect(ex - r * 0.12f, ey - h, ex + r * 0.12f, ey + h, r * 0.12f, r * 0.12f, paint);
+                float round = skin.id.equals("pixel") ? 0 : r * 0.12f;
+                c.drawRoundRect(ex - r * 0.12f, ey - h, ex + r * 0.12f, ey + h, round, round, paint);
             }
         }
 

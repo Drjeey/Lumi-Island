@@ -35,6 +35,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".GoalsActivity" android:exported="false" android:label="My goals" android:windowSoftInputMode="adjustResize" />
         <service android:name=".Island" android:exported="true" android:label="Lumi\'s island"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

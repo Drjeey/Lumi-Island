@@ -498,6 +498,17 @@ public class Island extends AccessibilityService {
         }
     }
 
+    void goals() {
+        startActivity(new Intent(this, GoalsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** A goal just written: Lumi shows it back. */
+    void goal(String id) {
+        main.postDelayed(() -> {
+            if (view != null) view.goal(id);
+        }, 900);
+    }
+
     void openLumi() {
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }

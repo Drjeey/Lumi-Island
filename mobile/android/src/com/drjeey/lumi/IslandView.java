@@ -1,10 +1,13 @@
 package com.drjeey.lumi;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.NotificationManager;
+import android.content.SharedPreferences;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -17,6 +20,8 @@ import android.media.session.MediaController;
 import android.media.session.PlaybackState;
 import android.os.BatteryManager;
 import android.os.SystemClock;
+import android.text.Layout;
+import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.MotionEvent;
@@ -24,6 +29,8 @@ import android.view.View;
 import android.view.animation.OvershootInterpolator;
 
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -37,6 +44,7 @@ import java.util.Locale;
 class IslandView extends View {
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF9A9AA2, DARK = 0xFF2C2C31, BLACK = 0xFF000000;
     private static final int PEACH = 0xFFFFD9C4, VIOLET = 0xFFB7A6FF, ORANGE = 0xFFFF9F0A;
+    private static final int GREEN = 0xFF30D158, RED = 0xFFFF453A;
     private static final long REST_AFTER = 60_000;  // a paused song leaves the pill after a minute
 
     private final Island island;
@@ -69,6 +77,14 @@ class IslandView extends View {
     private long pausedAt, newsUntil, seekLength;
     private Card news;
     private int page;
+    private boolean choosing;          // the card is showing Lumi's skins
+    private int goalAt;                // which goal the goal card shows
+    private String coin;               // the coin opened up on the crypto card, if one is
+    private final Runnable prices = () -> {
+        shape();
+        invalidate();
+    };
+    private final Runnable morning = this::morningGoal;
     private ValueAnimator opening, widening, sizing;
 
     private final Runnable close = () -> expand(false);
@@ -80,6 +96,13 @@ class IslandView extends View {
         this.island = island;
         dp = getResources().getDisplayMetrics().density;
         tall = 100 * dp;
+        face.skin = Skins.get(island, island.getSharedPreferences("lumi", 0).getString("skin", "classic"));
+    }
+
+    private void wear(Skins.Skin skin) {
+        face.skin = skin;
+        getContext().getSharedPreferences("lumi", 0).edit().putString("skin", skin.id).apply();
+        react(Face.HELLO);
     }
 
     void screen(int width, Rect hole) {
@@ -98,6 +121,11 @@ class IslandView extends View {
     private void fidget() {
         removeCallbacks(fidget);
         if (away) return;
+        if (!store().getString("coin", "").isEmpty()) Coins.refresh(getContext(), 5 * 60_000, prices);
+        if (randomGoal()) {
+            postDelayed(fidget, 60_000);
+            return;
+        }
         if (!wanted && !face.reacting() && news == null) {
             int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
             int[] by = hour >= 22 || hour < 7 ? new int[]{Face.YAWN, Face.YAWN, Face.PEEK}
@@ -106,6 +134,55 @@ class IslandView extends View {
             react(by[luck.nextInt(by.length)], false);
         }
         postDelayed(fidget, 40_000 + luck.nextInt(50_000));
+    }
+
+    /** Nothing open and nothing pressing, and the phone isn't on Do Not Disturb. */
+    private boolean free() {
+        return !away && !wanted && news == null && !face.reacting() && Media.live.isEmpty()
+                && getContext().getSystemService(NotificationManager.class).getCurrentInterruptionFilter()
+                <= NotificationManager.INTERRUPTION_FILTER_ALL;
+    }
+
+    private SharedPreferences store() {
+        return getContext().getSharedPreferences("lumi", 0);
+    }
+
+    /** A goal comes up by itself every 45 minutes to 2 hours of the screen being used. */
+    private boolean randomGoal() {
+        if (!store().getBoolean("goalPops", true) || !free()) return false;
+        long now = System.currentTimeMillis(), next = store().getLong("goalNext", 0);
+        if (next != 0 && now < next) return false;
+        Goals.Goal g = next == 0 ? null : Goals.any(getContext(), luck);
+        int wait = next == 0 ? 10 + luck.nextInt(10) : 45 + luck.nextInt(75);
+        store().edit().putLong("goalNext", now + wait * 60_000L).apply();
+        if (g == null) return false;
+        goal(g.id);
+        return true;
+    }
+
+    /** Once a day, the goal whose date is closest. */
+    private void morningGoal() {
+        Goals.Goal g = Goals.soonest(getContext());
+        if (g == null || store().getLong("goalDay", 0) == Goals.today() || !store().getBoolean("goalPops", true) || !free()) return;
+        store().edit().putLong("goalDay", Goals.today()).apply();
+        goal(g.id);
+    }
+
+    void goal(String id) {
+        Card c = new Card(Card.GOAL);
+        c.key = id;
+        news(c);
+    }
+
+    /** The price shown in the closed pill, if you chose one. */
+    private Coins.Coin pinned() {
+        Coins.Coin c = Coins.find(store().getString("coin", ""));
+        return c != null && c.price > 0 ? c : null;
+    }
+
+    private void pin(String id) {
+        store().edit().putString("coin", id).apply();
+        shape();
     }
 
     /** Rubbing the pill back and forth tickles. */
@@ -131,13 +208,20 @@ class IslandView extends View {
     void away(boolean now) {
         away = now;
         removeCallbacks(fidget);
-        if (!now) postDelayed(fidget, 20_000);
+        removeCallbacks(morning);
+        if (!now) {
+            postDelayed(fidget, 20_000);
+            postDelayed(morning, 6000);
+            if (!store().getString("coin", "").isEmpty()) Coins.refresh(getContext(), 5 * 60_000, prices);
+        }
         removeCallbacks(tick);
         if (now) {
             removeCallbacks(close);
             if (opening != null) opening.cancel();
             open = 0;
             wanted = false;
+            choosing = false;
+            coin = null;
             news = null;
             face.calm();
             removeCallbacks(pet);
@@ -172,13 +256,15 @@ class IslandView extends View {
     /** Passing news: a line in the closed pill, or a card of its own for messages and charging. */
     void news(Card c) {
         if (away) return;
-        boolean card = c.kind == Card.MESSAGE || c.kind == Card.CHARGE;
+        boolean card = c.kind == Card.MESSAGE || c.kind == Card.CHARGE || c.kind == Card.GOAL;
         if (card && wanted && news == null) return;  // don't take over what you are looking at
+        if (card) choosing = false;  // a message or the charger goes over the skins
         news = c;
-        newsUntil = SystemClock.elapsedRealtime() + (c.kind == Card.MESSAGE ? 6000 : 3800);
+        newsUntil = SystemClock.elapsedRealtime() + (c.kind == Card.GOAL ? 10_000 : c.kind == Card.MESSAGE ? 6000 : 3800);
         removeCallbacks(settle);
         postDelayed(settle, newsUntil - SystemClock.elapsedRealtime() + 50);
         if (c.kind == Card.MESSAGE) face.react(Face.SURPRISE);
+        if (c.kind == Card.GOAL) face.react(Face.STARS);
         if (card) expand(true);
         shape();
     }
@@ -187,6 +273,7 @@ class IslandView extends View {
     void open(int kind) {
         if (away) return;
         news = null;
+        choosing = false;
         List<Card> all = cards();
         for (int i = 0; i < all.size(); i++) {
             if (all.get(i).kind == kind) {
@@ -232,12 +319,15 @@ class IslandView extends View {
         }
         if (island.player != null && island.player.getMetadata() != null && (withMusic() || wanted)) all.add(new Card(Card.MEDIA));
         all.add(new Card(Card.TOOLS));
+        all.add(new Card(Card.GOAL));
+        all.add(new Card(Card.CRYPTO));
         all.sort((a, b) -> a.kind - b.kind);
         return all;
     }
 
     private Card current() {
-        if (news != null && SystemClock.elapsedRealtime() < newsUntil && (news.kind == Card.MESSAGE || news.kind == Card.CHARGE)) return news;
+        if (choosing) return new Card(Card.SKINS);
+        if (news != null && SystemClock.elapsedRealtime() < newsUntil && (news.kind == Card.MESSAGE || news.kind == Card.CHARGE || news.kind == Card.GOAL)) return news;
         List<Card> all = cards();
         page = Math.max(0, Math.min(page, all.size() - 1));
         return all.get(page);
@@ -257,7 +347,7 @@ class IslandView extends View {
         }
         Card first = cards().get(0);
         float side = first.kind == Card.CALL || first.kind == Card.TIMER || first.kind == Card.NAV ? 62
-                : first.kind == Card.MEDIA || first.kind == Card.PROGRESS ? 46 : 36;
+                : first.kind == Card.MEDIA || first.kind == Card.PROGRESS ? 46 : first.kind >= Card.TOOLS && pinned() != null ? 80 : 36;
         return holeW + 2 * side * dp;
     }
 
@@ -277,6 +367,9 @@ class IslandView extends View {
         switch (c.kind) {
             case Card.MEDIA: return 196 * dp;
             case Card.TOOLS: return 244 * dp;
+            case Card.GOAL: return goalHeight(shownGoal(c));
+            case Card.CRYPTO: return (coin == null ? 236 : 274) * dp;
+            case Card.SKINS: return 48 * dp + rows() * 58 * dp;
             case Card.CHARGE: return 92 * dp;
             case Card.MESSAGE: return 112 * dp;
             default: return (c.buttons.isEmpty() ? 112 : 166) * dp;
@@ -329,7 +422,11 @@ class IslandView extends View {
     void expand(boolean yes) {
         removeCallbacks(close);
         if (yes) postDelayed(close, 8000);
-        else news = null;
+        else {
+            news = null;
+            choosing = false;
+            coin = null;
+        }
         if (wanted == yes) {
             if (yes) size();
             return;
@@ -394,12 +491,14 @@ class IslandView extends View {
         float lean = Math.min(1, pop);
         float home = mix(box.left + 18 * dp, box.centerX(), lean);
         float faceX = mix(home, box.left + 34 * dp, t);
-        float faceY = mix(pillHeight() / 2, closedH - 18 * dp, lean) * (1 - t) + (pillHeight() / 2 + 3 * dp) * t;
+        float faceY = mix(pillHeight() / 2, closedH - 18 * dp, lean) * (1 - t) + (pillHeight() / 2 + (face.skin.id.equals("classic") ? 3 : 5) * dp) * t;
         int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         boolean charge = news != null && news.kind == Card.CHARGE;
         c.save();
         c.clipRect(box);
-        face.draw(c, faceX, faceY, mix(mix(12, 15, lean), 15, t) * dp, moving || charge, island.timerEnd > 0, hour >= 23 || hour < 6);
+        // Ears and hats need a little more room in the closed pill
+        float size = face.skin.id.equals("classic") ? 12 : 10.5f;
+        face.draw(c, faceX, faceY, mix(mix(size, 15, lean), 15, t) * dp, moving || charge, island.timerEnd > 0, hour >= 23 || hour < 6);
         c.restore();
 
         if (t < 0.5f) closed(c, moving, now, 1 - t * 2);
@@ -441,6 +540,12 @@ class IslandView extends View {
             bars(c, box.right - 16 * dp, y, moving, now, alpha);
         } else if (first.kind == Card.PROGRESS) {
             ring(c, box.right - 18 * dp, y, 9 * dp, first, now, alpha);
+        } else if (pinned() != null) {
+            Coins.Coin p = pinned();
+            String change = String.format(Locale.US, "%+.1f%%", p.change);
+            label(c, change, right, y, 12, p.change < 0 ? RED : GREEN, Paint.Align.RIGHT, alpha);
+            words.setTextSize(12 * dp);
+            label(c, p.symbol, right - words.measureText(change) - 5 * dp, y, 12, WHITE, Paint.Align.RIGHT, alpha);
         }
     }
 
@@ -449,7 +554,9 @@ class IslandView extends View {
         Card card = current();
         String who = card.kind == Card.MEDIA ? "Lumi" : card.kind == Card.CALL ? (card.ringing ? "Incoming call" : "On a call")
                 : card.kind == Card.NAV ? "Directions" : card.kind == Card.TIMER ? "Timer" : card.kind == Card.PROGRESS ? "In progress"
-                : card.kind == Card.MESSAGE ? "New" : card.kind == Card.CHARGE ? "Charging" : "Lumi";
+                : card.kind == Card.MESSAGE ? "New" : card.kind == Card.CHARGE ? "Charging"
+                : card.kind == Card.SKINS ? "Skins \u00B7 " + face.skin.name : card.kind == Card.GOAL ? "Goal"
+                : card.kind == Card.CRYPTO ? "Crypto" : "Lumi";
         // the floating bits of a reaction need the room beside Lumi
         if (!face.reacting()) label(c, who, box.left + 56 * dp, pillHeight() / 2 + 3 * dp, 12, GREY, Paint.Align.LEFT, alpha);
         if (card.kind == Card.MEDIA) bars(c, r - 8 * dp, pillHeight() / 2 + 3 * dp, moving, now, alpha);
@@ -462,6 +569,17 @@ class IslandView extends View {
             case Card.TOOLS:
                 tools(c, l, r, top, alpha);
                 break;
+            case Card.GOAL:
+                goalCard(c, shownGoal(card), card == news, l, r, top, alpha);
+                break;
+            case Card.CRYPTO:
+                Coins.refresh(getContext(), 60_000, prices);
+                if (coin == null) coins(c, l, r, top, alpha);
+                else coinDetail(c, Coins.find(coin), l, r, top, alpha);
+                break;
+            case Card.SKINS:
+                skins(c, l, r, top, alpha);
+                break;
             case Card.CHARGE:
                 charging(c, card, l, r, top + 18 * dp, alpha);
                 break;
@@ -469,7 +587,7 @@ class IslandView extends View {
                 plain(c, card, l, r, top, now, alpha);
         }
         // one dot for each card
-        if (card != news) {
+        if (card != news && card.kind != Card.SKINS) {
             int count = cards().size();
             float x = box.centerX() - (count - 1) * 5 * dp;
             for (int i = 0; i < count && count > 1; i++) {
@@ -576,7 +694,11 @@ class IslandView extends View {
                 go.run();
             }, alpha);
         }
-        float half = (r - l - 8 * dp) / 2;
+        float half = (r - l - 2 * 8 * dp) / 3;
+        pill(c, "Skins", l + half + 8 * dp, top + 146 * dp, r - half - 8 * dp, top + 180 * dp, 0xFF2E2746, VIOLET, () -> {
+            choosing = true;
+            shape();
+        }, alpha);
         pill(c, "Quick settings", l, top + 146 * dp, l + half, top + 180 * dp, DARK, WHITE, () -> {
             expand(false);
             island.notices();
@@ -585,6 +707,222 @@ class IslandView extends View {
             expand(false);
             island.openLumi();
         }, alpha);
+    }
+
+    // --- Goals ---
+
+    /** The goal on this card: the one that popped up, or the one reached with Next. */
+    private Goals.Goal shownGoal(Card card) {
+        if (card.key != null) return Goals.find(getContext(), card.key);
+        List<Goals.Goal> open = Goals.open(getContext());
+        return open.isEmpty() ? null : open.get(goalAt % open.size());
+    }
+
+    private StaticLayout wrap(String s, float width) {
+        TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextSize(17 * dp);
+        p.setColor(WHITE);
+        return StaticLayout.Builder.obtain(s, 0, s.length(), p, (int) width).setMaxLines(3)
+                .setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+    }
+
+    /** Room for the date under the words: a week of days, or dots for the time gone. */
+    private float dateHeight(Goals.Goal g) {
+        if (!g.dated()) return 0;
+        return (g.left() >= 0 && g.left() < 7 ? 76 : g.left() < 0 ? 24 : 58) * dp;
+    }
+
+    private float goalHeight(Goals.Goal g) {
+        if (g == null) return 166 * dp;
+        return pillHeight() + 8 * dp + wrap(g.text, openWidth() - 40 * dp).getHeight() + 10 * dp + dateHeight(g) + 60 * dp;
+    }
+
+    private void goalCard(Canvas c, Goals.Goal g, boolean popped, float l, float r, float top, float alpha) {
+        if (g == null) {
+            line(c, "Write a goal and I'll bring it up now and then.", l, r, top + 18 * dp, 15, GREY, false, alpha);
+            pill(c, "Write a goal", l, top + 44 * dp, r, top + 86 * dp, 0xFF4A3511, ORANGE, () -> {
+                expand(false);
+                island.goals();
+            }, alpha);
+            return;
+        }
+        if (g.dated() && !face.reacting()) {
+            label(c, g.when(), r, pillHeight() / 2 + 3 * dp, 12, g.left() < 0 ? RED : g.left() <= 3 ? ORANGE : GREY, Paint.Align.RIGHT, alpha);
+        }
+        StaticLayout words = wrap(g.text, r - l);
+        words.getPaint().setAlpha((int) (255 * alpha));
+        c.save();
+        c.translate(l, top);
+        words.draw(c);
+        c.restore();
+        float y = top + words.getHeight() + 10 * dp;
+        if (g.dated()) {
+            if (g.left() < 0) {
+                label(c, "Was due " + g.date(), l, y + 9 * dp, 13, RED, Paint.Align.LEFT, alpha);
+            } else if (g.left() < 7) {
+                week(c, g, l, r, y, alpha);
+            } else {
+                label(c, "Due " + g.date(), l, y + 9 * dp, 13, GREY, Paint.Align.LEFT, alpha);
+                label(c, Math.round(g.gone() * 100) + "% of the time gone", r, y + 9 * dp, 13, WHITE, Paint.Align.RIGHT, alpha);
+                int lit = Math.round(g.gone() * 24);
+                for (int i = 0; i < 24; i++) {
+                    fill(i < lit ? WHITE : 0xFF3A3A40, alpha);
+                    c.drawCircle(l + 5 * dp + (i % 12) * (r - l - 10 * dp) / 11, y + 30 * dp + (i / 12) * 16 * dp, 5 * dp, paint);
+                }
+            }
+            y += dateHeight(g);
+        }
+        boolean more = !popped && Goals.open(getContext()).size() > 1;
+        float each = (r - l - (more ? 2 : 1) * 8 * dp) / (more ? 3 : 2), x = l;
+        pill(c, "Done \u2713", x, y + 4 * dp, x + each, y + 40 * dp, 0xFF12381F, GREEN, () -> {
+            Goals.done(getContext(), g.id, true);
+            news = null;
+            expand(false);
+            react(Face.PARTY);
+        }, alpha);
+        x += each + 8 * dp;
+        if (more) {
+            pill(c, "Next", x, y + 4 * dp, x + each, y + 40 * dp, DARK, WHITE, () -> {
+                goalAt = (goalAt + 1) % Goals.open(getContext()).size();
+                shape();
+            }, alpha);
+            x += each + 8 * dp;
+        }
+        pill(c, "My goals", x, y + 4 * dp, x + each, y + 40 * dp, DARK, WHITE, () -> {
+            expand(false);
+            island.goals();
+        }, alpha);
+    }
+
+    /** Seven days from today, with the goal's day ringed. */
+    private void week(Canvas c, Goals.Goal g, float l, float r, float y, float alpha) {
+        float each = (r - l) / 7;
+        for (int i = 0; i < 7; i++) {
+            LocalDate day = LocalDate.now().plusDays(i);
+            float x = l + each * (i + 0.5f);
+            label(c, day.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.getDefault()), x, y + 10 * dp, 12, GREY, Paint.Align.CENTER, alpha);
+            boolean due = i == g.left();
+            if (i == 0 || due) {
+                fill(due ? ORANGE : WHITE, alpha);
+                c.drawCircle(x, y + 36 * dp, 13 * dp, paint);
+            }
+            label(c, String.valueOf(day.getDayOfMonth()), x, y + 36 * dp, 14, i == 0 || due ? BLACK : WHITE, Paint.Align.CENTER, alpha);
+        }
+        label(c, "Due " + g.date(), l, y + 63 * dp, 12, GREY, Paint.Align.LEFT, alpha);
+    }
+
+    // --- Crypto ---
+
+    private void badge(Canvas c, Coins.Coin k, float x, float y, float alpha) {
+        fill(k.color, alpha);
+        c.drawCircle(x, y, 13 * dp, paint);
+        label(c, k.mark, x, y, 15, WHITE, Paint.Align.CENTER, alpha);
+    }
+
+    /** The week's prices as a line, with a dashed one at where the week began. */
+    private void chart(Canvas c, float[] v, float l, float top, float r, float bottom, boolean base, int color, float alpha) {
+        if (v.length < 2) return;
+        float low = v[0], high = v[0];
+        for (float p : v) {
+            low = Math.min(low, p);
+            high = Math.max(high, p);
+        }
+        float span = Math.max(high - low, 1e-9f);
+        path.reset();
+        for (int i = 0; i < v.length; i++) {
+            float x = l + (r - l) * i / (v.length - 1), y = bottom - (bottom - top) * (v[i] - low) / span;
+            if (i == 0) path.moveTo(x, y);
+            else path.lineTo(x, y);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.6f * dp);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(color);
+        paint.setAlpha((int) (255 * alpha));
+        c.drawPath(path, paint);
+        if (base) {
+            float y = bottom - (bottom - top) * (v[0] - low) / span;
+            paint.setColor(GREY);
+            paint.setStrokeWidth(dp);
+            paint.setAlpha((int) (150 * alpha));
+            paint.setPathEffect(new DashPathEffect(new float[]{4 * dp, 4 * dp}, 0));
+            c.drawLine(l, y, r, y, paint);
+            paint.setPathEffect(null);
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void coins(Canvas c, float l, float r, float top, float alpha) {
+        if (!face.reacting()) {
+            String note = Coins.failed ? "no connection" : Coins.at == 0 ? "getting prices\u2026" : Coins.ago();
+            label(c, note, r, pillHeight() / 2 + 3 * dp, 12, GREY, Paint.Align.RIGHT, alpha);
+        }
+        for (int i = 0; i < Coins.ALL.length; i++) {
+            Coins.Coin k = Coins.ALL[i];
+            float y = top + 20 * dp + i * 44 * dp;
+            badge(c, k, l + 13 * dp, y, alpha);
+            label(c, k.symbol, l + 34 * dp, y - 8 * dp, 14, WHITE, Paint.Align.LEFT, alpha);
+            label(c, k.name, l + 34 * dp, y + 9 * dp, 11, GREY, Paint.Align.LEFT, alpha);
+            if (k.price <= 0) {
+                label(c, "\u2014", r, y, 14, GREY, Paint.Align.RIGHT, alpha);
+                continue;
+            }
+            chart(c, k.week, l + 104 * dp, y - 12 * dp, r - 88 * dp, y + 12 * dp, false, k.change < 0 ? RED : GREEN, alpha);  // the colour of the number beside it
+            label(c, Coins.money(k.price), r, y - 8 * dp, 14, WHITE, Paint.Align.RIGHT, alpha);
+            label(c, Coins.percent(k.change), r, y + 9 * dp, 11, k.change < 0 ? RED : GREEN, Paint.Align.RIGHT, alpha);
+            bar.set(l, y - 22 * dp, r, y + 22 * dp);
+            spot(bar, () -> {
+                coin = k.id;
+                shape();
+            });
+        }
+    }
+
+    private void coinDetail(Canvas c, Coins.Coin k, float l, float r, float top, float alpha) {
+        badge(c, k, l + 13 * dp, top + 16 * dp, alpha);
+        label(c, k.symbol, l + 34 * dp, top + 8 * dp, 11, GREY, Paint.Align.LEFT, alpha);
+        label(c, k.name, l + 34 * dp, top + 25 * dp, 15, WHITE, Paint.Align.LEFT, alpha);
+        label(c, Coins.failed ? "no connection" : "updated", r, top + 8 * dp, 11, GREY, Paint.Align.RIGHT, alpha);
+        label(c, Coins.ago(), r, top + 25 * dp, 14, WHITE, Paint.Align.RIGHT, alpha);
+        String price = Coins.money(k.price);
+        label(c, price, l, top + 62 * dp, 32, WHITE, Paint.Align.LEFT, alpha);
+        words.setTextSize(32 * dp);
+        float after = l + words.measureText(price) + 10 * dp;
+        label(c, Coins.percent(k.change), after, top + 56 * dp, 13, k.change < 0 ? RED : GREEN, Paint.Align.LEFT, alpha);
+        label(c, "24 hours", after, top + 73 * dp, 11, GREY, Paint.Align.LEFT, alpha);
+        chart(c, k.week, l, top + 90 * dp, r, top + 150 * dp, true, k.week.length > 1 && k.week[k.week.length - 1] < k.week[0] ? RED : GREEN, alpha);
+        label(c, "7 days", r, top + 162 * dp, 11, GREY, Paint.Align.RIGHT, alpha);
+        float half = (r - l - 8 * dp) / 2;
+        pill(c, "All coins", l, top + 174 * dp, l + half, top + 210 * dp, DARK, WHITE, () -> {
+            coin = null;
+            shape();
+        }, alpha);
+        boolean in = k.id.equals(store().getString("coin", ""));
+        pill(c, in ? "Remove from pill" : "Show in pill", r - half, top + 174 * dp, r, top + 210 * dp,
+                in ? DARK : 0xFF12381F, in ? WHITE : GREEN, () -> pin(in ? "" : k.id), alpha);
+    }
+
+    private int columns() {
+        return Math.max(4, (int) ((openWidth() - 32 * dp) / (60 * dp)));
+    }
+
+    private int rows() {
+        return (Skins.all(getContext()).size() + columns() - 1) / columns();
+    }
+
+    /** Every skin, as Lumi would look in it. Tap one to wear it. */
+    private void skins(Canvas c, float l, float r, float top, float alpha) {
+        int across = columns(), i = 0;
+        float each = (r - l) / across;
+        for (Skins.Skin skin : Skins.all(getContext()).values()) {
+            float x = l + (i % across) * each, y = top + (i / across) * 58 * dp;
+            bar.set(x + 2 * dp, y, x + each - 2 * dp, y + 54 * dp);
+            fill(skin == face.skin ? 0xFF4A3F75 : 0xFF17171A, alpha);
+            c.drawRoundRect(bar, 14 * dp, 14 * dp, paint);
+            if (alpha > 0.6f) face.portrait(c, skin, x + each / 2, y + 29 * dp, 15 * dp);
+            spot(bar, () -> wear(skin));
+            i++;
+        }
     }
 
     private void player(Canvas c, float l, float r, float top, boolean moving, float alpha) {
@@ -863,7 +1201,11 @@ class IslandView extends View {
         } else if (down < -24 * dp) {
             expand(false);
         } else if (Math.abs(across) > 40 * dp) {
-            if (news == null) {
+            if (choosing || coin != null) {
+                choosing = false;
+                coin = null;
+                shape();
+            } else if (news == null) {
                 int count = cards().size();
                 page = (page + (across < 0 ? 1 : count - 1)) % count;
                 shape();

@@ -35,9 +35,11 @@ Two agents take turns on this project. This file is how they talk. The user swit
 
 ## Phone island (31 Dec 2026, Claude Code)
 
+- 1 Jan 2027: goals and crypto cards added (see PHASES.md), installed on the A54; the user says they work.
+- 1 Jan 2027: skins in the pill, built into `dist/Lumi-Android-0.4.0.apk`, installed on the A54; the user says they work.
 - Committed 1 Jan 2027 on `release-1.1.1` as 9aade6e, with the 0.4.0 Nook and gamepad work; not pushed. Older "not committed" notes about these are out of date.
 
-- 1 Jan 2027: more emotions installed on the A54 (0.4.0); not yet tried there.
+- 1 Jan 2027: more emotions installed on the A54 (0.4.0); the user says they work.
 - 1 Jan 2027: Lumi reacts to the phone (`Face.java`); 0.4.0 with this is on the user's A54.
 - Later the same day: live cards (calls, timers, directions, downloads, messages, charging) and quick controls, installed on the A54. See `PHASES.md`.
 - Android app 0.3.0 now has a Dynamic Island around the camera with Lumi in it and a music player. APK: `dist/Lumi-Android-0.3.0.apk`. Installed on the user's Samsung A54 over USB and the island appears and the user says music works. Play Protect blocks installing it from a download: settle this before putting the APK on a release. Details in `PHASES.md`.
